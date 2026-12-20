@@ -19,15 +19,20 @@ done
 
 libre_mb=$(( $(df --output=avail -k / | tail -1) / 1024 ))
 (( libre_mb >= 2500 )) || { echo "Hacen falta 2,5 GB libres en / y hay $libre_mb MB: borrar candidatas viejas" >&2; exit 1; }
+# Docker copia las fuentes cuando le hacen falta, no al empezar: se construye desde una copia, para que editar mientras
+# tanto no mezcle versiones.
+ctx=$(mktemp -d); trap 'rm -rf "$ctx"' EXIT
+cp -a enb nb docker .dockerignore "$ctx"/
+
 if [[ ${DESDE_CERO:-0} == 1 ]]; then
   export HERRAMIENTAS=nextgenbiot/compilacion:22.04
   docker image inspect nextgenbiot/uhd:4.10 >/dev/null 2>&1 || docker build -t nextgenbiot/uhd:4.10 docker/uhd
   IMG=nextgenbiot/enb:22.04
-  docker build -f docker/e3a/Dockerfile --target compilacion -t "$HERRAMIENTAS" .
-  docker build -f docker/e3a/Dockerfile --target ejecucion -t "$IMG" .
+  docker build -f "$ctx/docker/e3a/Dockerfile" --target compilacion -t "$HERRAMIENTAS" "$ctx"
+  docker build -f "$ctx/docker/e3a/Dockerfile" --target ejecucion -t "$IMG" "$ctx"
 else
   IMG=nextgenbiot/candidata:$NOMBRE
-  docker build -f docker/candidata/Dockerfile --build-arg BASE="$BASE" -t "$IMG" .
+  docker build -f "$ctx/docker/candidata/Dockerfile" --build-arg BASE="$BASE" -t "$IMG" "$ctx"
 fi
 
 docker builder prune -f --filter type=regular >/dev/null 2>&1 || true   # la caché de ccache se conserva
@@ -53,5 +58,13 @@ if [[ ${DESDE_CERO:-0} == 1 ]]; then
   python3 tools/comparar_dl.py "$REF-acceso" "oraculo/dl/$NOMBRE-x300" --desde "$DESDE" || estado=1
   grep -E "^(fallos|sin_escalar)" "oraculo/dl/$NOMBRE-x300/radio.txt"
   grep -qx "fallos = 0" "oraculo/dl/$NOMBRE-x300/radio.txt" || { echo "El X300 simulado detectó fallos de uso" >&2; estado=1; }
+  # Al ritmo real y con dos RX OVERFLOW: el eNB tiene que seguir, y la bajada no puede notarlo
+  RADIO=x300 X300_DESBORDES=6.5,9 tools/e1-oraculo-dl.sh "$IMG" "oraculo/dl/$NOMBRE-desborde" 22 reposo > "oraculo/dl/$NOMBRE-desborde.txt" 2>&1 || estado=1
+  echo "== $NOMBRE con dos RX OVERFLOW (X300 simulado, ritmo real) frente a $REF-reposo"
+  python3 tools/comparar_dl.py "$REF-reposo" "oraculo/dl/$NOMBRE-desborde" --desde "$DESDE" || estado=1
+  grep -E "^fallos" "oraculo/dl/$NOMBRE-desborde/radio.txt"
+  grep -aoE "recepcion recuperada: .*" "oraculo/dl/$NOMBRE-desborde/enb.log" || true
+  (( $(grep -ac "recepcion recuperada" "oraculo/dl/$NOMBRE-desborde/enb.log") == 2 )) || { echo "No se recuperó de los dos RX OVERFLOW" >&2; estado=1; }
+  grep -qx "fallos = 0" "oraculo/dl/$NOMBRE-desborde/radio.txt" || estado=1
 fi
 exit $estado

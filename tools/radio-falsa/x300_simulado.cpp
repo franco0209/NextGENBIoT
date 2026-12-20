@@ -7,6 +7,9 @@
  *    el mismo origen de tiempos que captura.c, así que se compara con el oráculo DL. El controlador entrega las
  *    muestras multiplicadas por 16 (iq_txshift = 4): aquí se deshace. Si alguna se hubiera desbordado, la huella no
  *    coincidiría.
+ *  - X300_DESBORDES="12,20.5": a esos segundos de señal, RX OVERFLOW como en UHD 4.10 (x300_radio_control.cpp y
+ *    rfnoc_rx_streamer.cpp): se entregan las muestras anteriores, recv devuelve el aviso, y la recepción vuelve sola
+ *    50 ms después, en un instante que no tiene por qué caer en la rejilla de muestras.
  *  - radio.txt: frecuencias, ganancias, tasas y anchos de banda que pidió el controlador.
  *
  * No prueba la FPGA, la red, el oscilador ni los tiempos de un X300 de verdad. */
@@ -15,6 +18,7 @@
 #include <uhd/types/ranges.hpp>
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
@@ -22,6 +26,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 #include <time.h>
 
 namespace {
@@ -58,7 +63,9 @@ struct estado {
 estado E;
 
 struct rx_sim : uhd::rx_streamer {
-  int64_t siguiente = -1, fin = 0;
+  int64_t siguiente = -1;
+  std::vector<int64_t> cortes;       // marcas en las que se desborda
+  bool aviso_guardado = false;
   uint32_t rng = 12345;
   size_t spp;
   explicit rx_sim(size_t s) : spp(s) {}
@@ -66,16 +73,30 @@ struct rx_sim : uhd::rx_streamer {
   size_t get_max_num_samps() const override { return spp; }
   size_t recv(const buffs_type &b, size_t n, uhd::rx_metadata_t &md, double timeout, bool) override {
     md.reset();
+    if (aviso_guardado) { aviso_guardado = false; md.error_code = uhd::rx_metadata_t::ERROR_CODE_TIMEOUT; return 0; }
     if (siguiente < 0) { md.error_code = uhd::rx_metadata_t::ERROR_CODE_TIMEOUT; return 0; }
     /* como UHD: no vuelve hasta completar lo pedido; el plazo se aplica a cada paquete y la marca es la del primero */
     int16_t *p = static_cast<int16_t *>(b[0]);
     const int64_t inicio = siguiente;
     size_t hechas = 0;
     while (hechas < n) {
-      const size_t k = std::min(n - hechas, spp);
+      if (!cortes.empty() && siguiente >= cortes.front()) {
+        if (hechas) break;          /* primero, lo que ya estaba en los búferes; el aviso, en la llamada siguiente */
+        cortes.erase(cortes.begin());
+        const double t = E.ritmo ? E.ahora() : siguiente / E.tasa;
+        siguiente = int64_t(std::ceil((t + 0.05) * E.tasa)) + 1234;
+        md.error_code = uhd::rx_metadata_t::ERROR_CODE_OVERFLOW;
+        fprintf(stderr, "[X300 SIM] RX OVERFLOW: vuelve en la muestra %" PRId64 "\n", siguiente);
+        return 0;
+      }
+      size_t k = std::min(n - hechas, spp);
+      if (!cortes.empty()) k = std::min<size_t>(k, size_t(cortes.front() - siguiente));
       if (E.ritmo) {                /* las muestras existen cuando el reloj del equipo las alcanza */
         const double espera = (siguiente + int64_t(k)) / E.tasa - E.ahora();
-        if (espera > timeout) { if (!hechas) md.error_code = uhd::rx_metadata_t::ERROR_CODE_TIMEOUT; break; }
+        if (espera > timeout) {      /* como UHD: si ya hay algo, se entrega y el TIMEOUT queda para la llamada siguiente */
+          if (!hechas) md.error_code = uhd::rx_metadata_t::ERROR_CODE_TIMEOUT; else aviso_guardado = true;
+          break;
+        }
         if (espera > 0) { timespec t{time_t(espera), long((espera - time_t(espera)) * 1e9)}; nanosleep(&t, nullptr); }
       }
       for (size_t i = 0; i < 2 * k; i++) { rng = rng * 1664525u + 1013904223u; *p++ = int16_t((rng >> 28) & 3) - 1; }
@@ -93,6 +114,8 @@ struct rx_sim : uhd::rx_streamer {
     if (c.stream_mode == uhd::stream_cmd_t::STREAM_MODE_START_CONTINUOUS) {
       if (c.stream_now) E.fallo("el arranque debe tener hora", 0, 0);
       siguiente = c.time_spec.to_ticks(E.tasa);
+      if (const char *v = getenv("X300_DESBORDES"))
+        for (const char *q = v; *q;) { char *f; const double s = strtod(q, &f); if (f == q) break; cortes.push_back(siguiente + int64_t(s * E.tasa) + 321); q = *f ? f + 1 : f; }
       if (c.time_spec.get_real_secs() < E.ahora()) E.fallo("orden de arranque tardía", siguiente, 0);
     } else siguiente = -1;
   }

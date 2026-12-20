@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): E3b, UHD 4.10 y C++17 (docs/radio.md). */
+/* Modificado para nextGeNBIot (2026-12): E3b, UHD 4.10 y C++17; E6c, seguir tras un RX OVERFLOW (docs/radio.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -98,6 +98,8 @@ typedef struct {
     int64_t rx_count;
     //! timestamp of RX packet
     openair0_timestamp rx_timestamp;
+    //! X300: bloques seguidos aunque se pierdan muestras
+    oai::lector_x300<uhd::rx_streamer, uhd::rx_metadata_t> rx_x300;
 
 } usrp_state_t;
 
@@ -124,6 +126,7 @@ static int trx_usrp_start(openair0_device *device) {
     s->tx_md.start_of_burst = true;
     s->tx_md.end_of_burst = false;
 
+    s->rx_x300.iniciar(s->sample_rate);
     s->rx_count = 0;
     s->tx_count = 0;
     s->rx_timestamp = 0;
@@ -262,19 +265,29 @@ static int trx_usrp_read(openair0_device *device, openair0_timestamp *ptimestamp
         }
     } else if (device->type == USRP_X300_DEV) {
         const auto rx_start = trace_nb::ns();
-        const auto block = oai::read_x300(*s->rx_stream, s->rx_md, buff, cc, nsamps, s->sample_rate);
-        trace_nb::record(rx_start,trace_nb::ns(),block.first_tick,block.count,int(s->rx_md.error_code),0);
-        s->rx_count += block.count;
+        const int antes = s->rx_x300.desbordes();
+        const auto block = s->rx_x300.leer(*s->rx_stream, s->rx_md, buff, cc, nsamps);
+        const bool desborde = s->rx_x300.desbordes() != antes;
+        trace_nb::record(rx_start,trace_nb::ns(),block.primera,block.muestras,
+                         desborde ? int(uhd::rx_metadata_t::ERROR_CODE_OVERFLOW) : int(s->rx_md.error_code),0);
+        s->rx_count += block.muestras;
+        if (desborde)
+            LOG_E(PHY, "[recv] X300 RX OVERFLOW %d: el eNB sigue, con la subida a cero hasta que vuelvan las muestras\n",
+                  s->rx_x300.desbordes());
+        if (s->rx_x300.hueco_cerrado())
+            LOG_E(PHY, "[recv] X300 recepcion recuperada: faltaron %.1f ms (%.1f ms en total, %d RX OVERFLOW)\n",
+                  1e3 * s->rx_x300.hueco_cerrado() / s->sample_rate, 1e3 * s->rx_x300.perdidas() / s->sample_rate,
+                  s->rx_x300.desbordes());
         if (block.error) {
             LOG_E(PHY, "[recv] X300 %s: %d/%d samples, first=%lld, last=%lld, valid=%d, code=%d, %s\n",
-                  block.error, block.count, nsamps, (long long)block.first_tick,
+                  block.error, block.muestras, nsamps, (long long)block.primera,
                   (long long)s->rx_md.time_spec.to_ticks(s->sample_rate),
                   (int)s->rx_md.has_time_spec, (int)s->rx_md.error_code,
                   s->rx_md.to_pp_string(true).c_str());
-            return block.count < nsamps ? block.count : -1;
+            return block.muestras < nsamps ? block.muestras : -1;
         }
-        *ptimestamp = s->rx_timestamp = block.first_tick;
-        return block.count;
+        *ptimestamp = s->rx_timestamp = block.primera;
+        return block.muestras;
     }
     if (samples_received < nsamps)
         LOG_E(PHY,"[recv] received %d samples out of %d\n",samples_received,nsamps);

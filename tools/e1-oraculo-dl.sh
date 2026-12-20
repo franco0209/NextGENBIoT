@@ -11,7 +11,7 @@
 # Después: python3 tools/comparar_dl.py oraculo/dl/referencia oraculo/dl/<nueva> --desde <marca> --iq
 # RADIO=x300: en vez de la radio falsa, el controlador REAL del USRP y la libuhd real contra un X300 simulado
 #   (tools/radio-falsa/x300_simulado.cpp). Las huellas se comparan igual: si el controlador entrega las muestras, la
-#   escala y las marcas de tiempo correctas, salen idénticas. Añade radio.txt (frecuencias, ganancias, fallos).
+#   escala y las marcas de tiempo correctas, salen idénticas. X300_DESBORDES="12,20.5" provoca RX OVERFLOW. Añade radio.txt (frecuencias, ganancias, fallos).
 # SIN_RITMO=1: la radio falsa no espera al reloj (SEG sigue siendo tiempo de reloj: salen más subtramas).
 # PERFIL=1: además, en qué funciones se va la CPU del hilo de radio (python3 tools/perfil.py <captura>).
 # También graba tiempos.txt (cuánto tarda el hilo de radio por subtrama): python3 tools/tiempos.py <captura>.
@@ -82,7 +82,7 @@ fi
 docker run --rm --network "$RED" --cap-add SYS_NICE --cap-add IPC_LOCK --ulimit memlock=-1:-1 \
   -v "$SALIDA:/captura" -v "$PWD/tools/mme-minimo:/mme:ro" \
   -e NB_CAPTURA_DIR=/captura -e NB_CAPTURA_DESDE="$DESDE" -e NB_CAPTURA_MUESTRAS="$MUESTRAS" \
-  -e NB_CAPTURA_SIN_RITMO="${SIN_RITMO:-0}" -e NB_CAPTURA_PERFIL="${PERFIL:-0}" -e CAMPO_FIX21=1 -e OAI_NB_TX4=1 -e OAI_NB_REL135=1 -e OAI_NB_CRS=0 -e OAI_NB_OPMODE=standalone \
+  -e NB_CAPTURA_SIN_RITMO="${SIN_RITMO:-0}" -e NB_CAPTURA_PERFIL="${PERFIL:-0}" -e X300_DESBORDES="${X300_DESBORDES:-}" -e CAMPO_FIX21=1 -e OAI_NB_TX4=1 -e OAI_NB_REL135=1 -e OAI_NB_CRS=0 -e OAI_NB_OPMODE=standalone \
   -e OAI_NB_TX_SHIFT=2 -e OAI_NB_UL_1807=1 -e OAI_NB_FIX16=1 -e OAI_NB_UL_CFO=0 -e OAI_NB_USS_G8=1 \
   -e OAI_NB_CP_CIOT=1 -e OAI_NB_TURBO2=1 "${ACCESO[@]}" "${ARRANQUE[@]}"
 if [[ ${PERFIL:-0} == 1 ]]; then

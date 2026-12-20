@@ -9,7 +9,7 @@ eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu act
 | Problema de la base actual | Qué hace nextGeNBIot |
 |---|---|
 | Solo compila en Ubuntu 16.04 | Pasar a Ubuntu 22.04, la misma base que Lain5G (E3) |
-| Imagen de ~5,3 GB con todo el entorno de compilación | Imagen en dos etapas, 213 MB: solo el binario y sus bibliotecas (E3) |
+| Imagen de ~5,3 GB con todo el entorno de compilación | Imagen en dos etapas, 244 MB con UHD: solo los binarios y sus bibliotecas (E3) |
 | Pierde 4 MB de memoria por segundo: 14 GB en una hora encendido | Corregido (O9) |
 | El detector NPRACH bloquea el hilo de radio más de 1 ms en cada ventana | 7 veces más rápido, con los mismos resultados bit a bit (E6a) |
 | ~25 variables `OAI_NB_*` que activan arreglos, algunas leídas en rutas de tiempo real | Una configuración leída una vez, con los valores probados por defecto (E4) |
@@ -23,9 +23,11 @@ eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu act
 | E0: importar `8bb4c94` y quitar documentación y datos sin uso | **Hecho**: 140 → 63 MB, sin cambiar código (y 33 MB tras E2) |
 | E1: construcción de referencia y oráculo DL | **Hecho**: referencia de `8bb4c94` y oráculo DL determinista (reposo y acceso) |
 | E4: ajustes en el `.conf` en lugar de ~25 variables `OAI_NB_*`; arreglos de campo siempre activos; fuera experimentos y ramas muertas | **Hecho**: idéntico bit a bit a la referencia en bajada ([configuración](docs/configuracion.md)). La subida falta medirla con el oráculo UL o en campo |
-| E3a: Ubuntu 22.04 | **Hecho**: compila en 22.04 y emite idéntico bit a bit que en 16.04. Por el camino se corrigió un error real del SIB1 ([O8](docs/correcciones.md)), pendiente de validar en campo. **Imagen liviana de 213 MB**, verificada con el oráculo. Falta el controlador USRP (E3b, decisión de UHD): hasta entonces no puede salir al aire |
+| E3a: Ubuntu 22.04 | **Hecho**: compila en 22.04 y emite idéntico bit a bit que en 16.04. Por el camino se corrigió un error real del SIB1 ([O8](docs/correcciones.md)), pendiente de validar en campo. **Imagen liviana de 244 MB** con el controlador USRP y **UHD 4.10**, verificada con el oráculo y contra un X300 simulado ([radio](docs/radio.md)). Falta un X300 real |
 | E6a: tiempo real y memoria | **Hecho sin radio**: la CPU por subtrama no pasa de 0,5 ms a frecuencia alta (antes, 1,8 ms; [rendimiento](docs/rendimiento.md)). Memoria estable y, en valgrind, ninguna lectura sin inicializar ([O9–O11](docs/correcciones.md)). Falta el campo |
 | E2: solo el eNB NB-IoT, con un CMake nuevo | **Hecho**: de 2828 a 1196 archivos; 2784 de 2785 objetos idénticos a la compilación de OAI y DL bit a bit |
+| E6b: subida nueva en C++20 | **Hecho sin radio**: entre 4 y 12 dB menos de señal que el receptor de campo, y combina retransmisiones ([subida](docs/subida.md)). Falta el campo |
+| E6c: seguir tras un RX OVERFLOW | **Hecho sin radio**: antes apagaba el eNB (9 de 23 sesiones); ahora son 50 ms sin subida ([radio](docs/radio.md)). Falta el campo |
 | E5, resto de E6, E7 y E8 | Pendientes. Detalle y comprobaciones en el [plan](docs/plan.md) |
 
 Lo que funcionó, lo que falló y la configuración exacta de campo están en la [referencia](docs/referencia-campo.md). Es la vara con la que se mide cada cambio.
@@ -36,13 +38,17 @@ Lo que funcionó, lo que falló y la configuración exacta de campo están en la
 
 ```
 enb/                       código del eNB (deriva de OAI; OAI Public License V1.0), solo lo que compila el eNB
+nb/                        núcleo propio en C++20, que va sustituyendo a OAI: comun/, phy/ul/ (receptor NPUSCH),
+                           sim/ (módem simulado y banco de subida) y pruebas/
 enb/CMakeLists.txt         construcción del eNB (sustituye al CMake de OAI y a build_oai)
 config/enb.fix21.conf.tmpl configuración del eNB usada en campo el 16-12 (de Narrowcast-NB)
 docker/referencia/         construcción de referencia de 8bb4c94 (E1): la vara de medir
 docker/e2/                 el eNB con la construcción nueva, en la cadena de 16.04 (comparación objeto por objeto)
 docker/e3a/                el eNB en Ubuntu 22.04: etapa de compilación e imagen liviana (nextgenbiot/enb:22.04)
+docker/uhd/                UHD 4.10, la misma que Lain5G; se compila una sola vez
 docker/candidata/          recompila solo lo que cambia, para iterar rápido
 tools/radio-falsa/         radio falsa: huella de cada subtrama transmitida, tiempos, memoria y perfil
+tools/banco-subida.sh      curvas de bloques perdidos de los receptores de subida (se leen con banco_subida.py)
 tools/tiempos.py           cuánto tarda el hilo de radio por subtrama y si crece la memoria
 tools/perfil.py            en qué funciones se va la CPU del hilo de radio
 tools/comparar_dl.py       compara dos capturas bit a bit (oráculo DL)
@@ -55,6 +61,8 @@ tests/                     pruebas de las herramientas (python3 tests/test_herra
 docs/plan.md               etapas y cómo se comprueba cada una
 docs/configuracion.md      sección NB_IoT_ajustes del .conf (sustituye las variables OAI_NB_*)
 docs/correcciones.md       correcciones propias (O8 a O11)
+docs/subida.md             receptor NPUSCH nuevo: resultados, por qué y cómo se prueba
+docs/radio.md              controlador del USRP, UHD 4.10 y RX OVERFLOW
 docs/rendimiento.md        tiempo real: cómo se mide, qué se aceleró y qué no demuestra
 docs/manifiesto-referencia.md  versiones exactas de la referencia y qué cubre el oráculo
 docs/referencia-campo.md   lo que funcionó y lo que no (16-12-2026)
