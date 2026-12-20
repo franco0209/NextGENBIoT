@@ -20,8 +20,7 @@ eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu act
 |---|---|
 | E0: importar `8bb4c94` y quitar documentación y datos sin uso | **Hecho**: 140 → 63 MB, sin cambiar código |
 | E1: construcción de referencia y oráculo DL | **Hecho**: referencia de `8bb4c94` y oráculo DL determinista (reposo y acceso) |
-| E4a/E4b: ajustes en el `.conf` en lugar de ~25 variables `OAI_NB_*` | **Hecho y verificado**: idéntico bit a bit a la referencia ([configuración](docs/configuracion.md)) |
-| E4c: arreglos de campo siempre activos, sin experimentos ni ramas muertas | Escrito en la rama `e4c`; falta el oráculo |
+| E4: ajustes en el `.conf` en lugar de ~25 variables `OAI_NB_*`; arreglos de campo siempre activos; fuera experimentos y ramas muertas | **Hecho**: idéntico bit a bit a la referencia en bajada ([configuración](docs/configuracion.md)). La subida falta medirla con el oráculo UL o en campo |
 | E3: Ubuntu 22.04 | En curso: generador S1AP ya compatible con Python 3 |
 | E2, E5–E8 | Pendientes. Detalle y comprobaciones en el [plan](docs/plan.md) |
 
