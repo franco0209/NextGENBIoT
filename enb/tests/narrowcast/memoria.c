@@ -3,6 +3,12 @@
 #include <stdint.h>
 #include <string.h>
 #include <sys/types.h>
+#include "../../openair3/SCTP/sctp_peer.h"
+#include "LAYER2/MAC/defs_NB_IoT.h"
+#include "LAYER2/MAC/proto_NB_IoT.h"
+#include "LAYER2/MAC/extern_NB_IoT.h"
+#include "LAYER2/MAC/ra_sizes.h"
+
 #include "PHY/defs.h"
 #include "PHY/extern.h"
 #include "SCHED/defs.h"
@@ -10,6 +16,35 @@
 #include "UTIL/MEM/mem_block.h"
 
 #include "../../openair2/RRC/LITE/ccch_nb.h"
+
+static void test_ra_sizes(void)
+{
+  assert(nb_msg3_units(0) == 4);
+  assert(nb_msg3_units(3) == 2);
+  const unsigned delays[] = {21, 25, 41, 73};
+  for (unsigned i = 0; i < 4; ++i) assert(nb_msg3_delay(i) == delays[i]);
+
+  uint32_t index = 99;
+  const unsigned max = get_max_tbs(5);
+  assert(nb_msg4_tbs(0, 5, &index) == 0 && index == 99);
+  assert(nb_msg4_tbs(max + 1, 5, &index) == 0 && index == 99);
+  assert(nb_msg4_tbs(max, 5, &index) == max && index == 7);
+  assert(nb_msg4_tbs(18, 5, &index) >= 18 && index < 7);
+}
+
+static void test_sctp_peer(void)
+{
+  uint16_t port = 0;
+  union sctp_peer peer = {.v4 = {.sin_family = AF_INET, .sin_port = htons(36412)}};
+  assert(sctp_peer_port(&peer, sizeof(peer.v4), &port) == 0 && port == htons(36412));
+  assert(sctp_peer_port(&peer, sizeof(peer.v4) - 1, &port) < 0);
+  peer.v6 = (struct sockaddr_in6){.sin6_family = AF_INET6, .sin6_port = htons(12345)};
+  assert(sctp_peer_port(&peer, sizeof(peer.v6), &port) == 0 && port == htons(12345));
+  assert(sctp_peer_port(&peer, sizeof(peer.v4), &port) < 0);
+  assert(sctp_peer_port(&peer, sizeof(peer) + 1, &port) < 0);
+  peer.addr.sa_family = AF_UNSPEC;
+  assert(sctp_peer_port(&peer, sizeof(peer), &port) < 0);
+}
 
 /* SDU del Msg3 simulado, 72 bits tras retirar la cabecera MAC y PHR/DVI. */
 static void test_msg3(void)
@@ -49,6 +84,8 @@ static void test_sin_lte(void)
 
 int __wrap_main(void)
 {
+  test_sctp_peer();
+  test_ra_sizes();
   test_msg3();
   test_sin_lte();
   static mem_block_t *blocks[65537];

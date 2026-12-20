@@ -94,6 +94,7 @@ Después: la bajada nueva (`nb/phy/dl`), 1,92 MS/s y MAC/RRC/S1AP nuevos.
 - **Del laboratorio no se puede traer nada** (20-12-2026): ni la imagen de campo ni las grabaciones del 16-12. El oráculo UL tiene que ser sintético: un generador de NPRACH y NPUSCH escrito desde la especificación, con canal simulado (ruido, desfase de frecuencia, retardo). Se da por bueno si lo decodifica el receptor actual, que ya descifró al SIM7000G real.
 - **Siguiente:** la bajada nueva en `nb/phy/dl`, idéntica bit a bit, y después 1,92 MS/s, que la necesita.
 - **La arquitectura sigue siendo la de OAI.** Medido con callgrind en un acceso completo simulado: se ejecutan 140 de los 460 archivos .c propios que se enlazan y cerca del 10 % del código máquina. De `openair3/NAS` (69 000 líneas) no se ejecuta ni una función. El acceso simulado no lleva tráfico NAS ni datos, así que parte de RLC, PDCP y S1AP sí hace falta aunque no aparezca.
+- Corregidos los límites del planificador de acceso y el tratamiento de direcciones SCTP ([O13 y O14](correcciones.md)). Siguen pendientes cuatro avisos de alineación en el despacho de mensajes ITTI de SCTP.
 - Revisión de tipos en `rrc_eNB.c` (revisados el 20-12-2026):
   - `rrc_eNB_send_S1AP_UE_CAPABILITIES_IND` recibe un mensaje NB-IoT y lo lee como LTE. **Sin corregir.** No se llega ahí con CP-CIoT, porque el eNB no pide las capacidades del UE.
   - Corregido el cruce de tipos en Msg3. RRC recibe los bytes y la longitud de MAC directamente ([O12](correcciones.md)).

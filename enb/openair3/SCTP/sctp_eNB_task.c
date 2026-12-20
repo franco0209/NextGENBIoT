@@ -31,6 +31,7 @@
 #include <sys/socket.h>
 #include <netdb.h>
 #include <arpa/inet.h>
+#include "sctp_peer.h"
 #include <ifaddrs.h>
 #include <sys/ioctl.h>
 #include <net/if.h>
@@ -563,7 +564,7 @@ sctp_eNB_accept_associations(
   struct sctp_cnx_list_elm_s *sctp_cnx)
 {
   int             client_sd;
-  struct sockaddr saddr;
+  union sctp_peer saddr;
   socklen_t       saddr_size;
 
   DevAssert(sctp_cnx != NULL);
@@ -572,14 +573,17 @@ sctp_eNB_accept_associations(
 
   /* There is a new client connecting. Accept it...
    */
-  if ((client_sd = accept(sctp_cnx->sd, &saddr, &saddr_size)) < 0) {
+  if ((client_sd = accept(sctp_cnx->sd, &saddr.addr, &saddr_size)) < 0) {
     SCTP_ERROR("[%d] accept failed: %s:%d\n", sctp_cnx->sd, strerror(errno), errno);
   } else {
     struct sctp_cnx_list_elm_s *new_cnx;
     uint16_t port;
 
-    /* This is an ipv6 socket */
-    port = ((struct sockaddr_in6*)&saddr)->sin6_port;
+    if (sctp_peer_port(&saddr, saddr_size, &port) != 0) {
+      SCTP_ERROR("Invalid SCTP peer address\n");
+      close(client_sd);
+      return;
+    }
 
     /* Contrary to BSD, client socket does not inherit O_NONBLOCK option */
     if (fcntl(client_sd, F_SETFL, O_NONBLOCK) < 0) {
@@ -633,17 +637,16 @@ sctp_eNB_read_from_socket(
   socklen_t              from_len;
   struct sctp_sndrcvinfo sinfo;
 
-  struct sockaddr_in addr;
+  union sctp_peer addr = {0};
   uint8_t buffer[SCTP_RECV_BUFFER_SIZE];
 
   DevAssert(sctp_cnx != NULL);
 
-  memset((void *)&addr, 0, sizeof(struct sockaddr_in));
-  from_len = (socklen_t)sizeof(struct sockaddr_in);
+  from_len = sizeof(addr);
   memset((void *)&sinfo, 0, sizeof(struct sctp_sndrcvinfo));
 
   n = sctp_recvmsg(sctp_cnx->sd, (void *)buffer, SCTP_RECV_BUFFER_SIZE,
-                   (struct sockaddr *)&addr, &from_len,
+                   &addr.addr, &from_len,
                    &sinfo, &flags);
 
   if (n < 0) {
@@ -738,8 +741,10 @@ sctp_eNB_read_from_socket(
                  sctp_cnx->ppid);
     }
 
+    uint16_t port = 0;
+    sctp_peer_port(&addr, from_len, &port);
     SCTP_DEBUG("[%d][%d] Msg of length %d received from port %u, on stream %d, PPID %d\n",
-               sinfo.sinfo_assoc_id, sctp_cnx->sd, n, ntohs(addr.sin_port),
+               sinfo.sinfo_assoc_id, sctp_cnx->sd, n, ntohs(port),
                sinfo.sinfo_stream, ntohl(sinfo.sinfo_ppid));
 
     sctp_itti_send_new_message_ind(sctp_cnx->task_id,

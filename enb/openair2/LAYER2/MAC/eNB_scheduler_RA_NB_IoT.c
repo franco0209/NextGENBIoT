@@ -17,6 +17,7 @@
 #include "defs_NB_IoT.h"
 #include "proto_NB_IoT.h"
 #include "extern_NB_IoT.h"
+#include "ra_sizes.h"
 
 unsigned char str1[] = "rar_dci";
 unsigned char str2[] = "rar";
@@ -454,7 +455,6 @@ void schedule_msg3_retransimission_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs
 	available_resource_DL_t *dci_node;//, *msg3_node;
 	int rmax, fail, res, r;
 	int dci_subframe, dci_end_subframe, dci_first_subframe, num_dci_subframe;
-	int msg3_subframe;//, msg3_end_subframe;
 
 	int dci_candidate, num_candidate;
 	int msg3_scheduling_delay;
@@ -499,19 +499,13 @@ void schedule_msg3_retransimission_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs
 			rep = mac_inst->rrc_config.mac_NPRACH_ConfigSIB[msg3_nodes->ce_level].mac_numRepetitionsPerPreambleAttempt_NB_IoT;
 			sched_temp_UL_NB_IoT_t npusch_info;
 		
-        	uint32_t Iru = 0, mcs, Nru;
-			uint32_t mappedMcsIndex = 4;  //  assume all ue supported multi-tone
-			mcs = mapped_mcs[msg3_nodes->ce_level][mappedMcsIndex]; //  assume all ue supported multi-tone
-			int TBS = get_TBS_UL_NB_IoT(mcs,1,Iru);
-			while((TBS<11)&&(Iru<=7)){
-				Iru++;
-				TBS=get_TBS_UL_NB_IoT(mcs,1,Iru);
-			}
-			Nru = RU_table[Iru];
-			
+			const unsigned mcs = mapped_mcs[msg3_nodes->ce_level][4];
+			const unsigned Nru = nb_msg3_units(mcs);
+			if (!Nru) fail |= 0x2;
+
 			for(msg3_scheduling_delay=0; msg3_scheduling_delay<4 && !fail; ++msg3_scheduling_delay){
-				msg3_subframe = 8+dci_end_subframe+msg3_scheduling_delay_table[msg3_scheduling_delay];
-				if(0==Check_UL_resource(msg3_subframe+1, Nru*rep, &npusch_info, 1, 0)){	//1: multi-tones 0: single-tone. 1: format 2(ack/nack) 0: format 1
+				const int msg3_subframe = dci_end_subframe + nb_msg3_delay(msg3_scheduling_delay);
+				if(0==Check_UL_resource(msg3_subframe, Nru*rep, &npusch_info, 1, 0)){	//1: multi-tones 0: single-tone. 1: format 2(ack/nack) 0: format 1
 					break;
 				}
 			}
@@ -549,7 +543,7 @@ void schedule_msg3_retransimission_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs
 			    dci_result->next = (schedule_result_t *)0;
 			    dci_result->DCI_pdu = (void *)dci_n0_msg3;
 			    //----------clare
-			    dci_result->dl_sdly = msg3_subframe - dci_end_subframe + 1;
+			    dci_result->dl_sdly = nb_msg3_delay(msg3_scheduling_delay);
 				dci_result->ul_sdly = -1;
 				dci_result->num_sf = -1;
 				dci_result->harq_round = msg3_nodes->msg3_retransmit_count;
@@ -647,9 +641,9 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 	int dci_subframe, dci_end_subframe, dci_first_subframe, num_dci_subframe;
 	int msg4_subframe = 0, msg4_end_subframe, msg4_first_subframe, num_msg4_subframe;
 	int harq_subframe, harq_end_subframe;
-	int msg4_length = 0; // return value of msg4 pdu (bits)
+	int msg4_length = 0; // bytes
 	int dci_candidate, num_candidate;
-	int msg4_i_delay, i, res, rep;
+	int i, res, rep;
 	int end_flagHARQ, HARQ_delay;
 	sched_temp_UL_NB_IoT_t HARQ_info;
 	schedule_result_t *dci_result;
@@ -701,23 +695,19 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 			//I_mcs = get_I_mcs(msg4_nodes->ce_level);
 			I_mcs = 5;
 			I_tbs = I_mcs;
-			TBS = get_max_tbs(I_tbs);
-			if(TBS > msg4_length)
-			{
-				TBS = get_tbs(msg4_length, I_tbs, &I_sf);
-				LOG_D(MAC,"TBS change to %d because data size is smaller than previous TBS\n", TBS);
-			}else
-				LOG_E(MAC,"the size of MSG4 is bigger than max TBS\n");
-
-			//Get number of subframe this UE need per repetition
+			TBS = nb_msg4_tbs(msg4_length, I_tbs, &I_sf);
+			if (!TBS || TBS > sizeof(msg4_nodes->msg4_buffer)) {
+				LOG_E(MAC, "Cannot schedule Msg4 (%d bytes)\n", msg4_length);
+				msg4_nodes = msg4_nodes->next;
+				continue;
+			}
 			n_sf = get_num_sf(I_sf);
 			LOG_D(MAC,"n_sf = %d\n", n_sf);
 
 			num_msg4_subframe = n_sf*rep;   //  4 subframe?
 			for(i=0; i<8 && !fail; ++i){ /* nextGeNBIot O10: como en el RAR */
-				msg4_i_delay = i;
 				msg4_subframe = dci_end_subframe+5+ /* 36.213 16.4.1: n+5 */
-				                get_scheduling_delay(msg4_i_delay, rmax);
+				                get_scheduling_delay(i, rmax);
 				msg4_node = (available_resource_DL_t *)check_resource_DL(mac_inst, msg4_subframe, num_msg4_subframe, &msg4_end_subframe, &msg4_first_subframe);
 				if((available_resource_DL_t *)0 != msg4_node){
 					LOG_D(MAC,"%d msg4 %d - %d\n", abs_subframe, msg4_first_subframe, msg4_end_subframe);
@@ -750,7 +740,7 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 				//	dci entity
 				dci_n1_msg4->type = 1;
 				dci_n1_msg4->orderIndicator = 0;
-				dci_n1_msg4->Scheddly = msg4_i_delay;
+				dci_n1_msg4->Scheddly = i;
 				dci_n1_msg4->ResAssign = I_sf;
 				dci_n1_msg4->mcs = I_mcs;
 				dci_n1_msg4->RepNum = msg4_nodes->ce_level; /* = dl_rep[ce] */

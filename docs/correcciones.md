@@ -81,3 +81,26 @@ La prueba `python3 /opt/oai/tests/narrowcast/memoria.py`, desde el directorio de
 La prueba de acceso inyecta el Msg3 y el ACK de Msg4. Quedan pendientes el acceso por radio física, la reconexión con S-TMSI y la simulación de un fallo de reserva del contexto.
 
 Con el binario recompilado y montado en el contenedor de ejecución, todos los bloques comparables coincidieron con O8. Se compararon 27 263 en reposo, 27 260 en acceso, 27 260 con X300 simulada y 8 493 con desbordes. La recepción se recuperó tras cortes de 50,3 y 50,2 ms. Cada receptor recuperó 170 de 170 bloques de subida limpia.
+
+## O13 — Límites de los recursos de Msg3 y Msg4
+
+En la retransmisión de Msg3, la búsqueda de un bloque para 11 bytes podía incrementar el índice 7 antes de consultar dos tablas de ocho columnas. Los MCS actuales encuentran espacio antes de ese límite. La búsqueda ahora recorre únicamente las columnas existentes y devuelve cero si ninguna sirve. El cálculo del retardo se comparte entre la comprobación de recursos y la DCI.
+
+Para Msg4, la comparación estricta con el tamaño máximo dejaba el índice de subtramas sin asignar en caso de igualdad. El planificador ahora acepta el máximo exacto y descarta la asignación si el bloque no cabe en el búfer. La DCI usa directamente el índice de retardo seleccionado. El perfil actual construye un Msg4 de 18 bytes.
+
+La prueba de memoria enlazada con el eNB comprueba los MCS 0 y 3, los cuatro retardos de retransmisión y tamaños de Msg4 de cero, 18 bytes, máximo y máximo más uno. El acceso inyectado cubre el camino normal. Sigue pendiente provocar una retransmisión de Msg3 con el módulo físico.
+
+## O14 — Direcciones SCTP IPv4 e IPv6
+
+La aceptación de conexiones reservaba un `struct sockaddr` y lo interpretaba como IPv6. La recepción de datos reservaba solo espacio para IPv4. Ambos caminos admiten ahora el tamaño de `sockaddr_storage`. Se valida la familia y la longitud antes de leer el puerto, conservando el orden de red para ITTI. Si falla la validación al aceptar, se cierra el nuevo descriptor. En recepción el puerto solo se usa para el registro.
+
+La prueba de memoria comprueba las dos familias, direcciones truncadas, tamaño excesivo y familia desconocida. Para verificar el puerto contra `getsockname` con conexiones SCTP locales, ejecutar desde la raíz en Linux con SCTP e IPv6 habilitados.
+
+```sh
+gcc -Wall -Wextra -Werror enb/tests/narrowcast/sctp_loop.c -o /tmp/sctp_loop
+timeout 10 /tmp/sctp_loop
+```
+
+Ambas familias pasaron dentro de un contenedor sin red externa. La prueba verifica la extracción del puerto en sockets reales. Queda pendiente una conexión S1 completa por IPv6.
+
+La regresión conjunta O13/O14 con el binario montado en el contenedor dio coincidencia bit a bit con O8 en 27 263 bloques de reposo, 27 260 de acceso, 27 260 de X300 simulada y 8 523 con desbordes. La recepción se recuperó dos veces. Ambos receptores recuperaron los 170 bloques limpios. En acceso se midieron 326 MiB y ninguna de las 71 876 subtramas superó 1 ms de reloj.
