@@ -47,9 +47,6 @@
 
 extern uint8_t ccodelte_table[128],ccodelte_table_rev[128];
 
-
-
-
 static int8_t m0_table[64*16*16*16] __attribute__ ((aligned(16)));
 static int8_t m1_table[64*16*16*16] __attribute__ ((aligned(16)));
 
@@ -104,16 +101,6 @@ void phy_generate_viterbi_tables_lte()
 //#define DEBUG_VITERBI
 
 #ifdef DEBUG_VITERBI
-void print_bytes(char *s,__m128i *x)
-{
-
-  uint8_t *tempb = (uint8_t *)x;
-
-  printf("%s  : %d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",s,
-         tempb[0],tempb[1],tempb[2],tempb[3],tempb[4],tempb[5],tempb[6],tempb[7],
-         tempb[8],tempb[9],tempb[10],tempb[11],tempb[12],tempb[13],tempb[14],tempb[15]);
-
-}
 
 /*
 void print_shorts(__m128i x,char *s) {
@@ -127,8 +114,6 @@ void print_shorts(__m128i x,char *s) {
 }
 */
 #endif // USER_MODE
-
-
 
 void phy_viterbi_lte_sse2(int8_t *y,uint8_t *decoded_bytes,uint16_t n)
 {
@@ -458,9 +443,6 @@ int test_viterbi(uint8_t dabflag)
   for (i =0 ; i<8 ; i++)
     printf("input %d : %x => %x\n",i,inPtr[i],decoded_output[i]);
 }
-
-
-
 
 int main(int argc, char **argv)
 {

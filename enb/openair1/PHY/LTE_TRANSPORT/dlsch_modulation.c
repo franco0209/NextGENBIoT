@@ -42,27 +42,6 @@
 
 //#define is_not_pilot(pilots,re,nushift,use2ndpilots) ((pilots==0) || ((re!=nushift) && (re!=nushift+6)&&((re!=nushift+3)||(use2ndpilots==1))&&((re!=nushift+9)||(use2ndpilots==1)))?1:0)
 
-uint8_t is_not_pilot(uint8_t pilots, uint8_t re, uint8_t nushift, uint8_t use2ndpilots)
-{
-
-  uint8_t offset = (pilots==2)?3:0;
-  int nushiftmod3 = nushift%3;
-
-  if (pilots==0)
-    return(1);
-
-  if (use2ndpilots==1) {  // This is for SISO (mode 1)
-    if ((re!=nushift+offset) && (re!=((nushift+6+offset)%12)))
-      return(1);
-  } else { // 2 antenna pilots
-    if ((re!=nushiftmod3) && (re!=nushiftmod3+6) && (re!=nushiftmod3+3) && (re!=nushiftmod3+9))
-      return(1);
-  }
-
-  return(0);
-}
-
-
 void generate_64qam_table(void)
 {
 

@@ -297,24 +297,3 @@ int stream_compute_integrity(uint8_t algorithm, stream_cipher_t *stream_cipher, 
   return -1;
 }
 
-int stream_check_integrity(uint8_t algorithm, stream_cipher_t *stream_cipher, uint8_t *expected)
-{
-  uint8_t result[4];
-
-  if (algorithm != EIA0_ALG_ID) {
-    if (stream_compute_integrity(algorithm, stream_cipher, result) != 0) {
-      return -1;
-    }
-
-    if (memcmp(result, expected, 4) != 0) {
-      LOG_E(OSA, "Mismatch found in integrity for algorithm %u,\n"
-            "\tgot %02x.%02x.%02x.%02x, expecting %02x.%02x.%02x.%02x\n",
-            algorithm, result[0], result[1], result[2], result[3], expected[0],
-            expected[1], expected[2], expected[3]);
-      return -1;
-    }
-  }
-
-  /* Integrity verification succeeded */
-  return 0;
-}

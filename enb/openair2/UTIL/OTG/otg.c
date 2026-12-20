@@ -121,9 +121,4 @@ void set_ctime(int ctime)
 
 }
 
-// get the simulation time
-int get_ctime(void)
-{
-  return otg_info->ctime;
-}
 

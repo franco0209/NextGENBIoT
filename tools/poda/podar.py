@@ -54,7 +54,8 @@ def inicio_real(lineas, i):
 def main():
     raiz, datos = sys.argv[1], json.load(open(sys.argv[2]))
     prueba = "--prueba" in sys.argv
-    fuentes = set(datos["fuentes"])
+    # el controlador del USRP y las pruebas se enlazan aparte: lte-softmodem no dice nada de ellos
+    fuentes = {f for f in datos["fuentes"] if f.endswith(".c") and not f.startswith(("targets/ARCH/USRP", "tests/"))}
     texto = {}
     for f in set(datos["funciones"]) | fuentes:
         ruta = os.path.join(raiz, f)
@@ -79,6 +80,9 @@ def main():
         t = open(cm, encoding="utf-8").read()
         for f in borrados:
             t = re.sub(r"^[ \t]*\$\{OAI\}/" + re.escape(f) + r"\s*\n", "", t, flags=re.M)
+        for vacia in re.findall(r"^nb_biblioteca\((\w+)\s*\)\n", t, re.M):
+            t = re.sub(r"^nb_biblioteca\(" + vacia + r"\s*\)\n", "", t, flags=re.M)
+            t = re.sub(r"(-Wl,--start-group[^\n]*?) " + vacia + r"\b", r"\1", t)
         open(cm, "w", encoding="utf-8").write(t)
 
     nodos, donde = {}, collections.defaultdict(list)          # (archivo, nombre, ini, fin) y sus palabras
@@ -112,7 +116,7 @@ def main():
         for s in re.split(r";", resto):
             # un prototipo empieza en la primera columna; lo sangrado es el cuerpo de una función que ctags no entendió
             primera = next((l for l in s.split("\n") if l.strip()), "")
-            if not re.match(r"[A-Za-z_]", primera):
+            if not re.match(r"[A-Za-z_]", primera) or re.search(r"^[A-Z][A-Z0-9_]+\s*\(", s, re.M):   # RB_GENERATE(...)
                 libres |= set(PALABRA.findall(s))
             elif "=" in s or "{" in s:
                 d = re.search(r"(\w+)\s*(?:\[[^\]]*\]\s*)*=", s)                # tabla o variable con valor inicial

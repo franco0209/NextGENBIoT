@@ -160,17 +160,6 @@ int32_t dot_product(int16_t *x,
 
 
 #ifdef MAIN
-void print_bytes(char *s,__m128i *x)
-{
-
-  char *tempb = (char *)x;
-
-  printf("%s  : %d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",s,
-         tempb[0],tempb[1],tempb[2],tempb[3],tempb[4],tempb[5],tempb[6],tempb[7],
-         tempb[8],tempb[9],tempb[10],tempb[11],tempb[12],tempb[13],tempb[14],tempb[15]
-        );
-
-}
 
 void print_shorts(char *s,__m128i *x)
 {
@@ -183,16 +172,6 @@ void print_shorts(char *s,__m128i *x)
 
 }
 
-void print_ints(char *s,__m128i *x)
-{
-
-  int32_t *tempb = (int32_t *)x;
-
-  printf("%s  : %d,%d,%d,%d\n",s,
-         tempb[0],tempb[1],tempb[2],tempb[3]
-        );
-
-}
 
 void main(void)
 {

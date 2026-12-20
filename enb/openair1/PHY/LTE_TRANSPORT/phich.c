@@ -54,66 +54,6 @@
 
 uint8_t rv_table[4] = {0, 2, 3, 1};
 
-uint8_t get_mi(LTE_DL_FRAME_PARMS *frame_parms,uint8_t subframe)
-{
-
-  // for FDD
-  if (frame_parms->frame_type == FDD)
-    return 1;
-
-  // for TDD
-  switch (frame_parms->tdd_config) {
-
-  case 0:
-    if ((subframe==0) || (subframe==5))
-      return(2);
-    else return(1);
-
-    break;
-
-  case 1:
-    if ((subframe==0) || (subframe==5))
-      return(0);
-    else return(1);
-
-    break;
-
-  case 2:
-    if ((subframe==3) || (subframe==8))
-      return(1);
-    else return(0);
-
-    break;
-
-  case 3:
-    if ((subframe==0) || (subframe==8) || (subframe==9))
-      return(1);
-    else return(0);
-
-    break;
-
-  case 4:
-    if ((subframe==8) || (subframe==9))
-      return(1);
-    else return(0);
-
-    break;
-
-  case 5:
-    if (subframe==8)
-      return(1);
-    else return(0);
-
-    break;
-
-  case 6:
-    return(1);
-    break;
-
-  default:
-    return(0);
-  }
-}
 
 void generate_phich_reg_mapping(LTE_DL_FRAME_PARMS *frame_parms)
 {

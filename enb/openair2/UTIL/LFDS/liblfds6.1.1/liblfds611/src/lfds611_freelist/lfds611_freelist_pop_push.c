@@ -1,9 +1,5 @@
 #include "lfds611_freelist_internal.h"
 
-
-
-
-
 /****************************************************************************/
 struct lfds611_freelist_element *lfds611_freelist_pop( struct lfds611_freelist_state *fs, struct lfds611_freelist_element **fe )
 {
@@ -33,25 +29,6 @@ struct lfds611_freelist_element *lfds611_freelist_pop( struct lfds611_freelist_s
 
   return( *fe );
 }
-
-
-
-
-
-/****************************************************************************/
-struct lfds611_freelist_element *lfds611_freelist_guaranteed_pop( struct lfds611_freelist_state *fs, struct lfds611_freelist_element **fe )
-{
-  assert( fs != NULL );
-  assert( fe != NULL );
-
-  lfds611_freelist_internal_new_element( fs, fe );
-
-  return( *fe );
-}
-
-
-
-
 
 /****************************************************************************/
 void lfds611_freelist_push( struct lfds611_freelist_state *fs, struct lfds611_freelist_element *fe )

@@ -624,18 +624,3 @@ int8_t dB_fixed(uint32_t x)
   return dB_power;
 }
 
-int8_t dB_fixed2(uint32_t x, uint32_t y)
-{
-
-  if ((x>0) && (y>0) )
-    if (x>y)
-      return(dB_fixed(x/y));
-    else
-      return(-dB_fixed(y/x));
-  else if (y==0)
-    return(127);
-  else if (x==0)
-    return(-128);
-
-  return(0);
-}

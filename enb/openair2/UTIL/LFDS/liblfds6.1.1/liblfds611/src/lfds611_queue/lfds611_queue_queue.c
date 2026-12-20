@@ -1,9 +1,5 @@
 #include "lfds611_queue_internal.h"
 
-
-
-
-
 /****************************************************************************/
 int lfds611_queue_enqueue( struct lfds611_queue_state *qs, void *user_data )
 {
@@ -22,33 +18,6 @@ int lfds611_queue_enqueue( struct lfds611_queue_state *qs, void *user_data )
 
   return( 1 );
 }
-
-
-
-
-
-/****************************************************************************/
-int lfds611_queue_guaranteed_enqueue( struct lfds611_queue_state *qs, void *user_data )
-{
-  LFDS611_ALIGN(LFDS611_ALIGN_DOUBLE_POINTER) struct lfds611_queue_element
-      *qe[LFDS611_QUEUE_PAC_SIZE];
-
-  assert( qs != NULL );
-  // TRD : user_data can be NULL
-
-  lfds611_queue_internal_guaranteed_new_element_from_freelist( qs, qe, user_data );
-
-  if( qe[LFDS611_QUEUE_POINTER] == NULL )
-    return( 0 );
-
-  lfds611_queue_internal_queue( qs, qe );
-
-  return( 1 );
-}
-
-
-
-
 
 /****************************************************************************/
 void lfds611_queue_internal_queue( struct lfds611_queue_state *qs, struct lfds611_queue_element *qe[LFDS611_QUEUE_PAC_SIZE] )
@@ -96,10 +65,6 @@ void lfds611_queue_internal_queue( struct lfds611_queue_state *qs, struct lfds61
 
   return;
 }
-
-
-
-
 
 /****************************************************************************/
 int lfds611_queue_dequeue( struct lfds611_queue_state *qs, void **user_data )

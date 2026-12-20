@@ -1,9 +1,5 @@
 #include "lfds611_queue_internal.h"
 
-
-
-
-
 /****************************************************************************/
 int lfds611_queue_new( struct lfds611_queue_state **qs, lfds611_atom_t number_elements )
 {
@@ -41,10 +37,6 @@ int lfds611_queue_new( struct lfds611_queue_state **qs, lfds611_atom_t number_el
   return( rv );
 }
 
-
-
-
-
 /****************************************************************************/
 //#pragma warning( disable : 4100 )
 
@@ -58,10 +50,6 @@ void lfds611_queue_use( struct lfds611_queue_state *qs )
 }
 
 //#pragma warning( default : 4100 )
-
-
-
-
 
 /****************************************************************************/
 //#pragma warning( disable : 4100 )
@@ -84,10 +72,6 @@ int lfds611_queue_internal_freelist_init_function( void **user_data, void *user_
 
 //#pragma warning( default : 4100 )
 
-
-
-
-
 /****************************************************************************/
 void lfds611_queue_internal_new_element_from_freelist( struct lfds611_queue_state *qs, struct lfds611_queue_element *qe[LFDS611_QUEUE_PAC_SIZE], void *user_data )
 {
@@ -107,34 +91,6 @@ void lfds611_queue_internal_new_element_from_freelist( struct lfds611_queue_stat
 
   return;
 }
-
-
-
-
-
-/****************************************************************************/
-void lfds611_queue_internal_guaranteed_new_element_from_freelist( struct lfds611_queue_state *qs, struct lfds611_queue_element *qe[LFDS611_QUEUE_PAC_SIZE], void *user_data )
-{
-  struct lfds611_freelist_element
-      *fe;
-
-  assert( qs != NULL );
-  assert( qe != NULL );
-  // TRD : user_data can be any value in its range
-
-  qe[LFDS611_QUEUE_POINTER] = NULL;
-
-  lfds611_freelist_guaranteed_pop( qs->fs, &fe );
-
-  if( fe != NULL )
-    lfds611_queue_internal_init_element( qs, qe, fe, user_data );
-
-  return;
-}
-
-
-
-
 
 /****************************************************************************/
 void lfds611_queue_internal_init_element( struct lfds611_queue_state *qs, struct lfds611_queue_element *qe[LFDS611_QUEUE_PAC_SIZE], struct lfds611_freelist_element *fe, void *user_data )

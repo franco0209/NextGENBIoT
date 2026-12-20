@@ -86,18 +86,6 @@ void compute_alpha8(llr_t*alpha,llr_t *beta, llr_t* m11,llr_t* m10, unsigned sho
 void compute_beta8(llr_t*alpha, llr_t* beta,llr_t* m11,llr_t* m10, unsigned short frame_length,unsigned char F,int offset8_flag);
 void compute_ext8(llr_t* alpha,llr_t* beta,llr_t* m11,llr_t* m10,llr_t* extrinsic, llr_t* ap, unsigned short frame_length);
 
-
-void print_bytes(char *s, int8_t *x)
-{
-
-
-  printf("%s  : %d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",s,
-         x[0],x[1],x[2],x[3],x[4],x[5],x[6],x[7],
-         x[8],x[9],x[10],x[11],x[12],x[13],x[14],x[15]);
-
-}
-
-
 void log_map8(llr_t* systematic,
               channel_t* y_parity,
               llr_t* m11,

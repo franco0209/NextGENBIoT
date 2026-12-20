@@ -50,22 +50,6 @@ static int module_initialized = 0;
 /* util functions                                                   */
 /********************************************************************/
 
-static void lock_system(void)
-{
-  if (pthread_mutex_lock(&lock) != 0) {
-    printf("pthread_mutex_lock fails\n");
-    abort();
-  }
-}
-
-static void unlock_system(void)
-{
-  if (pthread_mutex_unlock(&lock) != 0) {
-    printf("pthread_mutex_unlock fails\n");
-    abort();
-  }
-}
-
 static void write_pipe(int p, char *b, int size)
 {
   while (size) {
@@ -114,31 +98,6 @@ static void background_system_process(void)
 /*     return -1 on error, 0 on success                             */
 /********************************************************************/
 
-int background_system(char *command)
-{
-  int res;
-  int len;
-
-  if (module_initialized == 0) {
-    printf("FATAL: calling 'background_system' but 'start_background_system' was not called\n");
-    abort();
-  }
-
-  len = strlen(command)+1;
-  if (len > MAX_COMMAND) {
-    printf("FATAL: command too long. Increase MAX_COMMAND (%d).\n", MAX_COMMAND);
-    printf("command was: '%s'\n", command);
-    abort();
-  }
-  /* only one command can run at a time, so let's lock/unlock */
-  lock_system();
-  write_pipe(command_pipe_write, (char*)&len, sizeof(int));
-  write_pipe(command_pipe_write, command, len);
-  read_pipe(result_pipe_read, (char*)&res, sizeof(int));
-  unlock_system();
-  if (res == -1 || !WIFEXITED(res) || WEXITSTATUS(res) != 0) return -1;
-  return 0;
-}
 
 /********************************************************************/
 /* start_background_system()                                        */
