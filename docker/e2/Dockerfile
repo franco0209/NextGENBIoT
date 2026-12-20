@@ -12,5 +12,6 @@ RUN (cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo /opt/oai > /tmp/cmake.log 2>&1 || {
     && (make -j"${JOBS}" lte-softmodem oai_usrpdevif narrowcast_sib1 > /tmp/make.log 2>&1 || { tail -n 80 /tmp/make.log; exit 1; }) \
     && ln -sf liboai_usrpdevif.so liboai_device.so \
     && ./narrowcast_sib1 && python3 /opt/oai/tests/narrowcast/run.py && python3 /opt/oai/tests/narrowcast/ajustes.py \
+    && python3 /opt/oai/tests/narrowcast/exactitud.py \
     && gcc -std=gnu99 -shared -fPIC -O2 -Wall -o /opt/radio-falsa/liboai_captura.so /opt/radio-falsa/captura.c \
          -I/opt/oai/targets/ARCH/COMMON

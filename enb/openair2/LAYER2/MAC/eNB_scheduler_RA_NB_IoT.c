@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O9 y O10 (docs/correcciones.md). */
 /* Modified for Narrowcast-NB (2026-12): random access response timing and resources. */
 
 /*! \file eNB_scheduler_RA_NB_IoT.c
@@ -199,7 +200,9 @@ void schedule_rar_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 		
 		//num_msg2_subframe = 8;
 		msg2_i_delay = 0; /* I_delay = 0: k0 = 0 (Narrowcast-NB) */
-		for(i=0; i<8; ++i, ++msg2_i_delay){
+		msg2_node = (available_resource_DL_t *)0;
+		/* nextGeNBIot O10: si la DCI no cabe, dci_end_subframe no tiene valor; no se sigue buscando con el */
+		for(i=0; i<8 && !fail; ++i, ++msg2_i_delay){
 		    msg2_i_delay = (msg2_i_delay==8)?0:msg2_i_delay;
 		    msg2_subframe = dci_end_subframe+5+get_scheduling_delay(msg2_i_delay, rmax);
 			msg2_node = (available_resource_DL_t *)check_resource_DL(mac_inst, msg2_subframe, num_msg2_subframe, &msg2_end_subframe, &msg2_first_subframe);
@@ -228,7 +231,7 @@ void schedule_rar_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
         }
 		//Nru = RU_table[Iru];
 		Nru = RU_table_msg3[mcs];
-        for(msg3_scheduling_delay=0; msg3_scheduling_delay<4; ++msg3_scheduling_delay){
+        for(msg3_scheduling_delay=0; msg3_scheduling_delay<4 && !fail; ++msg3_scheduling_delay){
 		    //    36.213 Table 16.3.3-1 Imcs=3'b000 Nru=4
 			msg3_subframe = msg2_end_subframe+msg3_scheduling_delay_table[msg3_scheduling_delay]+1;
 			if(0==Check_UL_resource(msg3_subframe, Nru*Nrep_UL, &npusch_info, 0, 0)){	//1: multi-tones 0: single-tone. 1: format 2(ack/nack) 0: format 1
@@ -247,8 +250,8 @@ void schedule_rar_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 		    LOG_D(MAC,"[%04d][RA scheduler][MSG2][CE%d] rnti: %d preamble: %d scheduling success\n", abs_subframe-1, msg2_nodes->ce_level, msg2_nodes->ra_rnti, msg2_nodes->preamble_index);
 		    dci_result = (schedule_result_t *)calloc(1, sizeof(schedule_result_t));
 		    msg2_result = (schedule_result_t *)calloc(1, sizeof(schedule_result_t));
-		    dci_n0 = (DCIFormatN0_t *)malloc(sizeof(DCIFormatN0_t));
-			dci_n1_rar = (DCIFormatN1_t *)malloc(sizeof(DCIFormatN1_t));
+		    dci_n0 = (DCIFormatN0_t *)calloc(1, sizeof(DCIFormatN0_t));
+			dci_n1_rar = (DCIFormatN1_t *)calloc(1, sizeof(DCIFormatN1_t));
 			
 			msg2_nodes->ue_rnti = tc_rnti;
 		
@@ -438,7 +441,8 @@ void receive_msg3_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, rnti_t c_rnti, uint32_t 
 					q->msg3_retransmit_count = 0; q->msg4_retransmit_count = 0; q->active = 0;
 				}
 			}
-			msg3_nodes->ccch_buffer = ccch_sdu;
+			memcpy(msg3_nodes->ccch_copia, ccch_sdu, sizeof msg3_nodes->ccch_copia); /* nextGeNBIot O9 */
+			msg3_nodes->ccch_buffer = msg3_nodes->ccch_copia;
 			msg3_nodes->msg4_rrc_buffer = msg4_rrc_sdu;
 			migrate_node = msg3_nodes;
 
@@ -584,7 +588,7 @@ void schedule_msg3_retransimission_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs
 			}
 			Nru = RU_table[Iru];
 			
-			for(msg3_scheduling_delay=0; msg3_scheduling_delay<4; ++msg3_scheduling_delay){
+			for(msg3_scheduling_delay=0; msg3_scheduling_delay<4 && !fail; ++msg3_scheduling_delay){
 				msg3_subframe = 8+dci_end_subframe+msg3_scheduling_delay_table[msg3_scheduling_delay];
 				if(0==Check_UL_resource(msg3_subframe+1, Nru*rep, &npusch_info, 1, 0)){	//1: multi-tones 0: single-tone. 1: format 2(ack/nack) 0: format 1
 					break;
@@ -598,7 +602,7 @@ void schedule_msg3_retransimission_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs
 			if(0 == fail){
 				
 				msg3_nodes->wait_msg3_ack = 1;
-				DCIFormatN0_t *dci_n0_msg3 = (DCIFormatN0_t *)malloc(sizeof(DCIFormatN0_t));
+				DCIFormatN0_t *dci_n0_msg3 = (DCIFormatN0_t *)calloc(1, sizeof(DCIFormatN0_t));
 				//	dci entity
 				dci_n0_msg3->type = 0;
 				dci_n0_msg3->scind = npusch_info.subcarrier_indication;
@@ -610,7 +614,7 @@ void schedule_msg3_retransimission_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs
 				dci_n0_msg3->rv = 0;
 				dci_n0_msg3->DCIRep = 1;//get_DCI_REP()
 				//	for dci
-				dci_result = (schedule_result_t *)malloc(sizeof(schedule_result_t));
+				dci_result = (schedule_result_t *)calloc(1, sizeof(schedule_result_t));
 			    dci_result->output_subframe = dci_first_subframe;//dci_subframe;
 			    dci_result->end_subframe = dci_end_subframe;
 			    dci_result->sdu_length = 0;
@@ -828,7 +832,7 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 			LOG_D(MAC,"n_sf = %d\n", n_sf);
 
 			num_msg4_subframe = n_sf*rep;   //  4 subframe?
-			for(i=0; i<8; ++i){
+			for(i=0; i<8 && !fail; ++i){ /* nextGeNBIot O10: como en el RAR */
 				msg4_i_delay = i;
 				msg4_subframe = dci_end_subframe+5+ /* 36.213 16.4.1: n+5 */
 				                get_scheduling_delay(msg4_i_delay, rmax);
@@ -844,7 +848,7 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 			}
 
             rep = mac_inst->rrc_config.mac_NPRACH_ConfigSIB[msg4_nodes->ce_level].mac_numRepetitionsPerPreambleAttempt_NB_IoT;
-			for(HARQ_delay=0;HARQ_delay<4;++HARQ_delay){
+			for(HARQ_delay=0;HARQ_delay<4 && !fail;++HARQ_delay){
 	            end_flagHARQ=Check_UL_resource(msg4_end_subframe+get_HARQ_delay(1, HARQ_delay), rep, &HARQ_info, 0, 1);	//	RA_template->R
 				if(0 == end_flagHARQ){
 					harq_subframe = msg4_end_subframe + get_HARQ_delay(1, HARQ_delay);
@@ -860,7 +864,7 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 			if(0==fail){
 			    LOG_D(MAC,"[%04d][RA scheduler][MSG4][CE%d] rnti: %d scheduling success\n", abs_subframe-1, msg4_nodes->ce_level, msg4_nodes->ue_rnti);
 			    msg4_nodes->wait_msg4_ack = 1;	
-				DCIFormatN1_t *dci_n1_msg4 = (DCIFormatN1_t *)malloc(sizeof(DCIFormatN1_t));
+				DCIFormatN1_t *dci_n1_msg4 = (DCIFormatN1_t *)calloc(1, sizeof(DCIFormatN1_t));
 				//	dci entity
 				dci_n1_msg4->type = 1;
 				dci_n1_msg4->orderIndicator = 0;
@@ -873,7 +877,7 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 				dci_n1_msg4->DCIRep = 0; /* R = Rmax/8 */
 
 				//	for dci
-				dci_result = (schedule_result_t *)malloc(sizeof(schedule_result_t));
+				dci_result = (schedule_result_t *)calloc(1, sizeof(schedule_result_t));
 				dci_result->output_subframe = dci_first_subframe;//dci_subframe;
 				dci_result->end_subframe = dci_end_subframe;
 				dci_result->sdu_length = 0;
@@ -892,7 +896,7 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 				dci_result->harq_round = msg4_nodes->msg4_retransmit_count;
 				
 				//	for msg4
-				msg4_result = (schedule_result_t *)malloc(sizeof(schedule_result_t));
+				msg4_result = (schedule_result_t *)calloc(1, sizeof(schedule_result_t));
 				msg4_result->output_subframe = msg4_first_subframe;// msg4_subframe;
 				msg4_result->end_subframe = msg4_end_subframe;
 				msg4_result->sdu_length = TBS*8;

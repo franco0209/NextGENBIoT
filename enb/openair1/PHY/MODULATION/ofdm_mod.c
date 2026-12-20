@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): E6a: copias y escala del transmisor por bloques. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -29,6 +30,7 @@ This section deals with basic functions for OFDM Modulation.
 
 */
 
+#include <string.h>
 #include "PHY/defs.h"
 #include "UTIL/LOG/log.h"
 #include "UTIL/LOG/vcd_signal_dumper.h"
@@ -87,7 +89,6 @@ void PHY_ofdm_mod(int *input,                       /// pointer to complex input
 
   static short temp[2048*4] __attribute__((aligned(32)));
   unsigned short i,j;
-  short k;
 
   volatile int *output_ptr=(int*)0;
 
@@ -159,22 +160,14 @@ void PHY_ofdm_mod(int *input,                       /// pointer to complex input
       temp_ptr = (int *)temp;
 
 
-      //      msg("Doing cyclic prefix method\n");
-
+      /* nextGeNBIot: copias de bloque; antes, muestra a muestra y con un puntero volatile */
 #ifndef __AVX2__
       if (fftsize==128) 
 #endif
-      {
-        for (j=0; j<fftsize ; j++) {
-          output_ptr[j] = temp_ptr[j];
-        }
-      }
+        memcpy(&output[(i*fftsize) + ((1+i)*nb_prefix_samples)], temp, fftsize*sizeof(int));
 
-      j=fftsize;
-
-      for (k=-1; k>=-nb_prefix_samples; k--) {
-        output_ptr[k] = output_ptr[--j];
-      }
+      memcpy(&output[(i*fftsize) + (i*nb_prefix_samples)],
+             &output[(i*fftsize) + ((1+i)*nb_prefix_samples) + fftsize - nb_prefix_samples], nb_prefix_samples*sizeof(int));
 
       break;
 

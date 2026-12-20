@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): E6a: copias y escala del transmisor por bloques. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -296,6 +297,21 @@ static inline void wait_sync(char *thread_name) {
 }
 
 
+/* NB_ESCALAR_IQ_BEGIN  (tests/narrowcast/exactitud.py lo compara con el bucle original) */
+#include <immintrin.h>
+/* Escala digital del transmisor: cada I y Q por 2^bits, con el mismo desborde que «short << bits» */
+static void nb_escalar_iq(int32_t *iq, int n, int bits)
+{
+  const __m128i d = _mm_cvtsi32_si128(bits);
+  int i = 0;
+  if (bits == 0) return;
+  for (; i + 8 <= n; i += 8)
+    _mm256_storeu_si256((__m256i *)&iq[i], _mm256_sll_epi16(_mm256_loadu_si256((const __m256i *)&iq[i]), d));
+  for (; i < n; i++)
+    iq[i] = _mm_cvtsi128_si32(_mm_sll_epi16(_mm_cvtsi32_si128(iq[i]), d));
+}
+/* NB_ESCALAR_IQ_END */
+
 void do_OFDM_mod_rt(int subframe,PHY_VARS_eNB *phy_vars_eNB)
 {
 
@@ -376,24 +392,17 @@ void do_OFDM_mod_rt(int subframe,PHY_VARS_eNB *phy_vars_eNB)
 	dummy_tx_b[i+2] = 0xff00;
 	dummy_tx_b[i+3] = 0xff000000;
 	}*/
-      for (i=0; i<len; i++) {
-        tx_offset = (int)slot_offset+time_offset[aa]+i;
-
-	
-        if (tx_offset<0)
-          tx_offset += LTE_NUMBER_OF_SUBFRAMES_PER_FRAME*phy_vars_eNB->frame_parms.samples_per_tti;
-
-        if (tx_offset>=(LTE_NUMBER_OF_SUBFRAMES_PER_FRAME*phy_vars_eNB->frame_parms.samples_per_tti))
-          tx_offset -= LTE_NUMBER_OF_SUBFRAMES_PER_FRAME*phy_vars_eNB->frame_parms.samples_per_tti;
-
-/*	((short*)&phy_vars_eNB->common_vars.txdata[0][aa][tx_offset])[0] = ((short*)dummy_tx_b)[2*i]<<openair0_cfg[0].iq_txshift;
-	
-	((short*)&phy_vars_eNB->common_vars.txdata[0][aa][tx_offset])[1] = ((short*)dummy_tx_b)[2*i+1]<<openair0_cfg[0].iq_txshift; */
-
-	((short*)&phy_vars_eNB->common_vars.txdata[0][aa][tx_offset])[0] = ((short*)&phy_vars_eNB->common_vars.txdata[0][aa][tx_offset])[0]<<openair0_cfg[CC_id].iq_txshift;
-	
-	((short*)&phy_vars_eNB->common_vars.txdata[0][aa][tx_offset])[1] = ((short*)&phy_vars_eNB->common_vars.txdata[0][aa][tx_offset])[1]<<openair0_cfg[CC_id].iq_txshift;
-     }
+      { /* nextGeNBIot: por tramos contiguos del bufer circular, con AVX2; antes, muestra a muestra */
+        const int total = LTE_NUMBER_OF_SUBFRAMES_PER_FRAME*phy_vars_eNB->frame_parms.samples_per_tti;
+        for (i=0; i<len; ) {
+          int n;
+          tx_offset = ((int)slot_offset+time_offset[aa]+i+total)%total;
+          n = cmin(len-i, total-tx_offset);
+          nb_escalar_iq(&phy_vars_eNB->common_vars.txdata[0][aa][tx_offset], n, openair0_cfg[CC_id].iq_txshift);
+          i += n;
+          tx_offset += n-1;   /* ultima muestra, como la dejaba el bucle anterior */
+        }
+      }
      // if S-subframe switch to RX in second subframe
      if (subframe_select(&phy_vars_eNB->frame_parms,subframe) == SF_S) {
        for (i=0; i<len; i++) {

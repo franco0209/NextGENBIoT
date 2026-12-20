@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O9 y O10 (docs/correcciones.md). */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 /*
@@ -162,6 +163,7 @@ uint8_t* generate_msg4_NB_IoT(rrc_eNB_carrier_data_NB_IoT_t *carrier)
   }
   printf("\n");
 
+  free(ue_context_pP_NB_IoT); /* nextGeNBIot O9: contexto temporal, 10 kB perdidos en cada Msg3 */
   return (uint8_t*)carrier[0].Srb0.Tx_buffer.Payload;
 }
 
@@ -198,7 +200,7 @@ uint8_t* mac_rrc_msg3_ind_NB_IoT(uint8_t *payload_ptr, uint16_t rnti, uint32_t l
                0,
                0);
   dec_rval = dec_rval;
-  if (ul_ccch_msg_NB->message.choice.c1.present==UL_CCCH_MessageType_NB__c1_PR_rrcConnectionRequest_r13)
+  if (ul_ccch_msg_NB != NULL && ul_ccch_msg_NB->message.choice.c1.present==UL_CCCH_MessageType_NB__c1_PR_rrcConnectionRequest_r13)
   {
     LOG_I(RRC,"The decode CCH MSG is RRC connection Request NB\n");
     rrcConnectionRequest_NB = &ul_ccch_msg_NB->message.choice.c1.choice.rrcConnectionRequest_r13.criticalExtensions.choice.rrcConnectionRequest_r13;
@@ -231,6 +233,7 @@ uint8_t* mac_rrc_msg3_ind_NB_IoT(uint8_t *payload_ptr, uint16_t rnti, uint32_t l
 	 LOG_E(RRC,"unknown MSG3 format for NB-IoT for current test\n");
    Valid_msg3 = 0;
   }
+  if (ul_ccch_msg_NB != NULL) ASN_STRUCT_FREE(asn_DEF_UL_CCCH_Message_NB, ul_ccch_msg_NB); /* nextGeNBIot O9 */
   return msg4_rrc_sdu;
 }
 
@@ -384,7 +387,7 @@ init_SI(
   /////////////////// for NB-IoT Initialization configuration testing  //////////////////////////////////////////////
 
   if(eNB_rrc_inst_NB_IoT==NULL)
-    eNB_rrc_inst_NB_IoT = (eNB_RRC_INST_NB_IoT*) malloc (sizeof(eNB_RRC_INST_NB_IoT));
+    eNB_rrc_inst_NB_IoT = (eNB_RRC_INST_NB_IoT*) calloc (1, sizeof(eNB_RRC_INST_NB_IoT)); /* nextGeNBIot O10 */
 
   AssertFatal(eNB_rrc_inst_NB_IoT && ctxt_pP->module_id == 0 && CC_id >= 0 && CC_id < MAX_NUM_CCs,
               "Invalid NB-IoT instance or carrier\n");

@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O10 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -159,7 +160,7 @@ static int s1ap_eNB_decode_successful_outcome(s1ap_message *message,
 
   DevAssert(successfullOutcome_p != NULL);
 
-  message_string = malloc(sizeof(char) * 10000);
+  message_string = calloc(10000, sizeof(char)); /* nextGeNBIot O10: se lee con strlen */
 
   s1ap_string_total_size = 0;
 

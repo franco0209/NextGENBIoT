@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O9: fuera DCI_pdu. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -534,7 +535,6 @@ pthread_mutex_t             UL_INFO_mutex;
 //nfapi_preamble_pdu_t preamble_list_NB_IoT[4];
 
 uint8_t                     msg3_pdu[6];
-DCI_PDU_NB_IoT              *DCI_pdu;
 //////////////////// END /////////////////////////////////
 } PHY_VARS_eNB;
 

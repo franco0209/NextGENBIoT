@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md). */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 /*
@@ -52,7 +53,11 @@ int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info
 	int i,ndi = 0,check_DCI_result = 0,check_UL_result = 0,candidate;
 	uint32_t DL_end;
     //Scheduling resource temp buffer
-    sched_temp_DL_NB_IoT_t *NPDCCH_info = (sched_temp_DL_NB_IoT_t*)malloc(sizeof(sched_temp_DL_NB_IoT_t));
+    /* nextGeNBIot O9: estos temporales viven en la pila; antes se reservaban en cada intento y no se liberaban */
+    sched_temp_DL_NB_IoT_t npdcch_tmp, *NPDCCH_info = &npdcch_tmp;
+    sched_temp_UL_NB_IoT_t npusch_tmp, *NPUSCH_info = &npusch_tmp;
+    memset(&npdcch_tmp, 0, sizeof npdcch_tmp);
+    memset(&npusch_tmp, 0, sizeof npusch_tmp);
 	  candidate = UE_info->R_max/UE_sched_ctrl_info->R_dci;
     uint32_t mcs = max_mcs[UE_info->multi_tone];
     uint32_t mappedMcsIndex=UE_info->PHR+(4 * UE_info->multi_tone);
@@ -69,8 +74,6 @@ int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info
 
     TBS=get_TBS_UL_NB_IoT(mcs,UE_info->multi_tone,Iru);
     LOG_I(MAC,"Initial TBS : %d UL_buffer: %d\n", TBS, UE_info->ul_total_buffer);
-
-    sched_temp_UL_NB_IoT_t *NPUSCH_info = (sched_temp_UL_NB_IoT_t*)malloc(sizeof(sched_temp_UL_NB_IoT_t));
 
     // setting of the NDI
     /*
@@ -196,7 +199,7 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
   uint8_t* msg4_rrc_pdu = NULL;
   LOG_D(MAC,"RX_SDU_IN\n");
 
-  uint8_t* first_6 = (uint8_t*) malloc(6*sizeof(uint8_t));
+  uint8_t first_6[6]; /* nextGeNBIot O9: receive_msg3_NB_IoT guarda una copia en la plantilla del acceso */
 
   for(int a = 0; a<6;a++)
     first_6[a]=sdu[a+2];

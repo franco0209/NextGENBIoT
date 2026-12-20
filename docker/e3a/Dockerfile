@@ -18,24 +18,34 @@ RUN git clone https://gitlab.eurecom.fr/oai/asn1c.git /tmp/asn1c \
     && cd /tmp/asn1c && (./configure > /tmp/asn1c.log 2>&1 && make -j"${JOBS}" >> /tmp/asn1c.log 2>&1 \
          || { tail -n 40 /tmp/asn1c.log; exit 1; }) \
     && make install > /dev/null && cd / && rm -rf /tmp/asn1c
+RUN apt-get update && apt-get install -y --no-install-recommends ccache && rm -rf /var/lib/apt/lists/*
 COPY enb /opt/oai
-COPY tools/radio-falsa /opt/radio-falsa
 WORKDIR /opt/oai/cmake_targets/lte_build_oai/build
 # gcc 11 usa -fno-common por defecto; el código de OAI define variables globales en cabeceras.
-RUN (cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DNB_C_EXTRA=-fcommon /opt/oai > /tmp/cmake.log 2>&1 \
-         || { tail -n 60 /tmp/cmake.log; exit 1; }) \
+# Una función sin declarar o un entero usado como puntero son errores: con punteros de 64 bits recortan la dirección
+# (docs/correcciones.md, O10). gcc solo avisa, y el aviso se perdía entre cientos.
+# ccache (en una caché de BuildKit, fuera de la imagen) evita recompilar el ASN.1 generado, que casi nunca cambia.
+RUN --mount=type=cache,target=/ccache,id=nextgenbiot-ccache \
+    export CCACHE_DIR=/ccache CCACHE_MAXSIZE=600M \
+    && (cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DNB_C_EXTRA="-fcommon -Werror=implicit-function-declaration -Werror=int-conversion" -DCMAKE_C_COMPILER_LAUNCHER=ccache /opt/oai \
+         > /tmp/cmake.log 2>&1 || { tail -n 60 /tmp/cmake.log; exit 1; }) \
     && (make -j"${JOBS}" lte-softmodem narrowcast_sib1 > /tmp/make.log 2>&1 || { grep -m30 -E "error" /tmp/make.log; tail -n 40 /tmp/make.log; exit 1; }) \
     && grep -c "warning:" /tmp/make.log | sed 's/^/avisos del compilador: /' \
     && ./narrowcast_sib1 && python3 /opt/oai/tests/narrowcast/run.py && python3 /opt/oai/tests/narrowcast/ajustes.py \
-    && gcc -std=gnu99 -shared -fPIC -O2 -Wall -o /opt/radio-falsa/liboai_captura.so /opt/radio-falsa/captura.c \
-         -I/opt/oai/targets/ARCH/COMMON
+    && python3 /opt/oai/tests/narrowcast/exactitud.py
+# Para la imagen final, sin la información de depuración (más de la mitad del binario); queda en lte-softmodem.debug.
+RUN mkdir -p /opt/nextgenbiot \
+    && objcopy --only-keep-debug lte-softmodem /opt/nextgenbiot/lte-softmodem.debug \
+    && strip --strip-debug -o /opt/nextgenbiot/lte-softmodem lte-softmodem \
+    && objcopy --add-gnu-debuglink=/opt/nextgenbiot/lte-softmodem.debug /opt/nextgenbiot/lte-softmodem
 
 FROM ubuntu:22.04@sha256:0e0a0fc6d18feda9db1590da249ac93e8d5abfea8f4c3c0c849ce512b5ef8982 AS ejecucion
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libconfig9 libssl3 libnettle8 libsctp1 libxml2 libforms2 \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=compilacion /opt/oai/cmake_targets/lte_build_oai/build/lte-softmodem /opt/nextgenbiot/lte-softmodem
-RUN ldd /opt/nextgenbiot/lte-softmodem | grep "not found" && exit 1 || true
+# El controlador de radio (liboai_device.so) se carga con dlopen desde esta misma carpeta; lo añade E3b.
+COPY --from=compilacion /opt/nextgenbiot/lte-softmodem /opt/nextgenbiot/lte-softmodem
+RUN ! ldd /opt/nextgenbiot/lte-softmodem | grep "not found"
 WORKDIR /opt/nextgenbiot
 ENTRYPOINT ["/opt/nextgenbiot/lte-softmodem"]

@@ -1,34 +1,48 @@
 #!/usr/bin/env bash
-# Compila el árbol actual de enb/ encima de la referencia y lo compara con ella (oráculo DL, docs/plan.md).
-# No emite: todo corre con la radio falsa y sin red.
+# Ciclo de trabajo: compila el árbol actual de enb/ en Ubuntu 22.04 y lo compara con la última versión aceptada
+# (oráculo DL en reposo y en acceso, docs/plan.md). No emite: radio falsa y sin red. Tarda 1-2 minutos.
 #   tools/candidata.sh NOMBRE [SEGUNDOS]
-# Resultado: imagen nextgenbiot/candidata:NOMBRE, capturas en oraculo/dl/NOMBRE-{reposo,acceso} y el veredicto
-# de tools/comparar_dl.py contra oraculo/dl/referencia-{reposo,acceso}. La referencia se graba (dos veces por
-# modo) la primera vez que hace falta.
+#     rápido: recompila solo lo que cambia respecto a BASE (docker/candidata). No ve cambios de CMakeLists.txt.
+#   DESDE_CERO=1 tools/candidata.sh NOMBRE
+#     definitivo: construye docker/e3a entero y prueba la imagen liviana (nextgenbiot/enb:22.04) tal cual.
+# Variables: BASE=imagen de compilación de partida · REF=prefijo de las capturas aceptadas (por defecto
+# oraculo/dl/o8-22: 22.04 con O8, idéntica a 16.04 con O8). Las capturas no se versionan: si faltan, se graban con
+# una imagen de confianza:  SIN_RITMO=1 tools/e1-oraculo-dl.sh IMAGEN oraculo/dl/o8-22-reposo 14 reposo  (y acceso).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NOMBRE=${1:?nombre de la candidata}; SEG=${2:-40}
-REF=nextgenbiot/referencia:8bb4c94
-IMG=nextgenbiot/candidata:$NOMBRE
-DESDE=$((7680000 * 5))   # ignora los primeros 5 s de arranque
-
-docker image inspect "$REF" >/dev/null || { echo "Falta la referencia: tools/e1-referencia.sh" >&2; exit 1; }
-# Desde E2 la candidata se compila desde cero con la construcción nueva (docker/e2), sobre la cadena de la
-# referencia. docker/candidata (compilar encima de la referencia con el CMake de OAI) solo sirve hasta E1.
-docker build -f "${DOCKERFILE:-docker/e2/Dockerfile}" --build-arg BASE="$REF" -t "$IMG" .
-docker builder prune -f >/dev/null 2>&1 || true
-
-estado=0
-for modo in reposo acceso; do
-  for n in 1 2; do
-    d=oraculo/dl/referencia-$modo-$n
-    [[ -s $d/huellas.txt ]] || tools/e1-oraculo-dl.sh "$REF" "$d" "$SEG" "$modo"
-  done
-  echo "== referencia $modo: ¿es determinista?"
-  python3 tools/comparar_dl.py "oraculo/dl/referencia-$modo-1" "oraculo/dl/referencia-$modo-2" --desde "$DESDE" \
-    || { echo "La referencia $modo no se repite: el oráculo no sirve en este modo" >&2; estado=1; continue; }
-  tools/e1-oraculo-dl.sh "$IMG" "oraculo/dl/$NOMBRE-$modo" "$SEG" "$modo"
-  echo "== $NOMBRE $modo frente a la referencia"
-  python3 tools/comparar_dl.py "oraculo/dl/referencia-$modo-1" "oraculo/dl/$NOMBRE-$modo" --desde "$DESDE" --iq || estado=1
+NOMBRE=${1:?nombre de la candidata}; SEG=${2:-14}
+BASE=${BASE:-nextgenbiot/e3a:o11}; REF=${REF:-oraculo/dl/o8-22}
+DESDE=$((7680000 * 5))   # ignora los primeros 5 s de señal (arranque)
+for m in reposo acceso; do
+  [[ -s $REF-$m/huellas.txt ]] || { echo "Falta la captura de referencia $REF-$m (ver la cabecera)" >&2; exit 1; }
 done
+
+libre_mb=$(( $(df --output=avail -k / | tail -1) / 1024 ))
+(( libre_mb >= 2500 )) || { echo "Hacen falta 2,5 GB libres en / y hay $libre_mb MB: borrar candidatas viejas" >&2; exit 1; }
+if [[ ${DESDE_CERO:-0} == 1 ]]; then
+  export HERRAMIENTAS=nextgenbiot/e3a:$NOMBRE
+  IMG=nextgenbiot/enb:22.04
+  docker build -f docker/e3a/Dockerfile --target compilacion -t "$HERRAMIENTAS" .
+  docker build -f docker/e3a/Dockerfile --target ejecucion -t "$IMG" .
+else
+  IMG=nextgenbiot/candidata:$NOMBRE
+  docker build -f docker/candidata/Dockerfile --build-arg BASE="$BASE" -t "$IMG" .
+fi
+
+docker builder prune -f --filter type=regular >/dev/null 2>&1 || true   # la caché de ccache se conserva
+
+# Los dos modos a la vez: la carga no cambia lo que se emite. Para comparar tiempos, grabar de uno en uno.
+pids=()
+for m in reposo acceso; do
+  SIN_RITMO=1 tools/e1-oraculo-dl.sh "$IMG" "oraculo/dl/$NOMBRE-$m" "$SEG" "$m" > "oraculo/dl/$NOMBRE-$m.txt" 2>&1 &
+  pids+=($!)
+done
+estado=0
+for p in "${pids[@]}"; do wait "$p" || estado=1; done
+(( estado == 0 )) || { tail -n 20 oraculo/dl/"$NOMBRE"-{reposo,acceso}.txt >&2; exit 1; }
+for m in reposo acceso; do
+  echo "== $NOMBRE $m frente a $REF-$m"
+  python3 tools/comparar_dl.py "$REF-$m" "oraculo/dl/$NOMBRE-$m" --desde "$DESDE" --iq || estado=1
+done
+python3 tools/tiempos.py "oraculo/dl/$NOMBRE-reposo" "oraculo/dl/$NOMBRE-acceso"
 exit $estado

@@ -24,3 +24,48 @@ Continúan la numeración de las del fork de Narrowcast-NB (O1–O7, en `docs/fo
   - Esa basura era la única diferencia entre los dos compiladores.
 
 **Pendiente.** Una sesión de campo con O8: el SIB1 que recibe el módulo cambia (el relleno pasa de restos del montón a ceros).
+
+## O9 — Fuga de memoria en cada subtrama (14 GB por hora)
+
+**Estado: corregido y verificado sin radio (20-12-2026). No cambia lo que se emite.**
+
+**Cómo se encontró.** El perfil del hilo de radio mostró `mprotect`, es decir, un montón que crecía en tiempo real. `output_handler()` (MAC) reservaba 8 bloques por subtrama para la respuesta a la PHY. La marca que debía liberarlos, `flag_malloc`, era una **variable local que valía 0 en cada llamada**, así que el `free` no se ejecutaba nunca.
+
+**Cuánto [Medido].** 4016 kB por segundo de señal: unos 14 GB por hora, con la memoria bloqueada en RAM (`mlockall`). En las sesiones de 120 s de campo son unos 480 MB y pasó inadvertido. Un eNB encendido una hora agota la RAM.
+
+**La trampa.** La fuga tapaba otro error. La PHY lee campos que el MAC no rellena (`start_symbol`, `n_srs`, `scrambling_sequence_initialization_cinit`…) y, como la memoria era siempre nueva, valían 0. Con un simple `free` habrían pasado a valer restos de otros bloques, como en O8.
+
+**Qué se cambió.**
+- MAC: la respuesta de cada subtrama usa búferes fijos que se ponen a cero (`respuesta`). Se liberan los nodos de bajada ya entregados. Los temporales de `schedule_UL_NB_IoT`, `schedule_DL_NB_IoT`, `USS_scheduling_module` y `rx_sdu_NB_IoT` viven en la pila.
+- RRC: se liberan el contexto temporal del Msg4 (10 kB) y el Msg3 decodificado en cada intento de acceso.
+- PHY: el contenido de la DCI, los 3 bytes empaquetados y el contexto NPDSCH del UE ya no se reservan en cada DCI.
+
+**Comprobación [Medido].** Crecimiento de 0,0 kB/s en reposo y en acceso (`memoria.txt`, `tools/tiempos.py`). DL idéntico bit a bit en los dos modos.
+
+## O10 — Lecturas de memoria sin inicializar y punteros recortados
+
+**Estado: corregido y verificado sin radio (20-12-2026). No cambia lo que se emite con la configuración de campo.**
+
+**Cómo se encontró.** Con valgrind (`memcheck`) sobre el eNB completo y la radio falsa, y con los avisos de gcc 11.
+
+| Qué | Consecuencia |
+|---|---|
+| `Nid_cell` no se copiaba en la configuración del RRC NB-IoT | El MAC calculaba la trama de inicio del SIB1 y las secuencias base con un valor sin inicializar, y escribía en `sib1_flag[]` con ese índice. Con PCI 0 (campo) coincidía por casualidad; **con otro PCI, el SIB1 se planificaría mal** |
+| `numRepetitionsPerPreambleAttempt` y `npdcch-NumRepetitionPaging` no se rellenaban | El SIB2 anunciaba lo que hubiera en la memoria. Salió 0 (n1 y r1) |
+| Mensajes ITTI, instancia RRC, listas de UE del MAC, dirección SCTP | Restos de memoria en los campos que nadie rellenaba |
+| RAR, Msg3 y Msg4: si la DCI no cabía, se seguía buscando hueco a partir de una subtrama sin valor | El resultado se descartaba, pero servía de índice en las tablas de subtramas: posible lectura fuera de rango |
+| Texto del S1 Setup Response leído con `strlen` sin terminador | Lectura fuera del búfer |
+| `rrc_ue_tree_NB_IoT_s_RB_NEXT` y `_RB_MINMAX` usadas sin declarar | El compilador las trataba como `int` y recortaba el puntero a 32 bits. Latente: hoy nadie llama a `rrc_rx_tx_NB_IoT` |
+
+**Ojo con el `.conf`:** la plantilla de campo pide `numRepetitionsPerPreambleAttempt = 2`, pero ese valor **nunca llegó al SIB2**: al aire salió n1. Se fija n1 en el código, porque es lo probado y porque el detector solo usa la primera repetición. La clave del `.conf` se sigue ignorando.
+
+**Comprobación [Medido].** valgrind sobre la versión final, con el acceso completo (Msg1, RAR, Msg3, Msg4 confirmado y concesiones de subida): 0 accesos inválidos y 0 lecturas sin inicializar, frente a más de 30 avisos antes. valgrind no ve todo: ni desbordes dentro de una misma estructura o de memoria estática, ni los caminos que este acceso no recorre.
+
+**Para que no vuelva:** la construcción de 22.04 trata como errores las funciones sin declarar y los enteros usados como punteros.
+
+## O11 — Listas de recursos de subida: escritura en puntero nulo y enlaces rotos
+
+**Estado: corregido (20-12-2026). DL idéntico bit a bit; los casos que fallaban no se dan en el oráculo.** Base: [Leído].
+
+- `maintain_available_resource`: si caducaba el **último** tramo de una lista, escribía en `NULL->prev` (SIGSEGV). El mismo código estaba repetido cinco veces; ahora es una función, `avanzar_recurso_UL`.
+- `adjust_UL_resource_list`: al borrar el único tramo, también escribía en `NULL`. Al partir un tramo no actualizaba el `prev` del siguiente, que quedaba apuntando a un nodo que podía liberarse después.

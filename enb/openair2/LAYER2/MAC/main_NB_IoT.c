@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O10 (docs/correcciones.md). */
 
 /*! \file main_NB_IoT.c
  * \brief top init of Layer 2
@@ -16,7 +17,6 @@
 #include "vars_NB_IoT.h"
 #include "RRC/LITE/proto_NB_IoT.h"
 
-#define NUM_USS_PP 3
 #define USER_NUM_USS 10
 
 int mac_init_global_param_NB_IoT(void)
@@ -139,7 +139,7 @@ void init_mac_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst)
   }
  
   //3 CE level USS list
-  mac_inst->UE_list_spec = (UE_list_NB_IoT_t*)malloc(NUM_USS_PP*sizeof(UE_list_NB_IoT_t));
+  mac_inst->UE_list_spec = (UE_list_NB_IoT_t*)calloc(NUM_USS_PP, sizeof(UE_list_NB_IoT_t));
   //initial UE list
     LOG_I(MAC,"[init_mac_NB_IoT] Initial UE list\n");
 

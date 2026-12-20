@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O9 y O10 (docs/correcciones.md). */
 #include <stdlib.h> /* getenv: patch16 */
 
 /*! \file eNB_scheduler_NB_IoT.c
@@ -180,7 +181,8 @@ void USS_scheduling_module(eNB_MAC_INST_NB_IoT *mac_inst, uint32_t abs_subframe,
 	int UE_list_index;
 	// how many scheduling is triggered this sunframe
 	uint8_t num_sched_UE_list=0;
-	uint8_t *UE_list_flag=(uint8_t*)malloc(total_num_UE_list*sizeof(uint8_t));
+	uint8_t UE_list_flag[NUM_USS_PP]; /* nextGeNBIot O9: antes, malloc sin free en cada subtrama */
+	AssertFatal(total_num_UE_list <= NUM_USS_PP, "%d listas USS, maximo %d\n", total_num_UE_list, NUM_USS_PP);
 	//DEBUG("[%04d][USS_scheduling_module] check scheduling trigger\n", mac_inst->current_subframe);
 	//eNB_scheduler_computing_flag_NB_IoT(mac_inst, abs_subframe, &scheduler_flags, &common_flags, &max_subframe);
 	// Check which scheduling period of UE_list is triggered
@@ -286,7 +288,7 @@ void schedule_uss_NB_IoT(module_id_t module_id, eNB_MAC_INST_NB_IoT *mac_inst, u
 					LOG_D(MAC,"[%04d][schedule_uss_NB_IoT][UE%d] UE_sched_ctrl NPDSCH information:sf_start %d sf end %d\n", mac_inst->current_subframe, UE_template_temp->rnti, UE_sched_ctrl_info->NPDSCH_sf_start, UE_sched_ctrl_info->NPDSCH_sf_end);
 					LOG_D(MAC,"[%04d][schedule_uss_NB_IoT][UE%d] UE_sched_ctrl HARQ information:sf_start %d sf end %d\n", mac_inst->current_subframe, UE_template_temp->rnti, UE_sched_ctrl_info->HARQ_sf_start, UE_sched_ctrl_info->HARQ_sf_end);
 	
-		        	DCI_N1 = (DCIFormatN1_t*)malloc(sizeof(DCIFormatN1_t));
+		        	DCI_N1 = (DCIFormatN1_t*)calloc(1, sizeof(DCIFormatN1_t));
 		        	fill_DCI_N1(DCI_N1, UE_template_temp, UE_sched_ctrl_info);
 	  				generate_scheduling_result_DL(UE_sched_ctrl_info->NPDCCH_sf_end, UE_sched_ctrl_info->NPDCCH_sf_start, UE_sched_ctrl_info->NPDSCH_sf_end, UE_sched_ctrl_info->NPDSCH_sf_start, UE_sched_ctrl_info->HARQ_sf_end, UE_sched_ctrl_info->HARQ_sf_start, DCI_N1, UE_template_temp->rnti, UE_sched_ctrl_info->TBS, UE_template_temp->DLSCH_pdu.payload);
 					UE_template_temp->R_dci=UE_sched_ctrl_info->R_dci;
@@ -301,7 +303,7 @@ void schedule_uss_NB_IoT(module_id_t module_id, eNB_MAC_INST_NB_IoT *mac_inst, u
 	    			LOG_D(MAC,"[%04d][schedule_uss_NB_IoT][UE%d] USS UL Final scheduling\n", mac_inst->current_subframe, UE_template_temp->rnti);
 	    			LOG_D(MAC,"[%04d][schedule_uss_NB_IoT][UE%d] UE_sched_ctrl NPDCCH information:sf_start %d sf end %d\n", mac_inst->current_subframe, UE_template_temp->rnti, UE_sched_ctrl_info->NPDCCH_sf_start, UE_sched_ctrl_info->NPDCCH_sf_end);
 					LOG_D(MAC,"[%04d][schedule_uss_NB_IoT][UE%d] UE_sched_ctrl NPUSCH information:sf_start %d sf end %d\n", mac_inst->current_subframe, UE_template_temp->rnti, UE_sched_ctrl_info->NPUSCH_sf_start, UE_sched_ctrl_info->NPUSCH_sf_end);
-	    			DCI_N0 = (DCIFormatN0_t*)malloc(sizeof(DCIFormatN0_t));
+	    			DCI_N0 = (DCIFormatN0_t*)calloc(1, sizeof(DCIFormatN0_t));
 	    			//generate DCI-N0 content
                     fill_DCI_N0(DCI_N0, UE_template_temp, UE_sched_ctrl_info);
 	    			generate_scheduling_result_UL(UE_sched_ctrl_info->NPDCCH_sf_start, UE_sched_ctrl_info->NPDCCH_sf_end,UE_sched_ctrl_info->NPUSCH_sf_start+3, UE_sched_ctrl_info->NPUSCH_sf_end+3,DCI_N0, UE_template_temp->rnti, str22, str23, 0);

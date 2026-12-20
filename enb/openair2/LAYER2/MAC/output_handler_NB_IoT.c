@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md). */
 
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
@@ -35,6 +36,15 @@
 #include "openair2/RRC/LITE/proto_NB_IoT.h"
 #include "openair2/PHY_INTERFACE/IF_Module_NB_IoT.h"
 
+/* Lo que el MAC entrega a la PHY en una subtrama (Sched_Rsp): un solo hilo, una celda */
+#define NB_MAX_UL_PDU 5
+static struct {
+	nfapi_tx_request_t tx;                  nfapi_tx_request_pdu_t tx_pdu[2];
+	nfapi_ul_config_request_t ul;           nfapi_ul_config_request_pdu_t ul_pdu[NB_MAX_UL_PDU];
+	nfapi_hi_dci0_request_t hi_dci0;        nfapi_hi_dci0_request_pdu_t hi_dci0_pdu;
+	nfapi_dl_config_request_t dl;           nfapi_dl_config_request_pdu_t dl_pdu;
+} respuesta;
+
 int output_handler(eNB_MAC_INST_NB_IoT *mac_inst, module_id_t module_id, int CC_id, uint32_t hypersfn, uint32_t frame, uint32_t subframe, uint8_t MIB_flag, uint8_t SIB1_flag, uint32_t current_time){
 	
 	uint8_t MIB_size = 0;
@@ -47,7 +57,6 @@ int output_handler(eNB_MAC_INST_NB_IoT *mac_inst, module_id_t module_id, int CC_
 	nfapi_ul_config_request_pdu_t* ul_config_pdu = NULL;
 	schedule_result_t *tmp;
 	int DL_empty = 0, UL_empty = 0; 
-	int flag_malloc = 0 ;
 
 	// filled common part of schedule_resoponse
 	SCHED_info->module_id = module_id;
@@ -56,30 +65,20 @@ int output_handler(eNB_MAC_INST_NB_IoT *mac_inst, module_id_t module_id, int CC_
 	SCHED_info->subframe = subframe;
 	void *DCI_pdu;
          
-	// free all the memory allocate to the previous subframe
-	if(flag_malloc)
-	{
-		free(SCHED_info->TX_req->tx_request_body.tx_pdu_list);
-	    free(SCHED_info->HI_DCI0_req->hi_dci0_request_body.hi_dci0_pdu_list);
-	    free(SCHED_info->DL_req->dl_config_request_body.dl_config_pdu_list);
-	    free(SCHED_info->UL_req->ul_config_request_body.ul_config_pdu_list);
-	    
-	    free(SCHED_info->TX_req);
-	    free(SCHED_info->HI_DCI0_req);
-	    free(SCHED_info->DL_req);
-	    free(SCHED_info->UL_req);
-	}
-
-	// allocate the memory for the current output subframe
-	SCHED_info->TX_req = (nfapi_tx_request_t *) malloc (sizeof(nfapi_tx_request_t));
-	SCHED_info->TX_req->tx_request_body.tx_pdu_list = (nfapi_tx_request_pdu_t *) calloc (2, sizeof(nfapi_tx_request_pdu_t));
-	SCHED_info->UL_req = (nfapi_ul_config_request_t*) malloc (sizeof(nfapi_ul_config_request_t));
-  	SCHED_info->UL_req->ul_config_request_body.ul_config_pdu_list = (nfapi_ul_config_request_pdu_t *)malloc(5 * sizeof(nfapi_ul_config_request_pdu_t));
-  	SCHED_info->HI_DCI0_req = (nfapi_hi_dci0_request_t*) malloc (sizeof(nfapi_hi_dci0_request_t));
-  	SCHED_info->HI_DCI0_req->hi_dci0_request_body.hi_dci0_pdu_list = (nfapi_hi_dci0_request_pdu_t*)malloc(sizeof(nfapi_hi_dci0_request_pdu_t));
-	SCHED_info->DL_req = (nfapi_dl_config_request_t*) malloc (sizeof(nfapi_dl_config_request_t));
-	SCHED_info->DL_req->dl_config_request_body.dl_config_pdu_list = (nfapi_dl_config_request_pdu_t*)malloc(sizeof(nfapi_dl_config_request_pdu_t));
-	flag_malloc = 1;
+	/* nextGeNBIot O9: la respuesta de cada subtrama usa siempre los mismos bufers, puestos a cero. Antes se pedian 8
+	 * bloques con malloc en cada subtrama y no se liberaban nunca (la marca que debia hacerlo era una variable local
+	 * que valia 0 en cada llamada). A cero porque la PHY lee campos que el MAC no rellena (start_symbol, n_srs,
+	 * scrambling_sequence_initialization_cinit...): con memoria nueva del sistema valian 0 por casualidad.
+	 * schedule_response_NB_IoT copia lo que necesita antes de volver, en el mismo hilo. */
+	memset(&respuesta, 0, sizeof respuesta);
+	SCHED_info->TX_req = &respuesta.tx;
+	SCHED_info->TX_req->tx_request_body.tx_pdu_list = respuesta.tx_pdu;
+	SCHED_info->UL_req = &respuesta.ul;
+	SCHED_info->UL_req->ul_config_request_body.ul_config_pdu_list = respuesta.ul_pdu;
+	SCHED_info->HI_DCI0_req = &respuesta.hi_dci0;
+	SCHED_info->HI_DCI0_req->hi_dci0_request_body.hi_dci0_pdu_list = &respuesta.hi_dci0_pdu;
+	SCHED_info->DL_req = &respuesta.dl;
+	SCHED_info->DL_req->dl_config_request_body.dl_config_pdu_list = &respuesta.dl_pdu;
 	
 	SCHED_info->DL_req->dl_config_request_body.number_pdu = 0;
   	SCHED_info->UL_req->ul_config_request_body.number_of_pdus = 0;
@@ -231,7 +230,7 @@ int output_handler(eNB_MAC_INST_NB_IoT *mac_inst, module_id_t module_id, int CC_
 			
             tmp = schedule_result_list_DL;
 			schedule_result_list_DL = schedule_result_list_DL->next;
-			
+			free(tmp); /* nextGeNBIot O9: faltaba; los nodos de subida ya se liberaban */
 		}
 	}
 	
@@ -258,20 +257,14 @@ int output_handler(eNB_MAC_INST_NB_IoT *mac_inst, module_id_t module_id, int CC_
 		}
 		else if(schedule_result_list_UL->output_subframe == current_time)
 		{
-			//SCHED_info->UL_req = (nfapi_ul_config_request_t *)malloc(sizeof(nfapi_ul_config_request_t));
-			//SCHED_info->UL_req->ul_config_request_body.number_of_pdus = 0;
-			SCHED_info->UL_req->ul_config_request_body.ul_config_pdu_list = (nfapi_ul_config_request_pdu_t *)malloc(5 * sizeof(nfapi_ul_config_request_pdu_t));
 			ul_config_pdu = SCHED_info->UL_req->ul_config_request_body.ul_config_pdu_list;
 		}	
-		while(schedule_result_list_UL->output_subframe == current_time)
+		while(schedule_result_list_UL->output_subframe == current_time && i < NB_MAX_UL_PDU)
 		{
 			if(schedule_result_list_UL->channel == NPUSCH)  // condition should be added to switch between HI_DCI0 and Msg3
 			{
 				//LOG_D(MAC,"first UL \n");
 				LOG_D(MAC,"[hypersfn:%2d][frame:%2d][subframe:%2d]NB-IoT fill UL config\n",hypersfn,frame,subframe);
-				//SCHED_info->UL_req = (nfapi_ul_config_request_t *)malloc(sizeof(nfapi_ul_config_request_t));
-				//SCHED_info->UL_req->ul_config_request_body.number_of_pdus = 0;
-				//SCHED_info->UL_req->ul_config_request_body.ul_config_pdu_list = (nfapi_ul_config_request_pdu_t *)malloc(5 * sizeof(nfapi_ul_config_request_pdu_t));
 			
 				SCHED_info->UL_req->ul_config_request_body.number_of_pdus ++;
 				//SCHED_info->UL_req.sfn_sf = ;

@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O10 (docs/correcciones.md). */
 /* Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -58,6 +59,12 @@
 #if defined(ENABLE_ITTI)
 # include "intertask_interface.h"
 #endif
+
+/* nextGeNBIot O10: se usaban sin declarar (sus cabeceras solo las muestran a los archivos del propio RLC AM) */
+signed int rlc_am_get_data_pdu_infos(const protocol_ctxt_t* const ctxt_pP, const rlc_am_entity_t * const rlc_pP,
+                                     rlc_am_pdu_sn_10_t* headerP, int16_t sizeP, rlc_am_pdu_info_t* pdu_infoP);
+signed int rlc_am_get_control_pdu_infos(rlc_am_pdu_sn_10_t* const headerP, sdu_size_t * const total_size_pP,
+                                        rlc_am_control_pdu_info_t* const pdu_infoP);
 
 //#define RLC_DATA_REQ_DEBUG
 #define DEBUG_RLC_DATA_REQ 1

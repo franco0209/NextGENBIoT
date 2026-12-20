@@ -2,6 +2,10 @@
 
 Ejecutar `python3 tests/narrowcast/run.py` con GCC y G++. El banco verifica los accesos RRC, la inicialización de la petición MAC a PHY, la selección del margen de transmisión y la lectura de bloques UHD con dobles. La prueba ASN.1 de SIB1 requiere el ejecutable narrowcast_sib1 de la compilación de OAI.
 
+## Exactitud de las rutas aceleradas
+
+`python3 tests/narrowcast/exactitud.py` (nextGeNBIot, E6a) necesita gcc y una CPU con AVX2. Compara el detector NPRACH, la redemodulación del Msg3 y la escala del transmisor con las versiones que salieron al aire el 16-12-2026, guardadas en `referencia/`. Exige los mismos resultados bit a bit, también en los intermedios en coma flotante, y mide el tiempo de cada una. Si un cambio hace fallar esta prueba, cambia lo que el eNB decide con la señal recibida y hay que validarlo con grabaciones reales.
+
 ## Entrega anticipada de la subtrama preparada
 
 La opción experimental `OAI_NB_TX4=1` se lee al iniciar la recepción. En FDD de un hilo con proc_tx_full, la subtrama n+4 ya fue modulada cuando se entra de nuevo en rx_rf. La opción selecciona esa posición en el búfer circular y usa la misma distancia para la marca temporal del envío. Se omite la posición inicial n+3 previa al primer bloque preparado. No cambia la programación de MAC ni se añade una subtrama al tiempo de emisión de los bloques comunes.

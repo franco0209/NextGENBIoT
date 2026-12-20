@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md). */
 #include <stdlib.h> /* getenv: patch16 */
 /* Modified for Narrowcast-NB (2026-12): use the announced Rmax for the RAR DCI. */
 /*
@@ -107,6 +108,15 @@ int DCIrep_to_real_rep(uint8_t DCI_rep, int Rmax)
 }
 
 
+/* nextGeNBIot O9: los 3 bytes de la DCI de cada NCCE (el NPDCCH guarda el puntero hasta la siguiente DCI en ese NCCE).
+ * Antes se reservaban con malloc en cada DCI y no se liberaban. */
+static uint8_t *npdcch_bufer(uint8_t ncce_index)
+{
+  static uint8_t dci[2][3];
+  AssertFatal(ncce_index < 2, "NCCE %d fuera de rango\n", ncce_index);
+  return dci[ncce_index];
+}
+
 int generate_eNB_ulsch_params_from_dci_NB_IoT(PHY_VARS_eNB            *eNB,
                                               int                     frame,
                                               uint8_t                 subframe,
@@ -161,7 +171,7 @@ int generate_eNB_ulsch_params_from_dci_NB_IoT(PHY_VARS_eNB            *eNB,
   ndlcch->dci_repetitions[ncce_index] = DCIrep_to_real_rep(DCIRep,4);// Rmax set to 4 at the moment, need to check the configuation for setting it
 
 
-  DCI_flip = (uint8_t*)malloc(3*sizeof(uint8_t));
+  DCI_flip = npdcch_bufer(ncce_index);
 
     for(i=0; i<3; ++i){
       DCI_flip[i] = 0x0;
@@ -280,7 +290,7 @@ int generate_eNB_dlsch_params_from_dci_NB_IoT(PHY_VARS_eNB      *eNB,
     ndlcch->mcs[ncce_index]    = mcs;
 
 
-    DCI_flip = (uint8_t*)malloc(3*sizeof(uint8_t));
+    DCI_flip = npdcch_bufer(ncce_index);
 
     for(i=0; i<3; ++i){
       DCI_flip[i] = 0x0;
@@ -357,7 +367,7 @@ int generate_eNB_dlsch_params_from_dci_NB_IoT(PHY_VARS_eNB      *eNB,
   	ndlcch->TBS[ncce_index]     = TBStable_NB_IoT[mcs][ResAssign]; // this table should be rewritten for nb-iot
     //ndlcch->pdu[ncce_index]    = DLSCH_DCI_NB_IoT;
 
-    DCI_flip = (uint8_t*)malloc(3*sizeof(uint8_t));
+    DCI_flip = npdcch_bufer(ncce_index);
 
     for(i=0; i<3; ++i){
       DCI_flip[i] = 0x0;

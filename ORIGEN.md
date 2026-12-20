@@ -34,4 +34,6 @@ Se conservan solo los archivos que compila `lte-softmodem` (fuentes y cabeceras,
 
 Resultado: **de 2828 archivos y 63 MB a 1196 archivos y 33 MB.** Fuera, entre otros: el CMake de OAI (2270 líneas), `build_oai` y `build_helper` (que instalaban octave, texlive, doxygen…), oaisim y los simuladores, las tarjetas ExpressMIMO, bladeRF y LimeSDR, X2AP, FlexRAN, los módulos de kernel, las pruebas EPC y los ejemplos de configuración de `targets/PROJECTS`.
 
+En E6a se quitaron además `tables_nprach_NB_IoT.h` y `first_sc_NB_IoT.h` (2,3 MB): las tablas del detector NPRACH original de OAI, que el fork ya había sustituido y nada usaba.
+
 La construcción nueva es `enb/CMakeLists.txt` (generada una vez con `tools/e2_generar_cmake.py`): las mismas fuentes, macros, opciones, orden de cabeceras y enlace que la de OAI. Se comprobó objeto por objeto (`tools/e2_comparar_objetos.py`).

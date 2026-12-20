@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md). */
 /* Modified for Narrowcast-NB (2026-12): in-band phase rotation of the NB-IoT
  * downlink (TS 36.211 10.2.8). */
 /*
@@ -513,14 +514,12 @@ void generate_eNB_dlsch_params_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t * proc,n
   LTE_DL_FRAME_PARMS    *fp           =  &eNB->frame_parms;
   int                      frame         =  proc->frame_tx;
   int                      subframe      =  proc->subframe_tx;
-  DCI_CONTENT              *DCI_Content; 
+  DCI_CONTENT              dci_contenido, *DCI_Content = &dci_contenido; /* nextGeNBIot O9: antes, malloc sin free */
   DCI_format_NB_IoT_t      DCI_format;
   NB_IoT_eNB_NDLSCH_t      *ndlsch;
   NB_IoT_eNB_NPDCCH_t      *npdcch;
 
-  eNB->DCI_pdu = (DCI_PDU_NB_IoT*)malloc(sizeof(DCI_PDU_NB_IoT));
-
-  DCI_Content = (DCI_CONTENT*) malloc(sizeof(DCI_CONTENT));
+  memset(&dci_contenido, 0, sizeof dci_contenido);
 
   // check DCI format is N1 (format 0)
   if(dl_config_pdu->npdcch_pdu.npdcch_pdu_rel13.dci_format == 0)
@@ -580,8 +579,14 @@ void generate_eNB_dlsch_params_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t * proc,n
         { //managing data
         LOG_I(PHY,"Handling the DCI for ue-spec data or MSG4!\n");
         // Temp: Add UE id when Msg4 trigger
-        eNB->ndlsch[0]= (NB_IoT_eNB_NDLSCH_t*) calloc(1, sizeof(NB_IoT_eNB_NDLSCH_t));
-        eNB->ndlsch[0]->harq_process = (NB_IoT_DL_eNB_HARQ_t*)calloc(1, sizeof(NB_IoT_DL_eNB_HARQ_t));
+        /* nextGeNBIot O9: el contexto del UE se pone a cero en su sitio; antes se reservaba uno nuevo en cada DCI y el
+         * anterior se perdia */
+        { static NB_IoT_eNB_NDLSCH_t  ue_ndlsch __attribute__((aligned(32)));
+          static NB_IoT_DL_eNB_HARQ_t ue_harq   __attribute__((aligned(32)));
+          memset(&ue_ndlsch, 0, sizeof ue_ndlsch);
+          memset(&ue_harq, 0, sizeof ue_harq);
+          ue_ndlsch.harq_process = &ue_harq;
+          eNB->ndlsch[0] = &ue_ndlsch; }
         eNB->ndlsch[0]->rnti=dl_config_pdu->npdcch_pdu.npdcch_pdu_rel13.rnti; 
         //TODO target/SIMU/USER?init_lte/init_lte_eNB we should allocate the ndlsch structures
         UE_id = find_ue_NB_IoT(dl_config_pdu->npdcch_pdu.npdcch_pdu_rel13.rnti, eNB);
@@ -664,8 +669,8 @@ void generate_eNB_ulsch_params_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc,nf
   //int harq_pid = 0;
   int                      frame         =  proc->frame_tx;
   int                      subframe      =  proc->subframe_tx;
-  DCI_CONTENT *DCI_Content;
-  DCI_Content = (DCI_CONTENT*) malloc(sizeof(DCI_CONTENT));
+  DCI_CONTENT dci_contenido, *DCI_Content = &dci_contenido; /* nextGeNBIot O9: antes, malloc sin free */
+  memset(&dci_contenido, 0, sizeof dci_contenido);
   NB_IoT_eNB_NPDCCH_t      *npdcch;
 
   //mapping the fapi parameters to the OAI parameters

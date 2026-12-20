@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O10 y O11 (docs/correcciones.md). */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 /* Modified for Narrowcast-NB (2026-12): NPDSCH scheduling delay table. */
@@ -129,7 +130,7 @@ void Initialize_Resource_node(available_resource_UL_t *tone_head, available_reso
     int i=0;
     available_resource_UL_t *second_node;
 
-    second_node = (available_resource_UL_t*)malloc(sizeof(available_resource_UL_t));
+    second_node = (available_resource_UL_t*)calloc(1, sizeof(available_resource_UL_t));
 
     if(tone == sixtone)
         i=2;
@@ -171,7 +172,7 @@ void Initialize_Resource(void){
     int i;
     available_resource_UL_t *new_node;
     ///memory allocate to Head
-    available_resource_UL = (available_resource_tones_UL_t*)malloc(sizeof(available_resource_tones_UL_t));
+    available_resource_UL = (available_resource_tones_UL_t*)calloc(1, sizeof(available_resource_tones_UL_t));
 
     available_resource_UL->sixtone_Head = (available_resource_UL_t *)0;
     available_resource_UL->threetone_Head = (available_resource_UL_t *)0;
@@ -187,7 +188,7 @@ void Initialize_Resource(void){
     //initialize first node
     if((nprach_list+2)->nprach_StartTime!=0)
     {
-        new_node = (available_resource_UL_t *)malloc(sizeof(available_resource_UL_t));
+        new_node = (available_resource_UL_t *)calloc(1, sizeof(available_resource_UL_t));
         new_node->next = (available_resource_UL_t *)0;
         new_node->prev = (available_resource_UL_t *)0;
         new_node->start_subframe = 0;
@@ -200,7 +201,7 @@ void Initialize_Resource(void){
     }
     if((nprach_list+1)->nprach_StartTime!=0)
     {
-        new_node = (available_resource_UL_t *)malloc(sizeof(available_resource_UL_t));
+        new_node = (available_resource_UL_t *)calloc(1, sizeof(available_resource_UL_t));
         new_node->next = (available_resource_UL_t *)0;
         new_node->prev = (available_resource_UL_t *)0;
         new_node->start_subframe = 0;
@@ -215,7 +216,7 @@ void Initialize_Resource(void){
     {
         if(nprach_list->nprach_StartTime!=0)
         {
-            new_node = (available_resource_UL_t *)malloc(sizeof(available_resource_UL_t));
+            new_node = (available_resource_UL_t *)calloc(1, sizeof(available_resource_UL_t));
             new_node->next = (available_resource_UL_t *)0;
             new_node->prev = (available_resource_UL_t *)0;
             new_node->start_subframe = 0;
@@ -241,7 +242,7 @@ void Initialize_Resource(void){
 
 void add_UL_Resource_node(available_resource_UL_t **head, uint32_t *end_subframe, uint32_t ce_level){
     available_resource_UL_t *new_node, *iterator;
-    new_node = (available_resource_UL_t *)malloc(sizeof(available_resource_UL_t));
+    new_node = (available_resource_UL_t *)calloc(1, sizeof(available_resource_UL_t));
     
     new_node->next = (available_resource_UL_t *)0;
 
@@ -590,7 +591,7 @@ void insert_schedule_result(schedule_result_t **list, int subframe, schedule_res
 void generate_scheduling_result_UL(int32_t DCI_subframe, int32_t DCI_end_subframe, uint32_t UL_subframe, uint32_t UL_end_subframe, DCIFormatN0_t *DCI_inst, rnti_t rnti, uint8_t *ul_printf_str, uint8_t *dl_printf_str, uint8_t msg3_flag){
 
     // create the schedule result node for this time transmission
-    schedule_result_t *UL_result = (schedule_result_t*)malloc(sizeof(schedule_result_t));
+    schedule_result_t *UL_result = (schedule_result_t*)calloc(1, sizeof(schedule_result_t));
     schedule_result_t *DL_result;
     schedule_result_t *tmp1, *tmp;
 
@@ -610,7 +611,7 @@ void generate_scheduling_result_UL(int32_t DCI_subframe, int32_t DCI_end_subfram
         LOG_D(MAC,"[UL scheduler][UE:%05d] UL_result = output subframe : %d\n", rnti, UL_result->output_subframe);
 
     }else{
-        DL_result = (schedule_result_t*)malloc(sizeof(schedule_result_t));
+        DL_result = (schedule_result_t*)calloc(1, sizeof(schedule_result_t));
 
         DL_result->output_subframe = DCI_subframe;
         DL_result->end_subframe = DCI_end_subframe;
@@ -676,9 +677,10 @@ void adjust_UL_resource_list(sched_temp_UL_NB_IoT_t *NPUSCH_info)
     switch(align_left+align_right){
         case 0:
             //  divided into two node
-            temp = (available_resource_UL_t *)malloc(sizeof(available_resource_UL_t));
+            temp = (available_resource_UL_t *)calloc(1, sizeof(available_resource_UL_t));
 
             temp->next = node->next;
+            if(temp->next) temp->next->prev = temp; /* nextGeNBIot O11: faltaba; el siguiente seguia apuntando a node */
             node->next = temp;
 
             temp->prev = node;
@@ -722,7 +724,7 @@ void adjust_UL_resource_list(sched_temp_UL_NB_IoT_t *NPUSCH_info)
                 if(node->next!=(available_resource_UL_t *)0)
                 {
                     node->next->prev = node->prev;
-                }else{
+                }else if(node->prev){ /* nextGeNBIot O11: si era el unico nodo, la cabeza ya quedo a NULL */
                     node->prev->next = (available_resource_UL_t *)0;
                 }
 
@@ -979,7 +981,7 @@ int is_dlsf(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 void init_dl_list(eNB_MAC_INST_NB_IoT *mac_inst){
     available_resource_DL_t *node;
 
-    node = (available_resource_DL_t *)malloc(sizeof(available_resource_DL_t));
+    node = (available_resource_DL_t *)calloc(1, sizeof(available_resource_DL_t));
     node->next = (available_resource_DL_t *)0;
     node->prev = (available_resource_DL_t *)0;
 
@@ -1019,7 +1021,7 @@ void extend_available_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, int max_subfram
         }else{
             
             LOG_D(MAC,"[extend DL] add new node !\n");
-            new_node = (available_resource_DL_t *)malloc(sizeof(available_resource_DL_t));
+            new_node = (available_resource_DL_t *)calloc(1, sizeof(available_resource_DL_t));
             new_node->prev= available_resource_DL_last;
             available_resource_DL_last->next = new_node;
             new_node->start_subframe = mac_inst->schedule_subframe_DL+1;
@@ -1068,7 +1070,7 @@ void extend_available_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, int max_subfram
         }else{
             
             LOG_D(MAC,"[extend DL] add new node !\n");
-            new_node = (available_resource_DL_t *)malloc(sizeof(available_resource_DL_t));
+            new_node = (available_resource_DL_t *)calloc(1, sizeof(available_resource_DL_t));
 
             available_resource_DL_last->next = new_node;
             new_node->start_subframe = mac_inst->schedule_subframe_DL+1;
@@ -1096,10 +1098,27 @@ void extend_available_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, int max_subfram
     return ;
 }
 #endif
+/* Quita de una lista de recursos de subida el primer tramo si ya paso, o lo recorta hasta la subtrama actual.
+ * nextGeNBIot O11: una sola funcion para las cinco listas; antes, si caducaba el ultimo tramo, se escribia en NULL. */
+static void avanzar_recurso_UL(available_resource_UL_t **cabeza, uint32_t actual)
+{
+    available_resource_UL_t *n = *cabeza;
+
+    if(n == (available_resource_UL_t *)0) return;
+
+    if(actual > n->end_subframe){
+        *cabeza = n->next;
+        if(n->next) n->next->prev = (available_resource_UL_t *)0;
+        free(n);
+    }else if(n->start_subframe < actual){
+        n->start_subframe = actual;
+    }
+}
+
 void maintain_available_resource(eNB_MAC_INST_NB_IoT *mac_inst){
 
     available_resource_DL_t *pfree, *iterator;
-    available_resource_UL_t *pfree2, *iterator2;
+    available_resource_UL_t *iterator2;
     schedule_result_t *iterator1;
     if(available_resource_DL != (available_resource_DL_t *)0){
     LOG_D(MAC,"[maintain]current:%d, end:%d\n",mac_inst->current_subframe,available_resource_DL->end_subframe);
@@ -1127,82 +1146,11 @@ void maintain_available_resource(eNB_MAC_INST_NB_IoT *mac_inst){
     }
 }
     //  UL 
-    iterator2 = available_resource_UL->singletone1_Head;
-    if(iterator2 != (available_resource_UL_t *)0){
-    if(mac_inst->current_subframe > iterator2->end_subframe){
-        pfree2 = iterator2;
-
-        available_resource_UL->singletone1_Head = iterator2->next;
-        available_resource_UL->singletone1_Head->prev = (available_resource_UL_t *)0;
-        
-        free((available_resource_UL_t *)pfree2);
-        
-    }else{
-        if(iterator2->start_subframe<mac_inst->current_subframe)
-        iterator2->start_subframe = mac_inst->current_subframe;
-    }
-}
-    iterator2 = available_resource_UL->singletone2_Head;
-    if(iterator2 != (available_resource_UL_t *)0){
-    if(mac_inst->current_subframe > iterator2->end_subframe){
-        pfree2 = iterator2;
-
-        available_resource_UL->singletone2_Head = iterator2->next;
-        available_resource_UL->singletone2_Head->prev = (available_resource_UL_t *)0;
-        
-        free((available_resource_UL_t *)pfree2);
-        
-    }else{
-        if(iterator2->start_subframe<mac_inst->current_subframe)
-        iterator2->start_subframe = mac_inst->current_subframe;
-    }
-}
-    iterator2 = available_resource_UL->singletone3_Head;
-    if(iterator2 != (available_resource_UL_t *)0){
-    if(mac_inst->current_subframe > iterator2->end_subframe){
-        pfree2 = iterator2;
-
-        available_resource_UL->singletone3_Head = iterator2->next;
-        available_resource_UL->singletone3_Head->prev = (available_resource_UL_t *)0;
-        
-        free((available_resource_UL_t *)pfree2);
-        
-    }else{
-        if(iterator2->start_subframe<mac_inst->current_subframe)
-        iterator2->start_subframe = mac_inst->current_subframe;
-    }
-}
-    iterator2 = available_resource_UL->sixtone_Head;
-    if(iterator2 != (available_resource_UL_t *)0){
-    if(mac_inst->current_subframe > iterator2->end_subframe){
-        pfree2 = iterator2;
-
-        available_resource_UL->sixtone_Head = iterator2->next;
-        available_resource_UL->sixtone_Head->prev = (available_resource_UL_t *)0;
-        
-        free((available_resource_UL_t *)pfree2);
-        
-    }
-    else{
-        if(iterator2->start_subframe<mac_inst->current_subframe)
-        iterator2->start_subframe = mac_inst->current_subframe;
-    }
-}
-    iterator2 = available_resource_UL->threetone_Head;
-    if(iterator2 != (available_resource_UL_t *)0){
-    if(mac_inst->current_subframe > iterator2->end_subframe){
-        pfree2 = iterator2;
-
-        available_resource_UL->threetone_Head = iterator2->next;
-        available_resource_UL->threetone_Head->prev = (available_resource_UL_t *)0;
-        
-        free((available_resource_UL_t *)pfree2);
-        
-    }else{
-        if(iterator2->start_subframe<mac_inst->current_subframe)
-        iterator2->start_subframe = mac_inst->current_subframe;
-    }
- }   
+    avanzar_recurso_UL(&available_resource_UL->singletone1_Head, mac_inst->current_subframe);
+    avanzar_recurso_UL(&available_resource_UL->singletone2_Head, mac_inst->current_subframe);
+    avanzar_recurso_UL(&available_resource_UL->singletone3_Head, mac_inst->current_subframe);
+    avanzar_recurso_UL(&available_resource_UL->sixtone_Head, mac_inst->current_subframe);
+    avanzar_recurso_UL(&available_resource_UL->threetone_Head, mac_inst->current_subframe);
     if(mac_inst->current_subframe == 0){
         //  DL available cross zero
         iterator = available_resource_DL;
@@ -1309,7 +1257,7 @@ void fill_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, available_resource_DL_t *no
             //  A | node | B
             //  A | temp | node | B
             LOG_D(MAC,"Case 0 [b], node : %p node_prev : %p\n",node,node->prev);
-            temp = (available_resource_DL_t *)malloc(sizeof(available_resource_DL_t));
+            temp = (available_resource_DL_t *)calloc(1, sizeof(available_resource_DL_t));
             if(node->prev){
                 //LOG_I(MAC,"start_subframe : %d\n",node->prev->start_subframe);
                 node->prev->next = temp;

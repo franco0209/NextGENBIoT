@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O10 (docs/correcciones.md). */
 /* Modified for Narrowcast-NB (2026): this file differs from OAI develop-nb-iot 677bbab. See git log. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
@@ -36,6 +37,8 @@
 #include "assertions.h"
 
 #include "log.h"
+#include "NPRACH-Parameters-NB-r13.h"
+#include "PCCH-Config-NB-r13.h"
 #if defined(OAI_EMU)
 # include "OCG.h"
 # include "OCG_extern.h"
@@ -198,6 +201,13 @@ static void configure_rrc(uint32_t enb_id, const Enb_properties_array_t *enb_pro
     RRC_CONFIGURATION_REQ (msg_p).rach_powerRampingStep_NB[CC_id]                    = enb_properties->properties[enb_id]->rach_powerRampingStep_NB[CC_id];
     RRC_CONFIGURATION_REQ (msg_p).rach_preambleInitialReceivedTargetPower_NB[CC_id]  = enb_properties->properties[enb_id]->rach_preambleInitialReceivedTargetPower_NB[CC_id];
     RRC_CONFIGURATION_REQ (msg_p).rach_preambleTransMax_CE_NB[CC_id]                 = enb_properties->properties[enb_id]->rach_preambleTransMax_CE_NB[CC_id];
+  /* nextGeNBIot O10: estos tres campos no se rellenaban y RRC y MAC leian lo que hubiera en la memoria del mensaje
+   * (cero, por casualidad). Con un PCI distinto de 0 el MAC planificaba mal el SIB1. Las repeticiones se fijan en
+   * los valores que salieron al aire el 16-12-2026 (n1 y r1): el detector NPRACH solo usa la primera repeticion, asi
+   * que numRepetitionsPerPreambleAttempt del .conf se ignora. */
+    RRC_CONFIGURATION_REQ (msg_p).Nid_cell[CC_id]                             = enb_properties->properties[enb_id]->Nid_cell[CC_id];
+    RRC_CONFIGURATION_REQ (msg_p).numRepetitionsPerPreambleAttempt_NB[CC_id]  = NPRACH_Parameters_NB_r13__numRepetitionsPerPreambleAttempt_r13_n1;
+    RRC_CONFIGURATION_REQ (msg_p).pcch_npdcch_NumRepetitionPaging_NB[CC_id]   = PCCH_Config_NB_r13__npdcch_NumRepetitionPaging_r13_r1;
   //BCCH
     RRC_CONFIGURATION_REQ (msg_p).bcch_modificationPeriodCoeff_NB[CC_id]      = enb_properties->properties[enb_id]->bcch_modificationPeriodCoeff_NB[CC_id];
   //PCCH

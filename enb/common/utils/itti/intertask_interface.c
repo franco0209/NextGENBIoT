@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O10 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -367,6 +368,7 @@ MessageDef *itti_alloc_new_message_sized(task_id_t origin_task_id, MessagesIds m
   }
 
   temp = itti_malloc (origin_task_id, TASK_UNKNOWN, sizeof(MessageHeader) + size);
+  memset (temp, 0, sizeof(MessageHeader) + size); /* nextGeNBIot O10: los campos que el emisor no rellena valen 0, no basura */
 
   temp->ittiMsgHeader.messageId = message_id;
   temp->ittiMsgHeader.originTaskId = origin_task_id;

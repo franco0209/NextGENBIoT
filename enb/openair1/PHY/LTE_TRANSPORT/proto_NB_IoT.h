@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): E6a: fuera el detector NPRACH anterior. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -449,20 +450,7 @@ void lte_idft_NB_IoT(LTE_DL_FRAME_PARMS *frame_parms,uint32_t *z, uint16_t Msc_P
 void extract_CQI_NB_IoT(void *o,UCI_format_NB_IoT_t uci_format,NB_IoT_eNB_UE_stats *stats,uint8_t N_RB_DL, uint16_t * crnti, uint8_t * access_mode);
 
 //*****************Vincent part for nprach ******************//
-uint32_t process_nprach_NB_IoT(PHY_VARS_eNB *eNB, int frame, uint8_t subframe,uint16_t *rnti, uint16_t *preamble_index, uint16_t *timing_advance); 
-
-uint32_t TA_estimation_NB_IoT(PHY_VARS_eNB *eNB, 
-                              int16_t *Rx_sub_sampled_buffer, 
-                              uint16_t sub_sampling_rate, 
-                              uint16_t FRAME_LENGTH_COMPLEX_SUB_SAMPLES, 
-                              uint32_t estimated_TA_coarse, 
-                              uint8_t coarse); 
-
-uint8_t NPRACH_detection_NB_IoT(int16_t *input_buffer,uint32_t FRAME_LENGTH_COMPLEX_SAMPLESx); 
-
-int16_t* sub_sampling_NB_IoT(int16_t *input_buffer, uint32_t length_input, uint32_t *length_ouput, uint16_t sub_sampling_rate); 
-
-void filtering_signal(int16_t *input_buffer, int16_t *filtered_buffer, uint32_t FRAME_LENGTH_COMPLEX_SAMPLESx); 
+uint32_t process_nprach_NB_IoT(PHY_VARS_eNB *eNB, int frame, uint8_t subframe,uint16_t *rnti, uint16_t *preamble_index, uint16_t *timing_advance);
 //************************************************************//
 ///////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////

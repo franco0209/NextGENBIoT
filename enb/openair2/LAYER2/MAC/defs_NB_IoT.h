@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -448,6 +449,9 @@ typedef struct Available_resource_tones_UL_s{
   
 }available_resource_tones_UL_t;
 
+/* Listas de UE por espacio de busqueda USS (una por nivel CE) */
+#define NUM_USS_PP 3
+
 typedef struct schedule_result{
   // The subframe read by output handler
   uint32_t output_subframe;
@@ -530,6 +534,7 @@ typedef struct RA_TEMPLATE_NB_IoT_s{
   boolean_t wait_msg3_ack;
   uint8_t rar_buffer[85];   /* Narrowcast-NB: hasta 12 MAC RAR con OAI_NB_RAR_ALL */
   uint8_t *ccch_buffer;
+  uint8_t ccch_copia[6]; /* los 48 bits del CCCH del Msg3 para la resolucion de contienda (nextGeNBIot O9) */
   uint8_t msg4_buffer[64]; /* Narrowcast-NB: Msg4 ocupa 18 bytes */
   uint8_t *msg4_rrc_buffer;
 } RA_TEMPLATE_NB_IoT;

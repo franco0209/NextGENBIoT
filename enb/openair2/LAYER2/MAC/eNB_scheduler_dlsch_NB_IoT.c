@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md). */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 /* Modified for Narrowcast-NB (2026-12): valid MCS for CE level 0. */
@@ -54,9 +55,13 @@ int schedule_DL_NB_IoT(module_id_t module_id, eNB_MAC_INST_NB_IoT *mac_inst, UE_
 	//Transport block size
 	int TBS;
 	//Scheduling result buffer
-	sched_temp_DL_NB_IoT_t *NPDCCH_info = (sched_temp_DL_NB_IoT_t*)malloc(sizeof(sched_temp_DL_NB_IoT_t));
-	sched_temp_DL_NB_IoT_t *NPDSCH_info = (sched_temp_DL_NB_IoT_t*)malloc(sizeof(sched_temp_DL_NB_IoT_t));
-	sched_temp_UL_NB_IoT_t *HARQ_info = (sched_temp_UL_NB_IoT_t*)malloc(sizeof(sched_temp_UL_NB_IoT_t));
+	/* nextGeNBIot O9: en la pila; antes se reservaban en cada intento y casi nunca se liberaban */
+	sched_temp_DL_NB_IoT_t npdcch_tmp, *NPDCCH_info = &npdcch_tmp;
+	sched_temp_DL_NB_IoT_t npdsch_tmp, *NPDSCH_info = &npdsch_tmp;
+	sched_temp_UL_NB_IoT_t harq_tmp, *HARQ_info = &harq_tmp;
+	memset(&npdcch_tmp, 0, sizeof npdcch_tmp);
+	memset(&npdsch_tmp, 0, sizeof npdsch_tmp);
+	memset(&harq_tmp, 0, sizeof harq_tmp);
 	int y  = 0;
 	/*Index in DCI_N1*/
 	uint32_t I_mcs, I_tbs, I_delay, I_sf;
@@ -74,16 +79,12 @@ int schedule_DL_NB_IoT(module_id_t module_id, eNB_MAC_INST_NB_IoT *mac_inst, UE_
 	uint32_t data_size=0;
 	uint32_t rlc_control_pdu_size=0; 
 	uint32_t rlc_data_pdu_size=0; 
-	uint32_t padding_size=0; 
 
 	uint8_t sdu_temp[SCH_PAYLOAD_SIZE_MAX_NB_IoT]; //
 	uint8_t sdu_temp2[SCH_PAYLOAD_SIZE_MAX_NB_IoT]; //
 
-	logical_chan_id_t logical_channel; //
 
-	uint32_t subheader_length=2;
 	
-	uint32_t payload_offset; //
 	
 
 	uint32_t search_space_end_sf, h_temp, f_temp, sf_temp;
@@ -191,35 +192,7 @@ int schedule_DL_NB_IoT(module_id_t module_id, eNB_MAC_INST_NB_IoT *mac_inst, UE_
 				if (d) { *q++ = 0x20|DCCH0_NB_IoT; *q++ = d; }
 				*q++ = 0x1f;
 				memcpy(q, sdu_temp, c); memcpy(q+c, sdu_temp2, d);
-				goto nbiot_pdu_lista;
 			}
-			if(data_size>127)
-			{
-				subheader_length=3;
-			}
-			if(TBS >= data_size+3) // control and data
-			{
-				TBS = get_tbs(data_size+3, I_tbs, &I_sf);
-				LOG_I(MAC,"[%04d][DLSchedulerUSS] TBS change to %d because data size is smaller than previous TBS\n", mac_inst->current_subframe, TBS);
-			}
-
-			padding_size = TBS - subheader_length - 1 - data_size;
-
-		    //Generate header
-		    payload_offset = generate_dlsch_header_NB_IoT(UE_info->DLSCH_pdu.payload, 1, &logical_channel, &rlc_data_pdu_size, 0, 0, TBS, padding_size);
-		    
-		    //Generate the whole MAC PDU contain header, status pdu, data pdu
-		    memcpy(UE_info->DLSCH_pdu.payload+payload_offset, sdu_temp, rlc_control_pdu_size);		    
-		    memcpy(UE_info->DLSCH_pdu.payload+payload_offset+rlc_control_pdu_size, sdu_temp2, rlc_data_pdu_size);
-
-            //int y;
-            for (y=0;y<TBS;y++){
-            //for (y=0;y<payload_offset+mac_sdu_size2;y++){
-            printf("%02x ",UE_info->DLSCH_pdu.payload[y]);
-            }
-            printf("\n");
-
-			nbiot_pdu_lista: ;
 			}
 			else if (Receive_From_RLC == 1)
 			{
@@ -241,7 +214,6 @@ int schedule_DL_NB_IoT(module_id_t module_id, eNB_MAC_INST_NB_IoT *mac_inst, UE_
             	//int y;
             	for (y=0;y<TBS;y++)
             	{
-            		//for (y=0;y<payload_offset+mac_sdu_size2;y++){
             		printf("%02x ",UE_info->DLSCH_pdu.payload[y]);
             	}
             	printf("\n");
@@ -649,8 +621,8 @@ void generate_scheduling_result_DL(uint32_t NPDCCH_sf_end, uint32_t NPDCCH_sf_st
 {
 	LOG_N(MAC,"DATADCI %d-%d DATA %d-%d HARQ %d-%d TBS %d\n", NPDCCH_sf_start, NPDCCH_sf_end, NPDSCH_sf_start, NPDSCH_sf_end, HARQ_sf_start, HARQ_sf_end, TBS); /* Narrowcast-NB */
 	// create the schedule result node for this time transmission
-	schedule_result_t *NPDCCH_result = (schedule_result_t*)malloc(sizeof(schedule_result_t));
-	schedule_result_t *NPDSCH_result = (schedule_result_t*)malloc(sizeof(schedule_result_t));
+	schedule_result_t *NPDCCH_result = (schedule_result_t*)calloc(1, sizeof(schedule_result_t));
+	schedule_result_t *NPDSCH_result = (schedule_result_t*)calloc(1, sizeof(schedule_result_t));
 	schedule_result_t *HARQ_result = (schedule_result_t*)calloc(1, sizeof(schedule_result_t));
 
 	schedule_result_t *tmp, *tmp1;
@@ -709,7 +681,7 @@ void generate_scheduling_result_DL(uint32_t NPDCCH_sf_end, uint32_t NPDCCH_sf_st
 
 	if(schedule_result_list_DL == NULL)
 	{
-		//schedule_result_list_DL = (schedule_result_t*)malloc(sizeof(schedule_result_t));
+		//schedule_result_list_DL = (schedule_result_t*)calloc(1, sizeof(schedule_result_t));
 		schedule_result_list_DL = NPDCCH_result;
 		//DEBUG("[generate_scheduling_result_DL] Generate NPDCCH node at head\n");
 	}
@@ -785,7 +757,7 @@ void generate_scheduling_result_DL(uint32_t NPDCCH_sf_end, uint32_t NPDCCH_sf_st
 	if(schedule_result_list_UL == NULL)
 	{
 		//DEBUG("[generate_scheduling_result_DL] LIST NULL, Generate HARQ at HEAD\n");
-	  //schedule_result_list_UL = (schedule_result_t*)malloc(sizeof(schedule_result_t));
+	  //schedule_result_list_UL = (schedule_result_t*)calloc(1, sizeof(schedule_result_t));
 	  schedule_result_list_UL = HARQ_result;
 	}
 	else
@@ -851,7 +823,7 @@ void maintain_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, sched_temp_DL_NB_IoT_t 
 				//	A | node | B
 		      	//	A | node | temp | B
 				
-				temp = (available_resource_DL_t *)malloc(sizeof(available_resource_DL_t));
+				temp = (available_resource_DL_t *)calloc(1, sizeof(available_resource_DL_t));
 				
 				if((available_resource_DL_t *)0 == NPDCCH_info->node->next){
 					available_resource_DL_last = temp;
@@ -905,7 +877,6 @@ void maintain_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, sched_temp_DL_NB_IoT_t 
 			default:
 				//error
 				break;
-      free(NPDCCH_info);
 		}
 	}
 	else
@@ -932,7 +903,7 @@ void maintain_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, sched_temp_DL_NB_IoT_t 
 				//	A | node | B
 		      	//	A | node | temp | B
 				
-				temp = (available_resource_DL_t *)malloc(sizeof(available_resource_DL_t));
+				temp = (available_resource_DL_t *)calloc(1, sizeof(available_resource_DL_t));
 				
 				if((available_resource_DL_t *)0 == NPDCCH_info->node->next){
 					available_resource_DL_last = temp;
@@ -1004,7 +975,7 @@ void maintain_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, sched_temp_DL_NB_IoT_t 
 				//	A | node | B
 		      	//	A | node | temp | B
 				
-				temp = (available_resource_DL_t *)malloc(sizeof(available_resource_DL_t));
+				temp = (available_resource_DL_t *)calloc(1, sizeof(available_resource_DL_t));
 				
 				if((available_resource_DL_t *)0 == NPDSCH_info->node->next){
 					available_resource_DL_last = temp;
@@ -1057,8 +1028,7 @@ void maintain_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, sched_temp_DL_NB_IoT_t 
 				//error
 				break;
 		}
-		free(NPDCCH_info);
-		free(NPDSCH_info);
+		/* NPDCCH_info y NPDSCH_info son de quien llama (nextGeNBIot O9) */
 	}
 
 }

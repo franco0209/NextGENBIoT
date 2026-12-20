@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): E6a: redemodulacion del Msg3 con AVX2. */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h>
 #include <stdio.h>
@@ -1953,38 +1954,58 @@ void decode_NPUSCH_msg_NB_IoT(PHY_VARS_eNB        *eNB,
  * centro: portadora continua + referencia de fase tras cada CP (36.211 10.1.5). 25 PRB, 7.68 Msps, CP normal. */
 #include <stdint.h>
 #include <math.h>
+/* nextGeNBIot: las mismas operaciones en el mismo orden para cada tono, con los 12 tonos a la vez (AVX). Da las
+ * mismas muestras, bit a bit, que la version de campo (tests/narrowcast/exactitud.py). No usar FMA ni reordenar. */
+#include <immintrin.h>
 static void nb_ul_redemod(const int16_t *rx, int16_t *rxF, int frame, int subframe, int bs)
 {
-  static float c[1024], s[1024];
+  static float mc[1024 + 512] __attribute__((aligned(32))), ms[1024 + 512] __attribute__((aligned(32)));  /* mezcla a 1807.5 kHz, por muestra */
+  static float tc[512][16] __attribute__((aligned(32))), ts[512][16] __attribute__((aligned(32)));        /* cada tono, por muestra */
   static int ready = 0;
   const float g = 1/90.509668f; /* Narrowcast-NB: margen contra saturacion */
   int sy, tn, m, i;
-  static double cfo = 0; static int cfo_ok = 0;
+  const double cfo = nb_ajustes()->ul_cfo;
   long start = (long)subframe * 7680;
-  if (!cfo_ok) { cfo = nb_ajustes()->ul_cfo; cfo_ok = 1; }
   if (!ready) {
+    float c[1024], s[1024];
     for (i = 0; i < 1024; i++) { c[i] = cosf(2 * (float)M_PI * i / 1024); s[i] = sinf(2 * (float)M_PI * i / 1024); }
+    for (i = 0; i < 1024 + 512; i++) { mc[i] = c[(i * 241) & 1023]; ms[i] = s[(i * 241) & 1023]; }   /* 1807.5 kHz = 241/1024 de 7.68 MHz */
+    for (m = 0; m < 512; m++)
+      for (tn = 0; tn < 12; tn++) {                             /* los carriles 12..15 quedan a cero */
+        const int p = (((2 * (tn - 6) + 1) & 1023) * m) & 1023; /* (k + 1/2) * 15 kHz */
+        tc[m][tn] = c[p];
+        ts[m][tn] = s[p];
+      }
     ready = 1;
   }
   for (sy = 0; sy < 14; sy++) {
-    float re[512], im[512];
+    float re[512] __attribute__((aligned(32))), im[512] __attribute__((aligned(32)));
+    float x16[16] __attribute__((aligned(32))), y16[16] __attribute__((aligned(32)));
+    __m256 x0 = _mm256_setzero_ps(), x1 = x0, y0 = x0, y1 = x0;
     start += (sy % 7) ? 36 : 40;
-    for (m = 0; m < 512; m++) {
-      const int p = (int)(((start + m) * 241) & 1023);          /* 1807.5 kHz = 241/1024 de 7.68 MHz */
-      const float a = rx[2 * (start + m)], b = rx[2 * (start + m) + 1];
-      re[m] = a * c[p] + b * s[p];
-      im[m] = b * c[p] - a * s[p];
+    for (m = 0; m < 512; m += 8) {
+      const __m256i iq = _mm256_loadu_si256((const __m256i *)&rx[2 * (start + m)]);
+      const __m256 a = _mm256_cvtepi32_ps(_mm256_srai_epi32(_mm256_slli_epi32(iq, 16), 16));
+      const __m256 b = _mm256_cvtepi32_ps(_mm256_srai_epi32(iq, 16));
+      const __m256 cp = _mm256_loadu_ps(&mc[(start & 1023) + m]), sp = _mm256_loadu_ps(&ms[(start & 1023) + m]);
+      _mm256_store_ps(&re[m], _mm256_add_ps(_mm256_mul_ps(a, cp), _mm256_mul_ps(b, sp)));
+      _mm256_store_ps(&im[m], _mm256_sub_ps(_mm256_mul_ps(b, cp), _mm256_mul_ps(a, sp)));
     }
     const double an = -2 * M_PI * cfo * ((double)frame * 76800 + start + 256) / 7.68e6;
     const float cr = (float)cos(an), ci = (float)sin(an);
+    for (m = 0; m < 512; m++) {
+      const __m256 r = _mm256_broadcast_ss(&re[m]), j = _mm256_broadcast_ss(&im[m]);
+      const __m256 c0 = _mm256_load_ps(&tc[m][0]), c1 = _mm256_load_ps(&tc[m][8]);
+      const __m256 s0 = _mm256_load_ps(&ts[m][0]), s1 = _mm256_load_ps(&ts[m][8]);
+      x0 = _mm256_add_ps(x0, _mm256_add_ps(_mm256_mul_ps(r, c0), _mm256_mul_ps(j, s0)));
+      x1 = _mm256_add_ps(x1, _mm256_add_ps(_mm256_mul_ps(r, c1), _mm256_mul_ps(j, s1)));
+      y0 = _mm256_add_ps(y0, _mm256_sub_ps(_mm256_mul_ps(j, c0), _mm256_mul_ps(r, s0)));
+      y1 = _mm256_add_ps(y1, _mm256_sub_ps(_mm256_mul_ps(j, c1), _mm256_mul_ps(r, s1)));
+    }
+    _mm256_store_ps(x16, x0); _mm256_store_ps(x16 + 8, x1);
+    _mm256_store_ps(y16, y0); _mm256_store_ps(y16 + 8, y1);
     for (tn = 0; tn < 12; tn++) {
-      const int step = (2 * (tn - 6) + 1) & 1023;               /* (k + 1/2) * 15 kHz */
-      float x = 0, y = 0;
-      for (m = 0; m < 512; m++) {
-        const int p = (step * m) & 1023;
-        x += re[m] * c[p] + im[m] * s[p];
-        y += im[m] * c[p] - re[m] * s[p];
-      }
+      float x = x16[tn], y = y16[tn];
       { const float xr = x * cr - y * ci; y = x * ci + y * cr; x = xr; }
       x *= g; y *= g;
       rxF[2 * (bs + sy * 512 + tn)]     = (int16_t)(x > 32767 ? 32767 : x < -32767 ? -32767 : x);

@@ -855,6 +855,9 @@ add_executable(lte-softmodem ${GEN}/messages_xml.h
 target_compile_definitions(lte-softmodem PRIVATE ${NB_DEFINICIONES})
 target_include_directories(lte-softmodem PRIVATE ${NB_CABECERAS})
 set_target_properties(lte-softmodem PROPERTIES LINK_FLAGS "-Wl,-rpath -Wl,${CMAKE_BINARY_DIR} -L/usr/lib64/atlas -rdynamic -ldl")
+# El binario busca liboai_device.so (dlopen) junto a sí mismo: así funciona fuera del directorio de compilación.
+# BUILD_RPATH existe desde CMake 3.8; en la cadena de 16.04 (3.5) se ignora y queda la ruta de compilación.
+set_target_properties(lte-softmodem PROPERTIES BUILD_RPATH "$ORIGIN")
 target_link_libraries(lte-softmodem
   -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB GTPV1U SECU_CN SECU_OSA UTIL HASHTABLE SCTP_CLIENT UDP SCHED_LIB PHY LFDS L2 LIB_NAS_UE ITTI LFDS7 -Wl,--end-group
   -lxml2 -lpthread -lm -lconfig -lrt -lcrypt -lcrypto -lssl -lcrypto -lnettle -lsctp -lforms -ldl -lssl -lnettle -lsctp -lforms -ldl -Wl,-rpath,/usr/lib64/atlas)

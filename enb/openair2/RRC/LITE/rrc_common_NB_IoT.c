@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O10 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -45,6 +46,7 @@
 //#include "rrc_eNB_UE_context.h"
 //#include "proto_NB_IoT.h"
 #include "RRC/LITE/defs_NB_IoT.h"
+#include "rrc_eNB_UE_context_NB_IoT.h" /* nextGeNBIot O10: sin los prototipos del arbol, sus punteros se recortaban a 32 bits */
 //#include "RRC/LITE/vars_NB_IoT.h"
 
 #ifdef LOCALIZATION

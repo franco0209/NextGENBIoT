@@ -38,6 +38,19 @@ La imagen `nextgenbiot/referencia:8bb4c94` se construyó el **20-12-2026** con `
 | reposo | 2 × 40 s | 26 774 | 3363 | Idénticas bit a bit |
 | acceso (Msg1 en la subtrama 15 103, Msg3, ACK del Msg4) | 2 × 40 s | 26 742 | 3379 | Idénticas bit a bit |
 
+## Versiones de la imagen de 22.04 (20-12-2026)
+
+La base está fijada por su huella y asn1c por su commit; los paquetes de Ubuntu no. «Idéntico bit a bit» vale para estas versiones:
+
+| Componente | Versión |
+|---|---|
+| Base | `ubuntu:22.04@sha256:0e0a0fc6…` |
+| asn1c | `224dc1f991b7e7ad705ce92e171b942f87b7b7e7` |
+| gcc / cmake / castxml / Python | 11.4.0-1ubuntu1~22.04.5 / 3.22.1 / 0.4.4 / 3.10 |
+| glibc | 2.35-0ubuntu3.13 |
+| libconfig / libssl / nettle | 1.5-0.4build1 / 3.0.2-0ubuntu1.31 / 3.7.3-1build2 |
+| libsctp / libxml2 / libforms | 1.0.19 / 2.9.13+dfsg-1ubuntu0.14 / 1.2.3-1.6 |
+
 ## Lo que el oráculo no cubre
 
 - **Subida.** La radio falsa entrega ruido de ±1 LSB: el eNB ejecuta la cadena de NPUSCH (hay 8198 líneas `NPUSCH-P` por captura en acceso), pero con energía 0, así que no se comprueba nada numérico. Para medir la subida hacen falta las grabaciones `ul.iq` y los `enb.log` de las sesiones del 16-12.

@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O10 (docs/correcciones.md). */
 
 /*! \file eNB_scheduler_bch_NB_IoT.c
  * \brief schedule functions for SIBs transmission in NB-IoT
@@ -110,7 +111,7 @@ void schedule_sibs(eNB_MAC_INST_NB_IoT *mac_inst, uint32_t sibs_order, int start
 		
 		if(0==residual_subframe){LOG_D(MAC,"output\n\n");
 
-			sibs_dci = (DCIFormatN1_t *)malloc(sizeof(DCIFormatN1_t));
+			sibs_dci = (DCIFormatN1_t *)calloc(1, sizeof(DCIFormatN1_t));
 			sibs_dci->type = 1;
 			sibs_dci->orderIndicator = 0;
 			sibs_dci->Scheddly = 0;
@@ -124,7 +125,7 @@ void schedule_sibs(eNB_MAC_INST_NB_IoT *mac_inst, uint32_t sibs_order, int start
 			for(k=0, j=start_subframe1;j<=i;++k, j+=si_repetition_pattern[mac_inst->rrc_config.sibs_NB_IoT_sched[sibs_order].si_repetition_pattern]){	
 				LOG_D(MAC,"for1 k=%d j=%d i=%d rep=%d\n", k, j, i, si_repetition_pattern[mac_inst->rrc_config.sibs_NB_IoT_sched[sibs_order].si_repetition_pattern]);
 				if((available_resource_DL_t *)0 != pt[k]){
-					new_node = (schedule_result_t *)malloc(sizeof(schedule_result_t));
+					new_node = (schedule_result_t *)calloc(1, sizeof(schedule_result_t));
 					//	fill new node
 					new_node->output_subframe = first_subframe[k];
 					new_node->end_subframe = (j==i)?last_subframe:j+9;

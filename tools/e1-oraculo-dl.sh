@@ -9,12 +9,20 @@
 #         la DCI del Msg3 y el Msg4, que es donde fix21 cambió el enlace descendente.
 # Antes de comparar una versión nueva, graba la referencia DOS veces y exige que sean idénticas.
 # Después: python3 tools/comparar_dl.py oraculo/dl/referencia oraculo/dl/<nueva> --desde <marca> --iq
+# SIN_RITMO=1: la radio falsa no espera al reloj (SEG sigue siendo tiempo de reloj: salen más subtramas).
+# PERFIL=1: además, en qué funciones se va la CPU del hilo de radio (python3 tools/perfil.py <captura>).
+# También graba tiempos.txt (cuánto tarda el hilo de radio por subtrama): python3 tools/tiempos.py <captura>.
+#
+# La radio falsa se compila al momento desde tools/radio-falsa con las cabeceras de la propia imagen.
+# Para probar la imagen liviana (solo el binario: sin gcc, sin python), dar en HERRAMIENTAS la imagen de
+# compilación de donde salió: de ella se toman la radio falsa y el MME mínimo, que corre en otro contenedor con
+# la misma red aislada.  HERRAMIENTAS=nextgenbiot/e3a:o8 tools/e1-oraculo-dl.sh nextgenbiot/enb:22.04 ...
 set -euo pipefail
 cd "$(dirname "$0")/.."
 IMG=${1:?imagen}; SALIDA=${2:?directorio de salida}; SEG=${3:-30}; MODO=${4:-reposo}
 case "$MODO" in
   reposo) ACCESO=() ;;
-  acceso) ACCESO=(-e OAI_NB_FAKE_MSG1=15000 -e OAI_NB_FAKE_MSG3=1); (( SEG >= 25 )) || { echo "acceso necesita >= 25 s" >&2; exit 64; } ;;
+  acceso) ACCESO=(-e OAI_NB_FAKE_MSG1=15000 -e OAI_NB_FAKE_MSG3=1); (( SEG >= 25 || ${SIN_RITMO:-0} == 1 )) || { echo "acceso necesita >= 25 s" >&2; exit 64; } ;;
   *) echo "modo desconocido: $MODO" >&2; exit 64 ;;
 esac
 TASA=7680000                      # 25 PRB: OAI muestrea a 7,68 MS/s
@@ -34,19 +42,39 @@ if [[ $MODO == acceso ]]; then
   printf '\nNB_IoT_ajustes = { pruebas = { msg1_falso = 15000; msg3_falso = true; }; };\n' >> "$SALIDA/enb.conf"
 fi
 
-docker run --rm --network none --cap-add SYS_NICE --cap-add IPC_LOCK --ulimit memlock=-1:-1 \
-  -v "$SALIDA:/captura" -v "$PWD/tools/mme-minimo:/mme:ro" \
-  -e NB_CAPTURA_DIR=/captura -e NB_CAPTURA_DESDE="$DESDE" -e NB_CAPTURA_MUESTRAS="$MUESTRAS" \
-  -e CAMPO_FIX21=1 -e OAI_NB_TX4=1 -e OAI_NB_REL135=1 -e OAI_NB_CRS=0 -e OAI_NB_OPMODE=standalone \
-  -e OAI_NB_TX_SHIFT=2 -e OAI_NB_UL_1807=1 -e OAI_NB_FIX16=1 -e OAI_NB_UL_CFO=0 -e OAI_NB_USS_G8=1 \
-  -e OAI_NB_CP_CIOT=1 -e OAI_NB_TURBO2=1 "${ACCESO[@]}" \
-  --entrypoint bash "$IMG" -ec "
+HERR=${HERRAMIENTAS:-$IMG}
+RADIO="$SALIDA/liboai_device.so"
+docker run --rm --network none -v "$PWD/tools/radio-falsa:/radio:ro" --entrypoint bash "$HERR" -ec '
+  gcc -std=gnu99 -shared -fPIC -O2 -Wall -I/opt/oai/targets/ARCH/COMMON /radio/captura.c -o /tmp/r.so
+  cat /tmp/r.so' > "$RADIO"
+test -s "$RADIO"
+
+if [[ -z ${HERRAMIENTAS:-} ]]; then
+  ARRANQUE=(--entrypoint bash "$IMG" -ec "
     cd /opt/oai/cmake_targets/lte_build_oai/build
-    ln -sf /opt/radio-falsa/liboai_captura.so liboai_device.so
+    ln -sf /captura/liboai_device.so liboai_device.so
     python3 /mme/mme_minimo.py 127.0.0.2 /captura/mme.log &
     sleep 1
-    timeout -s INT $SEG ./lte-softmodem -O /captura/enb.conf -S > /captura/enb.log 2>&1 || true
-    ln -sf liboai_usrpdevif.so liboai_device.so"
+    timeout -s INT $SEG ./lte-softmodem -O /captura/enb.conf -S > /captura/enb.log 2>&1 || true")
+  RED=none
+else
+  MME=$(docker run -d --rm --network none -v "$SALIDA:/captura" -v "$PWD/tools/mme-minimo:/mme:ro" \
+        --entrypoint python3 "$HERR" /mme/mme_minimo.py 127.0.0.2 /captura/mme.log)
+  trap 'docker stop -t 1 "$MME" >/dev/null 2>&1 || true' EXIT
+  sleep 1
+  ARRANQUE=(-v "$RADIO:/opt/nextgenbiot/liboai_device.so:ro" --entrypoint bash "$IMG" -ec "
+    timeout -s INT $SEG /opt/nextgenbiot/lte-softmodem -O /captura/enb.conf -S > /captura/enb.log 2>&1 || true")
+  RED=container:$MME
+fi
+docker run --rm --network "$RED" --cap-add SYS_NICE --cap-add IPC_LOCK --ulimit memlock=-1:-1 \
+  -v "$SALIDA:/captura" -v "$PWD/tools/mme-minimo:/mme:ro" \
+  -e NB_CAPTURA_DIR=/captura -e NB_CAPTURA_DESDE="$DESDE" -e NB_CAPTURA_MUESTRAS="$MUESTRAS" \
+  -e NB_CAPTURA_SIN_RITMO="${SIN_RITMO:-0}" -e NB_CAPTURA_PERFIL="${PERFIL:-0}" -e CAMPO_FIX21=1 -e OAI_NB_TX4=1 -e OAI_NB_REL135=1 -e OAI_NB_CRS=0 -e OAI_NB_OPMODE=standalone \
+  -e OAI_NB_TX_SHIFT=2 -e OAI_NB_UL_1807=1 -e OAI_NB_FIX16=1 -e OAI_NB_UL_CFO=0 -e OAI_NB_USS_G8=1 \
+  -e OAI_NB_CP_CIOT=1 -e OAI_NB_TURBO2=1 "${ACCESO[@]}" "${ARRANQUE[@]}"
+if [[ ${PERFIL:-0} == 1 ]]; then
+  docker run --rm --network none --entrypoint nm "$HERR" -nC /opt/oai/cmake_targets/lte_build_oai/build/lte-softmodem > "$SALIDA/simbolos.txt"
+fi
 wc -l "$SALIDA/huellas.txt"
 grep -m3 -E 'CAPTURA|NB-IoT runtime options' "$SALIDA/enb.log" || true
 if [[ $MODO == acceso ]] && ! grep -q 'FAKE_MSG1 injected' "$SALIDA/enb.log"; then

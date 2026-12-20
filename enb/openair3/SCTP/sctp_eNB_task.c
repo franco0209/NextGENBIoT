@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O10 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -217,6 +218,7 @@ sctp_handle_new_association_req(
 
 #else
           struct sockaddr_in locaddr;
+          memset(&locaddr, 0, sizeof locaddr); /* nextGeNBIot O10: sin_zero iba sin inicializar al nucleo */
           locaddr.sin_family = AF_INET;
           locaddr.sin_port = htons(sctp_new_association_req_p->port);
           locaddr.sin_addr.s_addr = in.s_addr;
