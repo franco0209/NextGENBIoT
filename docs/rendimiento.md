@@ -80,3 +80,20 @@ El perfil de reservas del binario de `163ed45` mostró 136 procesos HARQ de subi
 El máximo de reloj en acceso fue de 2,635 ms. Estas cifras incluyen la radio simulada. La prueba de memoria enlaza los objetos del eNB y comprueba también que el reinicio de estadísticas y la baja por RNTI funcionan sin punteros de transporte LTE. El acceso simulado termina con el ACK inyectado de Msg4. Queda pendiente validar tráfico y desconexión con el módulo físico.
 
 Con el binario recompilado sobre `nextgenbiot/compilacion:memoria` y empaquetado en `nextgenbiot/ejecucion:phy`, las cuatro comparaciones con O8 resultaron idénticas. UHD simulado se recuperó de dos huecos de 50,4 ms. El banco de subida, con el mismo binario montado en el contenedor de compilación, recuperó los 170 bloques limpios por receptor.
+
+### Retirada de los códecs de transporte LTE (20-12-2026)
+
+Se eliminaron las referencias por puntero al codificador DLSCH y al decodificador ULSCH de LTE y se retiraron ambos archivos del eNB. Con `size -A lte-softmodem`, la sección `.text` pasó de 2 404 226 bytes en `e16a82a` a 2 379 042 bytes (−25 184, un 1,05 %). La compilación limpia produjo 151 avisos.
+
+La estimación del canal y la demodulación NPUSCH comparten dos tablas de solo lectura para los tonos de −6 a +5. La prueba `python3 enb/tests/narrowcast/exactitud.py` comprueba la huella de las 2 880 posiciones frente a `e16a82a`, incluidos los ocho ceros finales de cada fila.
+
+Se compiló en tmpfs con `nextgenbiot/compilacion:memoria`. Por espacio en disco se montaron el ejecutable y, para X300, el controlador recién compilados sobre `nextgenbiot/ejecucion:phy`. La imagen almacenada sigue siendo la anterior.
+
+| Radio simulada | RSS final | CPU media | CPU máxima | Subtramas > 1 ms de reloj | Bloques idénticos a O8 |
+|---|---:|---:|---:|---:|---:|
+| Reposo | 324 MiB | 65,4 µs | 363 µs | 0 de 69 064 | 27 263 de 27 263 |
+| Acceso | 326 MiB | 68,5 µs | 454 µs | 1 de 66 909 | 27 260 de 27 260 |
+
+En acceso, el máximo de reloj fue de 1,133 ms. Las cifras corresponden a una ejecución con radio simulada y sin tráfico de usuario.
+
+La X300 simulada coincidió con O8 en los 27 260 bloques de acceso y los 8 249 bloques comparables con desbordes. Recuperó la recepción tras dos cortes de 50,4 ms cada uno. En el banco sintético de subida, ambos receptores recuperaron 170 de 170 bloques limpios.

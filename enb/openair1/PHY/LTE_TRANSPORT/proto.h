@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026). Limpieza de la PHY NB-IoT. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -40,27 +41,6 @@
  * @{
  */
 
-/** \fn free_eNB_dlsch(LTE_eNB_DLSCH_t *dlsch,unsigned char N_RB_DL)
-    \brief This function frees memory allocated for a particular DLSCH at eNB
-    @param dlsch Pointer to DLSCH to be removed
-*/
-void free_eNB_dlsch(LTE_eNB_DLSCH_t *dlsch);
-
-void clean_eNb_dlsch(LTE_eNB_DLSCH_t *dlsch);
-
-/** \fn new_eNB_dlsch(uint8_t Kmimo,uint8_t Mdlharq,uint32_t Nsoft,uint8_t abstraction_flag, LTE_DL_FRAME_PARMS* frame_parms)
-    \brief This function allocates structures for a particular DLSCH at eNB
-    @returns Pointer to DLSCH to be removed
-    @param Kmimo Kmimo factor from 36-212/36-213
-    @param Mdlharq Maximum number of HARQ rounds (36-212/36-213)
-    @param Nsoft Soft-LLR buffer size from UE-Category
-    @params N_RB_DL total number of resource blocks (determine the operating BW)
-    @param abstraction_flag Flag to indicate abstracted interface
-    @param frame_parms Pointer to frame descriptor structure
-*/
-LTE_eNB_DLSCH_t *new_eNB_dlsch(uint8_t Kmimo,uint8_t Mdlharq,uint32_t Nsoft,uint8_t N_RB_DL, uint8_t abstraction_flag, LTE_DL_FRAME_PARMS* frame_parms);
-
-
 /** \fn free_ue_dlsch(LTE_UE_DLSCH_t *dlsch)
     \brief This function frees memory allocated for a particular DLSCH at UE
     @param dlsch Pointer to DLSCH to be removed
@@ -79,49 +59,10 @@ void free_ue_dlsch(LTE_UE_DLSCH_t *dlsch);
 LTE_UE_DLSCH_t *new_ue_dlsch(uint8_t Kmimo,uint8_t Mdlharq,uint32_t Nsoft,uint8_t max_turbo_iterations,uint8_t N_RB_DL, uint8_t abstraction_flag);
 
 
-void clean_eNb_ulsch(LTE_eNB_ULSCH_t *ulsch);
-
 void free_ue_ulsch(LTE_UE_ULSCH_t *ulsch);
-
-LTE_eNB_ULSCH_t *new_eNB_ulsch(uint8_t max_turbo_iterations,uint8_t N_RB_UL, uint8_t abstraction_flag);
 
 
 LTE_UE_ULSCH_t *new_ue_ulsch(unsigned char N_RB_UL, uint8_t abstraction_flag);
-
-/** \fn dlsch_encoding(PHY_VARS_eNB *eNB,
-    uint8_t *input_buffer,
-    LTE_DL_FRAME_PARMS *frame_parms,
-    uint8_t num_pdcch_symbols,
-    LTE_eNB_DLSCH_t *dlsch,
-    int frame,
-    uint8_t subframe)
-    \brief This function performs a subset of the bit-coding functions for LTE as described in 36-212, Release 8.Support is limited to turbo-coded channels (DLSCH/ULSCH). The implemented functions are:
-    - CRC computation and addition
-    - Code block segmentation and sub-block CRC addition
-    - Channel coding (Turbo coding)
-    - Rate matching (sub-block interleaving, bit collection, selection and transmission
-    - Code block concatenation
-    @param eNB Pointer to eNB PHY context
-    @param input_buffer Pointer to input buffer for sub-frame
-    @param frame_parms Pointer to frame descriptor structure
-    @param num_pdcch_symbols Number of PDCCH symbols in this subframe
-    @param dlsch Pointer to dlsch to be encoded
-    @param frame Frame number
-    @param subframe Subframe number
-    @param rm_stats Time statistics for rate-matching
-    @param te_stats Time statistics for turbo-encoding
-    @param i_stats Time statistics for interleaving
-    @returns status
-*/
-int32_t dlsch_encoding(PHY_VARS_eNB *eNB,
-                       uint8_t *a,
-                       uint8_t num_pdcch_symbols,
-                       LTE_eNB_DLSCH_t *dlsch,
-                       int frame,
-                       uint8_t subframe,
-                       time_stats_t *rm_stats,
-                       time_stats_t *te_stats,
-                       time_stats_t *i_stats);
 
 int32_t dlsch_encoding_SIC(PHY_VARS_UE *ue,
                            uint8_t *a,
@@ -132,42 +73,6 @@ int32_t dlsch_encoding_SIC(PHY_VARS_UE *ue,
                            time_stats_t *rm_stats,
                            time_stats_t *te_stats,
                            time_stats_t *i_stats);
-
-
-
-/** \fn dlsch_encoding_2threads(PHY_VARS_eNB *eNB,
-    uint8_t *input_buffer,
-    uint8_t num_pdcch_symbols,
-    LTE_eNB_DLSCH_t *dlsch,
-    int frame,
-    uint8_t subframe)
-    \brief This function performs a subset of the bit-coding functions for LTE as described in 36-212, Release 8.Support is limited to turbo-coded channels (DLSCH/ULSCH). This version spawns 1 worker thread. The implemented functions are:
-    - CRC computation and addition
-    - Code block segmentation and sub-block CRC addition
-    - Channel coding (Turbo coding)
-    - Rate matching (sub-block interleaving, bit collection, selection and transmission
-    - Code block concatenation
-    @param eNB Pointer to eNB PHY context
-    @param input_buffer Pointer to input buffer for sub-frame
-    @param num_pdcch_symbols Number of PDCCH symbols in this subframe
-    @param dlsch Pointer to dlsch to be encoded
-    @param frame Frame number
-    @param subframe Subframe number
-    @param rm_stats Time statistics for rate-matching
-    @param te_stats Time statistics for turbo-encoding
-    @param i_stats Time statistics for interleaving
-    @returns status
-*/
-int32_t dlsch_encoding_2threads(PHY_VARS_eNB *eNB,
-                                uint8_t *a,
-                                uint8_t num_pdcch_symbols,
-                                LTE_eNB_DLSCH_t *dlsch,
-                                int frame,
-                                uint8_t subframe,
-                                time_stats_t *rm_stats,
-                                time_stats_t *te_stats,
-                                time_stats_t *i_stats);
-
 void dlsch_encoding_emul(PHY_VARS_eNB *phy_vars_eNB,
                          uint8_t *DLSCH_pdu,
                          LTE_eNB_DLSCH_t *dlsch);
@@ -1869,32 +1774,6 @@ unsigned int  ulsch_decoding(PHY_VARS_eNB *phy_vars_eNB,
                              uint8_t control_only_flag,
                              uint8_t Nbundled,
                              uint8_t llr8_flag);
-
-/*!
-  \brief Decoding of ULSCH data component from 36-212. This one spawns 1 worker thread in parallel,half of the segments in each thread.
-  @param phy_vars_eNB Pointer to eNB top-level descriptor
-  @param UE_id ID of UE transmitting this PUSCH
-  @param harq_pid HARQ process ID
-  @param llr8_flag If 1, indicate that the 8-bit turbo decoder should be used
-  @returns 0 on success
-*/
-int ulsch_decoding_data_2thread(PHY_VARS_eNB *eNB,
-                                int UE_id,
-                                int harq_pid,
-                                int llr8_flag);
-
-/*!
-  \brief Decoding of ULSCH data component from 36-212. This one is single thread.
-  @param phy_vars_eNB Pointer to eNB top-level descriptor
-  @param UE_id ID of UE transmitting this PUSCH
-  @param harq_pid HARQ process ID
-  @param llr8_flag If 1, indicate that the 8-bit turbo decoder should be used
-  @returns 0 on success
-*/
-int ulsch_decoding_data(PHY_VARS_eNB *eNB,
-                        int UE_id,
-                        int harq_pid,
-                        int llr8_flag);
 
 uint32_t ulsch_decoding_emul(PHY_VARS_eNB *phy_vars_eNB,
                              eNB_rxtx_proc_t *proc,

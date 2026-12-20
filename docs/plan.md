@@ -88,7 +88,7 @@ Después: la bajada nueva (`nb/phy/dl`), 1,92 MS/s y MAC/RRC/S1AP nuevos.
 
 - Hecho y verificado sin radio: E0, E1, E2, E3 (imagen liviana con UHD 4.10), E4, E6a, E6b y E6c.
 - Ciclo de trabajo: `tools/candidata.sh NOMBRE` (rápido) y `DESDE_CERO=1 tools/candidata.sh NOMBRE` antes de dar algo por bueno.
-- **Qué puede seguir sin el laboratorio:** 1,92 MS/s (primer punto de E6) en la radio falsa; pasar valgrind a más escenarios; quitar el código LTE y de UE que el eNB NB-IoT enlaza y no usa (ocupa 1 GB de memoria residente [Medido]; buena parte debería ser de ese código [Inferencia]).
+- **Qué puede seguir sin el laboratorio:** 1,92 MS/s (primer punto de E6) en la radio falsa; pasar valgrind a más escenarios; continuar retirando código LTE y de UE sin uso. Ya se retiraron el codificador DLSCH y el decodificador ULSCH de LTE. El acceso simulado ocupa 326 MiB ([mediciones](rendimiento.md)).
 - **Qué necesita el laboratorio:**
   - Una sesión de campo con la versión actual: valida O8 (el relleno del SIB1 cambia), el controlador con UHD 4.10, la subida nueva (`ul_receptor = "ambos"`) y E6c.
 - **Del laboratorio no se puede traer nada** (20-12-2026): ni la imagen de campo ni las grabaciones del 16-12. El oráculo UL tiene que ser sintético: un generador de NPRACH y NPUSCH escrito desde la especificación, con canal simulado (ruido, desfase de frecuencia, retardo). Se da por bueno si lo decodifica el receptor actual, que ya descifró al SIM7000G real.

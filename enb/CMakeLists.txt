@@ -316,7 +316,6 @@ nb_biblioteca(PHY
   ${OAI}/openair1/PHY/LTE_TRANSPORT/npss_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/nsss_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/pilots_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_coding.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_coding_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_modulation.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_modulation_NB_IoT.c
@@ -341,7 +340,6 @@ nb_biblioteca(PHY
   ${OAI}/openair1/PHY/LTE_TRANSPORT/pch.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/group_hopping.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/ulsch_demodulation_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/ulsch_decoding.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/ulsch_decoding_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/print_stats.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/if4_tools.c

@@ -160,11 +160,29 @@ static void probar_escala(void)
   if (malos) exit(1);
 }
 
+#ifndef SOLO_REDEMOD
+#include "../../openair1/PHY/LTE_TRANSPORT/sc_rotation_NB_IoT.h"
+
+static void probar_rotaciones(void)
+{
+  /* Huella por valor de las 24 tablas de e16a82a, incluidos los ceros finales. */
+  uint64_t h = UINT64_C(14695981039346656037);
+  for (int tono = 0; tono < 12; tono++) {
+    for (int i = 0; i < 120; i++) {
+      h = (h ^ (uint16_t)nb_phi_re[tono][i]) * UINT64_C(1099511628211);
+      h = (h ^ (uint16_t)nb_phi_im[tono][i]) * UINT64_C(1099511628211);
+    }
+  }
+  assert(h == UINT64_C(0x1821bc2a273fa39d));
+}
+#endif
+
 int main(void)
 {
   int i;
   for (i = 0; i < RESERVA; i++) reserva[i] = normal();
 #ifndef SOLO_REDEMOD
+  probar_rotaciones();
   probar_nprach();
   probar_escala();
 #endif

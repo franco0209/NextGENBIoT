@@ -356,41 +356,6 @@ void init_fep_thread(PHY_VARS_eNB *eNB,pthread_attr_t *attr_fep) {
 
 }
 
-/*
-extern void *td_thread(void*);
-
-void init_td_thread(PHY_VARS_eNB *eNB,pthread_attr_t *attr_td) {
-
-  eNB_proc_t *proc = &eNB->proc;
-
-  proc->tdp.eNB = eNB;
-  proc->instance_cnt_td         = -1;
-    
-  pthread_mutex_init( &proc->mutex_td, NULL);
-  pthread_cond_init( &proc->cond_td, NULL);
-
-  pthread_create(&proc->pthread_td, attr_td, td_thread, (void*)&proc->tdp);
-
-}
-
-
-extern void *te_thread(void*);
-
-void init_te_thread(PHY_VARS_eNB *eNB,pthread_attr_t *attr_te) {
-
-  eNB_proc_t *proc = &eNB->proc;
-
-  proc->tep.eNB = eNB;
-  proc->instance_cnt_te         = -1;
-    
-  pthread_mutex_init( &proc->mutex_te, NULL);
-  pthread_cond_init( &proc->cond_te, NULL);
-
-  printf("Creating te_thread\n");
-  pthread_create(&proc->pthread_te, attr_te, te_thread, (void*)&proc->tep);
-
-}
-*/
 
 void eNB_fep_full(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc_rxtx) {
 

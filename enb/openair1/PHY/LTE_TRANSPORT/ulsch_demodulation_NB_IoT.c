@@ -210,70 +210,6 @@ void ulsch_extract_rbs_single_NB_IoT(int32_t **rxdataF,
 
 }
 
-/*
-void rotate_single_carrier_NB_IoT(PHY_VARS_eNB          *eNB, 
-                                  LTE_DL_FRAME_PARMS    *frame_parms,
-                                  int32_t               **rxdataF_comp, 
-                                  uint8_t               eNB_id,                // to be removed ??? since not used
-                                  uint8_t               l,                     //symbol within subframe
-                                  uint8_t               counter_msg3,          ///  to be replaced by the number of received part
-                                  uint16_t              ul_sc_start,
-                                  uint8_t               Qm,
-                                  uint8_t               option)  // 0 for data and 1 for ACK
-{
-
-  //uint32_t I_sc = 11;//eNB->ulsch_NB_IoT[UE_id]->harq_process->I_sc;  // NB_IoT: subcarrier indication field: must be defined in higher layer
-  //uint16_t ul_sc_start; // subcarrier start index into UL RB 
-  int16_t pi_2_re[2] = {32767 , 0}; 
-  int16_t pi_2_im[2] = {0 , 32767}; 
-  //int16_t pi_4_re[2] = {32767 , 25735}; 
-  //int16_t pi_4_im[2] = {0 , 25736}; 
-  int16_t pi_4_re[2] = {32767 , 23170}; 
-  int16_t pi_4_im[2] = {0 , 23170}; 
-  int16_t e_phi_re[120] = {32767, 24811, 4807, -17531, -31357, -29956, -14010, 0, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, 0, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, 0, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, -1, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, 0, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, 0, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, -1, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, 0, -21403, -32413, -27684, -9512, 13278, 29621}; 
-  int16_t e_phi_im[120] = {0, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, -1, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, 0, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, 0, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, -1, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, 0, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, 0, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, -1, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009}; 
-  int16_t e_phi_re_m6[120] = {32767, 24811, 4807, -17531, -31357, -29956, -14010, 0, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, 0, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, 0, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, -1, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, 0, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, 0, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, -1, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, 0, -21403, -32413, -27684, -9512, 13278, 29621};
-  int16_t e_phi_im_m6[120] = {0, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, 0, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, -1, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, -1, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, 0, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, -1, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010, -1, 21402, 32412, 27683, 9511, -13279, -29622, -32767, -24812, -4808, 17530, 31356, 29955, 14009, 0, -21403, -32413, -27684, -9512, 13278, 29621, 32767, 24811, 4807, -17531, -31357, -29956, -14010};
-  int16_t *rxdataF_comp16; 
-  int16_t rxdataF_comp16_re, rxdataF_comp16_im,rxdataF_comp16_re_2,rxdataF_comp16_im_2;    
-
-  //ul_sc_start = get_UL_sc_start_NB_IoT(I_sc); // NB-IoT: get the used subcarrier in RB
-  rxdataF_comp16   = (int16_t *)&rxdataF_comp[eNB_id][l*frame_parms->N_RB_DL*12 + ul_sc_start]; 
-  rxdataF_comp16_re = rxdataF_comp16[0]; 
-  rxdataF_comp16_im = rxdataF_comp16[1]; 
-  rxdataF_comp16_re_2 = rxdataF_comp16_re; 
-  rxdataF_comp16_im_2 = rxdataF_comp16_re;
-
-  if (Qm == 1){
-    rxdataF_comp16_re_2 = (int16_t)(((int32_t)pi_2_re[l%2] * (int32_t)rxdataF_comp16_re + 
-                        (int32_t)pi_2_im[l%2] * (int32_t)rxdataF_comp16_im)>>15); 
-    rxdataF_comp16_im_2 = (int16_t)(((int32_t)pi_2_re[l%2] * (int32_t)rxdataF_comp16_im - 
-                        (int32_t)pi_2_im[l%2] * (int32_t)rxdataF_comp16_re)>>15); 
-  }
-  if(Qm == 2){
-    rxdataF_comp16_re_2 = (int16_t)(((int32_t)pi_4_re[l%2] * (int32_t)rxdataF_comp16_re + 
-                        (int32_t)pi_4_im[l%2] * (int32_t)rxdataF_comp16_im)>>15); 
-    rxdataF_comp16_im_2 = (int16_t)(((int32_t)pi_4_re[l%2] * (int32_t)rxdataF_comp16_im - 
-                        (int32_t)pi_4_im[l%2] * (int32_t)rxdataF_comp16_re)>>15); 
-  }
-
-  if (option ==0)
-  {
-        rxdataF_comp16[0] = (int16_t)(((int32_t)e_phi_re[14*(8-counter_msg3) + l] * (int32_t)rxdataF_comp16_re_2 + 
-                              (int32_t)e_phi_im[14*(8-counter_msg3) + l] * (int32_t)rxdataF_comp16_im_2)>>15); 
-        rxdataF_comp16[1] = (int16_t)(((int32_t)e_phi_re[14*(8-counter_msg3) + l] * (int32_t)rxdataF_comp16_im_2 - 
-                              (int32_t)e_phi_im[14*(8-counter_msg3) + l] * (int32_t)rxdataF_comp16_re_2)>>15); 
-  } else {
-       
-          rxdataF_comp16[0] = (int16_t)(((int32_t)e_phi_re_m6[14*(2-counter_msg3) + l] * (int32_t)rxdataF_comp16_re_2 + 
-                              (int32_t)e_phi_im_m6[14*(2-counter_msg3) + l] * (int32_t)rxdataF_comp16_im_2)>>15); 
-          rxdataF_comp16[1] = (int16_t)(((int32_t)e_phi_re_m6[14*(2-counter_msg3) + l] * (int32_t)rxdataF_comp16_im_2 - 
-                              (int32_t)e_phi_im_m6[14*(2-counter_msg3) + l] * (int32_t)rxdataF_comp16_re_2)>>15); 
-//  }
-  
-
-//}*/
-//////////////////////////////////////////////////////////////////////
 void rotate_single_carrier_NB_IoT(PHY_VARS_eNB          *eNB, 
                                   LTE_DL_FRAME_PARMS    *frame_parms,
                                   int32_t               **rxdataF_comp, 
@@ -292,64 +228,17 @@ void rotate_single_carrier_NB_IoT(PHY_VARS_eNB          *eNB,
   int16_t pi_2_im[2] = {0 , 32767}; 
   int16_t pi_4_re[2] = {32767 , 23170}; 
   int16_t pi_4_im[2] = {0 , 23170}; 
-  int16_t *e_phi_re,*e_phi_im;
+  /* El receptor heredado solo admite un tono de 15 kHz y BPSK/QPSK. */
+  if (ul_sc_start >= 12 || (Qm != 1 && Qm != 2)) return;
+  const int16_t *e_phi_re = nb_phi_re[ul_sc_start];
+  const int16_t *e_phi_im = nb_phi_im[ul_sc_start];
   int16_t *rxdataF_comp16; 
   int16_t rxdataF_comp16_re, rxdataF_comp16_im,rxdataF_comp16_re_2,rxdataF_comp16_im_2;    
   
   int32_t sign_pm[2] = {1,-1}; 
   int8_t ind_sign_pm; // index for above table
 
-  switch(ul_sc_start)
-  {
-    case 0: 
-        e_phi_re = e_phi_re_m6; 
-        e_phi_im = e_phi_im_m6; 
-        break; 
-    case 1: 
-        e_phi_re = e_phi_re_m5; 
-        e_phi_im = e_phi_im_m5; 
-        break; 
-    case 2: 
-        e_phi_re = e_phi_re_m4; 
-        e_phi_im = e_phi_im_m4; 
-        break;
-    case 3: 
-        e_phi_re = e_phi_re_m3; 
-        e_phi_im = e_phi_im_m3; 
-        break;
-    case 4: 
-        e_phi_re = e_phi_re_m2; 
-        e_phi_im = e_phi_im_m2; 
-        break; 
-    case 5: 
-        e_phi_re = e_phi_re_m1; 
-        e_phi_im = e_phi_im_m1; 
-        break;
-    case 6: 
-        e_phi_re = e_phi_re_0; 
-        e_phi_im = e_phi_im_0; 
-        break;
-    case 7: 
-        e_phi_re = e_phi_re_p1; 
-        e_phi_im = e_phi_im_p1; 
-        break;
-    case 8: 
-        e_phi_re = e_phi_re_p2; 
-        e_phi_im = e_phi_im_p2; 
-        break;
-    case 9: 
-        e_phi_re = e_phi_re_p3; 
-        e_phi_im = e_phi_im_p3; 
-        break;
-    case 10: 
-        e_phi_re = e_phi_re_p4; 
-        e_phi_im = e_phi_im_p4; 
-        break;
-    case 11: 
-        e_phi_re = e_phi_re_p5; 
-        e_phi_im = e_phi_im_p5; 
-        break; 
-  }
+
   ind_sign_pm = ((14*(N_SF_per_word-counter_msg3) + symbol)/14)%2;
   //ul_sc_start = get_UL_sc_start_NB_IoT(I_sc); // NB-IoT: get the used subcarrier in RB
   rxdataF_comp16   = (int16_t *)&rxdataF_comp[0][symbol*frame_parms->N_RB_DL*12 + ul_sc_start]; 
