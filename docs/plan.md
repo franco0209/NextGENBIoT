@@ -29,8 +29,8 @@
 | **E0** | Importar `8bb4c94` y quitar documentación y datos que nada compila | Ningún archivo de construcción los referencia | **Hecho**: 140 → 62 MB, sin tocar código |
 | **E1** | Construcción de referencia de `8bb4c94` sin cambios, exportando la lista de compilación (`compile_commands.json`) y las dependencias de cabeceras. Grabar el oráculo DL | Es la referencia | **Herramientas listas y probadas** (`tools/e1-referencia.sh`, `tools/e1-oraculo-dl.sh`, `tools/radio-falsa/captura.c`, `tools/comparar_dl.py`, `tools/lista_compilada.py`; `tests/test_herramientas.py`). Falta ejecutarlas: ~6–8 GB de disco y permiso para construir |
 | **E2** | Poda al eNB NB-IoT: un CMake nuevo y corto solo con `lte-softmodem` NB-IoT y el controlador USRP. Fuera oaisim, UE, simuladores, EXMIMO, bladeRF, LimeSDR, FlexRAN (y con él protobuf), MSC, RAL/MIH y X2AP, según lo que E1 demuestre que no se compila | DL bit a bit, `tests/narrowcast` | Pendiente |
-| **E3** | Ubuntu 22.04 (como Lain5G): compilador actual, CMake moderno, `asn1tostruct.py` en Python 3, la misma revisión de asn1c. Imagen Docker en dos etapas | DL bit a bit, pila, SIB1 idéntico | Pendiente |
-| **E4** | Configuración en lugar de variables: una estructura leída una vez del `.conf`, con los valores de fix21 por defecto. `FIX16` incondicional y fuera los experimentos ([tabla](referencia-campo.md#3-variables-experimentales-del-fork-y-qué-hacer-con-cada-una)) | DL bit a bit, UL, pila | Pendiente |
+| **E3** | Ubuntu 22.04 (como Lain5G): compilador actual, CMake moderno, `asn1tostruct.py` en Python 3, la misma revisión de asn1c. Imagen Docker en dos etapas | DL bit a bit, pila, SIB1 idéntico | Avances: `asn1tostruct.py` de S1AP ya es compatible con Python 3 (comparar su salida con la de Python 2 con `tools/comparar_generado.py`). Pendiente el resto |
+| **E4** | Configuración en lugar de variables: una estructura leída una vez del `.conf`, con los valores de fix21 por defecto. `FIX16` incondicional y fuera los experimentos ([tabla](referencia-campo.md#3-variables-experimentales-del-fork-y-qué-hacer-con-cada-una)) | DL bit a bit, UL, pila | **E4a** (las 81 lecturas pasan a `nb_ajustes()`, mismo significado) y **E4b** (sección `NB_IoT_ajustes` del `.conf`, valores de campo por defecto, sin variables de entorno; prueba `tests/narrowcast/ajustes.py`) escritos, **falta el oráculo**. **E4c** (doblar `fix16`/supervisor y borrar experimentos y ramas muertas) pendiente |
 | **E5** | UHD 4.x (la misma versión que Lain5G). **Decisión del equipo**: exige cargar otra imagen de FPGA en el X300 | Campo | Pendiente de decisión |
 | **E6** | Mejoras de radio. Primero, muestreo a **1,92 MS/s** en standalone: 4 veces menos tráfico con el X300, contra la causa número 1 de fallos (RX OVERFLOW). Después, robustez del NPUSCH (con el oráculo UL), avance temporal y RNTI dinámico | UL, pila y **campo** | Pendiente |
 | **E7** | Perfil `4g-nbiot-x310` para Lain5G con las imágenes del eNB y del fork de Open5GS (misma base v2.7.5 `7dfd9a3`) | Pila y campo | Pendiente |
@@ -41,3 +41,11 @@
 - **No arregla por sí solo la estabilidad con el X300.** La principal sospecha sigue siendo la tarjeta de red. E6 reduce la carga, pero solo el campo lo confirma.
 - **No hay garantía de cero errores.** Las pruebas sin radio no reproducen el canal ni el oscilador de un módulo real. Cada etapa con efecto en el aire necesita una sesión de campo.
 - Las pruebas al aire siempre con autorización vigente y según las reglas de emisión de Narrowcast-NB (`docs/campo.md`, §1).
+
+## Notas para E3
+
+- **asn1c sin versión fija:** `build_helper` clona la rama por defecto de `gitlab.eurecom.fr/oai/asn1c`. El 19-12-2026 apuntaba a `224dc1f991b7e7ad705ce92e171b942f87b7b7e7` (`master` está en `4cc779f`). E3 debe fijar el commit que use la referencia.
+- **Dependencias:** `build_oai -I` instala octave, texlive, doxygen, gtkwave y más, que el eNB no usa; de ahí buena parte de los 5 GB. E3 instala solo lo que enlaza el binario (`link.txt` de la referencia).
+- **FlexRAN no entra:** solo se compila con `build_oai -a`, que no se usa. Por tanto, protobuf y protobuf-c tampoco hacen falta.
+- **GCC ≥ 10 usa `-fno-common` por defecto:** el código viejo de OAI suele definir variables globales en cabeceras, y entonces fallará el enlace. La salida rápida es `-fcommon`; lo limpio es corregir las definiciones.
+- **UHD:** la imagen de campo usa UHD 3.15 (FPGA del X300 para 3.15) y Lain5G usa 4.10. Es decisión del equipo (E5).
