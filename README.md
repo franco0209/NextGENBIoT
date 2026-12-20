@@ -28,11 +28,23 @@ eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu act
 | E2: solo el eNB NB-IoT, con un CMake nuevo | **Hecho**: de 2828 a 1196 archivos; 2784 de 2785 objetos idénticos a la compilación de OAI y DL bit a bit |
 | E6b: subida nueva en C++20 | **Hecho sin radio**: entre 4 y 12 dB menos de señal que el receptor de campo, y combina retransmisiones ([subida](docs/subida.md)). Falta el campo |
 | E6c: seguir tras un RX OVERFLOW | **Hecho sin radio**: antes apagaba el eNB (9 de 23 sesiones); ahora son 50 ms sin subida ([radio](docs/radio.md)). Falta el campo |
-| E5, resto de E6, E7 y E8 | Pendientes. Detalle y comprobaciones en el [plan](docs/plan.md) |
+| Retirada de OAI | Integrada en `integracion-e7`. El arranque prescinde de SIB y MBMS de LTE. Quedan MAC, RRC y S1AP heredados. |
+| E5, resto de E6, E7 y E8 | Pendientes de campo o desarrollo. Detalle y comprobaciones en el [plan](docs/plan.md) |
 
 Lo que funcionó, lo que falló y la configuración exacta de campo están en la [referencia](docs/referencia-campo.md). Es la vara con la que se mide cada cambio.
 
-**Qué significa «idéntico»:** la comparación se hace contra 8bb4c94 recompilado el 20-12-2026 ([manifiesto](docs/manifiesto-referencia.md)), no contra el binario que salió al aire el 16-12, porque OAI no fija la versión de asn1c, de UHD ni de los paquetes. Falta comparar las dos cuando llegue la imagen de campo `campo-8bb4c94`.
+**Qué significa «idéntico»:** la comparación se hace contra 8bb4c94 recompilado el 20-12-2026 ([manifiesto](docs/manifiesto-referencia.md)), no contra el binario que salió al aire el 16-12, porque OAI no fija la versión de asn1c, de UHD ni de los paquetes. La imagen de campo y las grabaciones del laboratorio no están disponibles. Desde O8 se usa la referencia corregida con relleno del SIB1 a cero.
+
+## Regresión sin radio
+
+Con las capturas de referencia `oraculo/dl/o8-22-{reposo,acceso}` y las imágenes de ejecución y compilación de la misma revisión, ejecutar desde la raíz del proyecto
+
+```bash
+python3 tests/test_herramientas.py
+tools/verificar-imagen.sh e7 nextgenbiot/ejecucion:e7 nextgenbiot/compilacion:e7
+```
+
+Sustituir las etiquetas por las imágenes locales que se quieran verificar. La prueba ejecuta en serie reposo, acceso hasta el ACK simulado del Msg4, X300 simulado y dos desbordamientos. Después exige que ambos receptores decodifiquen 170 bloques limpios cada uno sin errores. Guarda una carpeta nueva en `oraculo/` por ejecución. Para medir sensibilidad se necesita el [barrido de subida](docs/subida.md).
 
 ## Estructura
 

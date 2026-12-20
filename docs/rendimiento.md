@@ -51,3 +51,9 @@ Esta comparación es necesaria porque el oráculo DL no ve la subida: la radio f
 
 - **No demuestra que esto cause o cure los `RX OVERFLOW` de campo.** A frecuencia alta, el detector antiguo se pasaba unos 0,5 ms cada 320 ms, y los búferes de red de 32 MiB absorben mucho más. Reduce la presión; la sospecha principal sigue siendo la tarjeta de red. Solo el campo lo dirá.
 - **En un equipo sin el gobernador `performance`** el efecto sí era grave: más de 5 ms de bloqueo en cada ventana NPRACH, por encima de los 4 ms de adelanto del envío.
+
+## Integración de la poda (20-12-2026)
+
+Se recompiló `9624c62` con la cadena local de 22.04, CMake limpio y ccache. La imagen `nextgenbiot/ejecucion:e7` reutiliza las capas de ejecución locales y sustituye el binario y el controlador. Queda por repetir la construcción completa de dependencias con el Dockerfile de E3a.
+
+En la regresión en serie, los 27 263 bloques comunes en reposo y los 27 260 de acceso coincidieron con O8. También coincidieron los 27 260 de acceso por UHD y la bajada con dos cortes de 50,4 ms en el X300 simulado. Ambos receptores recuperaron los 170 bloques limpios. El RSS final fue de 1006 MiB en reposo y 1008 MiB en acceso. En acceso se midieron 66,4 µs de CPU media y 484 µs de CPU máxima, pero 2 de 62 876 subtramas superaron 1 ms de reloj, con un máximo de 15,33 ms. Falta medir con CPU aislada y radio física.

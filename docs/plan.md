@@ -70,16 +70,17 @@ El enlazador dice qué alcanza `lte-softmodem` (`-ffunction-sections`, `--gc-sec
 - De esas líneas, 710 000 eran dos tablas del entrelazador turbo (`lte_interleaver.h`). Una se calcula ahora al arrancar con la fórmula de TS 36.212 (los 355 248 valores coinciden [Medido]); la inversa no la usaba nadie.
 - Fuera: el modo teléfono (`UE_flag`), las tareas NAS y RRC del teléfono, el planificador MAC de LTE y casi todo `openair3/NAS`.
 - `enb/exportados.txt` lista los símbolos que usan los módulos abiertos con dlopen. Si un módulo necesita otro, se añade ahí.
-- **Verificación de `e7-retirar-oai` (código de `b483f44`): sin resultado todavía.** Compila y enlaza; la comprobación completa (`DESDE_CERO=1 tools/candidata.sh e7a`) estaba en marcha al cortar. Si aquí no pone otra cosa, repetirla: sus capturas van a `oraculo/dl/e7a-*`.
-- Rama **`e7-en-curso`: sin verificar.** Añade dos cosas: el arranque sin SIB, MBMS ni instancias de teléfono de LTE (compila; código vivo de 4109 a 2283 KB), y las ramas `#if` resueltas con `unifdef` (231 archivos, 16 000 líneas menos; **no se llegó a compilar entera**).
+- En `integracion-e7` se unieron `be4dd19` y `b0d2a0f`. Se retiró la inicialización de SIB, MBMS e instancias de UE LTE y se simplificaron las ramas de preprocesador. Esta poda es independiente del perfil de Lain5G llamado E7 en la tabla.
+- La compilación limpia de `b0d2a0f` dio una sección `.text` de 2 407 000 bytes frente a 3 112 264 en `b483f44`. La RAM sigue cerca de 1 GiB. Solo `mem_block_var` reserva 299,6 MiB. Medir ocupación por tamaño de bloque antes de reducir reservas.
+- En ambas ramas se comprobó la bajada contra O8, la recuperación de dos desbordamientos y la subida sintética limpia con ambos receptores. El MME mínimo solo responde al S1 Setup. Quedan pendientes la pila completa y el equipo real.
+- Se añadieron las notas de modificación a las cabeceras de los archivos podados.
 
 Para seguir:
 
-1. En `e7-en-curso`, `DESDE_CERO=1 tools/candidata.sh e7b`. Si falla, probar el commit anterior (`b1298a6`), que no lleva `unifdef`. Al quitar los SIB de LTE ya no se llama a `phy_config_sib2_eNB`, que escribía en `frame_parms`; el receptor heredado lee de ahí (`group_hopping.c`), así que hay que pasar también `tools/banco-subida.sh`.
+1. Repetir la regresión con `tools/verificar-imagen.sh` tras cada poda. Investigar el pico aislado de CPU de 305 ms visto en reposo en `b483f44`, que no se reprodujo en la segunda captura.
 2. Repetir la poda hasta que no salga nada: `compila.sh` (en un contenedor con `nextgenbiot/poda:2`, el repositorio en `/n` y una carpeta temporal en `/s`), `podar_tabla.py`, `podar.py` y `cabeceras.py`. `podar.py --prueba --motivos` dice por qué se queda cada función. `compila.sh` y `unif.sh` llevan rutas de la sesión en la que se escribieron: ajustarlas.
-3. Poner la nota «Modificado para nextGeNBIot» en la cabecera de los archivos podados que no la tienen.
-4. Pasar asn1c y los paquetes de `docker/e3a/Dockerfile` a una imagen propia: hoy se descargan en cada construcción desde cero.
-5. El RRC de LTE que queda (seguridad, reconfiguración) comparte funciones con CP-CIoT: sale con el RRC nuevo, no a trozos.
+3. Pasar asn1c y los paquetes de `docker/e3a/Dockerfile` a una imagen propia: hoy se descargan en cada construcción desde cero.
+4. El RRC de LTE que queda (seguridad, reconfiguración) comparte funciones con CP-CIoT: sale con el RRC nuevo, no a trozos.
 
 Después: la bajada nueva (`nb/phy/dl`), 1,92 MS/s y MAC/RRC/S1AP nuevos.
 

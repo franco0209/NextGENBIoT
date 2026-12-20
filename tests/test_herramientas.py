@@ -4,6 +4,7 @@
 Ejecutar desde la raíz del proyecto: python3 tests/test_herramientas.py
 Requiere gcc y numpy.
 """
+import io
 import os
 import subprocess
 import sys
@@ -14,6 +15,23 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RADIO = os.path.join(RAIZ, "tools", "radio-falsa")
 COMPARAR = os.path.join(RAIZ, "tools", "comparar_dl.py")
 CABECERAS = os.path.join(RAIZ, "enb", "targets", "ARCH", "COMMON")
+
+
+sys.path.insert(0, os.path.join(RAIZ, "tools"))
+from verificar_subida import verificar
+
+
+class PruebaSubida(unittest.TestCase):
+    def test_resultados(self):
+        escenario = "msg3 1 1 2 0 0 0 0 -1 30 40 40 1 40 1"
+        cabecera = "escenario,receptor,bloques,fallos,falsos\n"
+        viejo = "msg3,heredado,40,0,0\n"
+        nuevo = "msg3,nuevo,40,0,0\n"
+        verificar([escenario], io.StringIO(cabecera + viejo + nuevo))
+        for fila in ("", viejo, nuevo + nuevo, "msg3,nuevo,39,0,0",
+                     "msg3,nuevo,40,1,0", "msg3,nuevo,40,0,1"):
+            with self.subTest(fila=fila), self.assertRaises(ValueError):
+                verificar([escenario], io.StringIO(cabecera + viejo + fila))
 
 
 class PruebaCaptura(unittest.TestCase):
