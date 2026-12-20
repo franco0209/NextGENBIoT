@@ -70,7 +70,7 @@ El enlazador dice qué alcanza `lte-softmodem` (`-ffunction-sections`, `--gc-sec
 - De esas líneas, 710 000 eran dos tablas del entrelazador turbo (`lte_interleaver.h`). Una se calcula ahora al arrancar con la fórmula de TS 36.212 (los 355 248 valores coinciden [Medido]); la inversa no la usaba nadie.
 - Fuera: el modo teléfono (`UE_flag`), las tareas NAS y RRC del teléfono, el planificador MAC de LTE y casi todo `openair3/NAS`.
 - `enb/exportados.txt` lista los símbolos que usan los módulos abiertos con dlopen. Si un módulo necesita otro, se añade ahí.
-- **Verificación de `e7-retirar-oai`: VERIFICACION_E7A**
+- **Verificación de `e7-retirar-oai` (código de `b483f44`): sin resultado todavía.** Compila y enlaza; la comprobación completa (`DESDE_CERO=1 tools/candidata.sh e7a`) estaba en marcha al cortar. Si aquí no pone otra cosa, repetirla: sus capturas van a `oraculo/dl/e7a-*`.
 - Rama **`e7-en-curso`: sin verificar.** Añade dos cosas: el arranque sin SIB, MBMS ni instancias de teléfono de LTE (compila; código vivo de 4109 a 2283 KB), y las ramas `#if` resueltas con `unifdef` (231 archivos, 16 000 líneas menos; **no se llegó a compilar entera**).
 
 Para seguir:
