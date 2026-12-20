@@ -26,6 +26,8 @@ eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu act
 
 Lo que funcionó, lo que falló y la configuración exacta de campo están en la [referencia](docs/referencia-campo.md). Es la vara con la que se mide cada cambio.
 
+**Qué significa «idéntico»:** la comparación se hace contra 8bb4c94 recompilado el 20-12-2026 ([manifiesto](docs/manifiesto-referencia.md)), no contra el binario que salió al aire el 16-12, porque OAI no fija la versión de asn1c, de UHD ni de los paquetes. Falta comparar las dos cuando llegue la imagen de campo `campo-8bb4c94`.
+
 ## Estructura
 
 ```
