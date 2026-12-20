@@ -40,6 +40,7 @@ RUN --mount=type=cache,target=/ccache,id=nextgenbiot-ccache \
     && grep -c "warning:" /tmp/make.log | sed 's/^/avisos del compilador: /' \
     && ./narrowcast_sib1 && python3 /opt/oai/tests/narrowcast/run.py && python3 /opt/oai/tests/narrowcast/ajustes.py \
     && python3 /opt/oai/tests/narrowcast/exactitud.py \
+    && python3 /opt/oai/tests/narrowcast/memoria.py \
     && g++ -std=c++17 -O2 -Wall -Werror /opt/oai/tests/narrowcast/x300_start.cpp -luhd -o /tmp/x300_start && /tmp/x300_start \
     && g++ -std=c++20 -O3 -march=haswell -ffast-math -Wall -Wextra -Werror /opt/nb/pruebas/subida.cpp /opt/nb/phy/ul/nb_ul.cpp -o /tmp/subida && /tmp/subida
 # Para la imagen final, sin la información de depuración (más de la mitad del binario); queda en lte-softmodem.debug.

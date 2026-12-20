@@ -57,3 +57,13 @@ Esta comparación es necesaria porque el oráculo DL no ve la subida: la radio f
 Se recompiló `9624c62` con la cadena local de 22.04, CMake limpio y ccache. La imagen `nextgenbiot/ejecucion:e7` reutiliza las capas de ejecución locales y sustituye el binario y el controlador. Queda por repetir la construcción completa de dependencias con el Dockerfile de E3a.
 
 En la regresión en serie, los 27 263 bloques comunes en reposo y los 27 260 de acceso coincidieron con O8. También coincidieron los 27 260 de acceso por UHD y la bajada con dos cortes de 50,4 ms en el X300 simulado. Ambos receptores recuperaron los 170 bloques limpios. El RSS final fue de 1006 MiB en reposo y 1008 MiB en acceso. En acceso se midieron 66,4 µs de CPU media y 484 µs de CPU máxima, pero 2 de 62 876 subtramas superaron 1 ms de reloj, con un máximo de 15,33 ms. Falta medir con CPU aislada y radio física.
+
+## Reserva de bloques de RLC y PDCP
+
+En `integracion-e7` la reserva estática `mem_block_var` pasó de 299,6 a 18,8 MiB. Antes se inicializaban y bloqueaban en RAM las reservas para 16 móviles. Ahora cada tamaño empieza con una reserva y puede crecer hasta el mismo número de bloques de antes. Cada bloque adicional se reserva alineado a 64 bytes bajo el mutex existente y se recicla en la lista del mismo tamaño. Se libera al reiniciar o limpiar el asignador, por lo que el consumo depende del máximo uso simultáneo.
+
+**Límite de la medida.** En reposo y en acceso con Msg3 inyectado, los contadores de este asignador dieron cero en todas las clases. El RSS bajó de 1006 a 725 MiB en reposo y de 1008 a 727 MiB en acceso. El primer crecimiento de cada clase implica reservar y poner a cero memoria. Si el sistema carece de RAM o alcanza su límite de memoria bloqueada puede fallar antes de alcanzar la capacidad nominal. Falta medir latencia y máximos con tráfico RLC/PDCP real. En reposo se observó una subtrama de 43,5 ms de reloj durante la construcción de la imagen de compilación. En acceso ninguna de 62 142 superó 1 ms.
+
+Para medir ocupación se puede anteponer `NB_PERFIL_MEMORIA=1` a la orden de verificación. Al terminar normalmente, buscar `[MEM]` en cada `enb.log`. Cada línea indica tamaño en bytes, reserva inicial, máximo simultáneo y bloques adicionales reservados. Si el mutex está ocupado al salir se omite el informe.
+
+La prueba `enb/tests/narrowcast/memoria.py` enlaza los objetos reales con una entrada de prueba. Verifica dos ciclos de inicialización y limpieza, 65 536 bloques de la clase de 64 bytes, el salto a 128 bytes, la reutilización FIFO y 33 bloques de 256 KiB. Se corrigió el límite de 256 KiB exactos, que antes seleccionaba descriptores de copia sin datos.

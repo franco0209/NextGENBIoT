@@ -29,6 +29,8 @@
 
 
  ***************************************************************************/
+#include <stdlib.h>
+#include <stdio.h>
 #define MEM_BLOCK_C
 //#include "rtos_header.h"
 #include "mem_block.h"
@@ -50,23 +52,7 @@
 static pthread_mutex_t mtex = PTHREAD_MUTEX_INITIALIZER;
 #endif
 
-//-----------------------------------------------------------------------------
-//#define DEBUG_MEM_MNGT_FREE
-//#define DEBUG_MEM_MNGT_ALLOC_SIZE
-//#define DEBUG_MEM_MNGT_ALLOC
-//-----------------------------------------------------------------------------
-//-----------------------------------------------------------------------------
-/*
- * initialize all ures
- */
-void           *
-pool_buffer_init (void)
-{
-  //-----------------------------------------------------------------------------
-
-  uint32_t             index, mb_index, pool_index;
-  mem_pool       *memory = (mem_pool *) &mem_block_var;
-  int             pool_sizes[14] = { MEM_MNGT_MB0_NB_BLOCKS, MEM_MNGT_MB1_NB_BLOCKS,
+static const int pool_sizes[14] = { MEM_MNGT_MB0_NB_BLOCKS, MEM_MNGT_MB1_NB_BLOCKS,
                                      MEM_MNGT_MB2_NB_BLOCKS, MEM_MNGT_MB3_NB_BLOCKS,
                                      MEM_MNGT_MB4_NB_BLOCKS, MEM_MNGT_MB5_NB_BLOCKS,
                                      MEM_MNGT_MB6_NB_BLOCKS, MEM_MNGT_MB7_NB_BLOCKS,
@@ -75,10 +61,67 @@ pool_buffer_init (void)
                                      MEM_MNGT_MB12_NB_BLOCKS, MEM_MNGT_MBCOPY_NB_BLOCKS
                                    };
 
+/* nextGeNBIot: los bloques adicionales se reciclan en la misma lista FIFO.
+ * Todos los accesos se hacen bajo mtex. La lista aparte permite reiniciar
+ * sin recorrer las listas de RLC ni depender de sus enlaces next/previous. */
+struct extra_block {
+  struct extra_block *next;
+  mem_block_t block;
+};
+static struct extra_block *extras;
+static int extra_count[13], peak[13];
+
+static void release_extras(void)
+{
+  while (extras) {
+    struct extra_block *old = extras;
+    extras = old->next;
+    free(old);
+  }
+  memset(extra_count, 0, sizeof extra_count);
+}
+
+static mem_block_t *grow_pool(int id)
+{
+  if (extra_count[id] >= pool_sizes[id] * (MAX_MOBILES_PER_ENB - 1))
+    return NULL;
+  struct extra_block *item = NULL;
+  const size_t offset = (sizeof *item + 63u) & ~(size_t)63u;
+  if (posix_memalign((void **)&item, 64, offset + (64u << id)) != 0)
+    return NULL;
+  memset(item, 0, offset + (64u << id));
+  item->next = extras;
+  extras = item;
+  item->block.pool_id = id;
+  item->block.data = (unsigned char *)item + offset;
+  extra_count[id]++;
+  return &item->block;
+}
+
+static void pool_report(void)
+{
+  if (pthread_mutex_trylock(&mtex)) return;
+  for (int i = 0; i < 13; i++)
+    fprintf(stderr, "[MEM] bytes=%u inicial=%d pico=%d extra=%d\n",
+            64u << i, pool_sizes[i], peak[i], extra_count[i]);
+  pthread_mutex_unlock(&mtex);
+}
+
+void *pool_buffer_init(void)
+{
+  uint32_t index, mb_index, pool_index;
+  mem_pool *memory = &mem_block_var;
+
+
 #ifdef MEMBLOCK_BIG_LOCK
   if (pthread_mutex_lock(&mtex)) abort();
 #endif
 
+  static int registered;
+  if (!registered && getenv("NB_PERFIL_MEMORIA"))
+    registered = atexit(pool_report) == 0;
+  release_extras();
+  memset(peak, 0, sizeof peak);
   memset (memory, 0, sizeof (mem_pool));
   mb_index = 0;
 
@@ -166,7 +209,11 @@ pool_buffer_init (void)
 void           *
 pool_buffer_clean (void *arg)
 {
-  //-----------------------------------------------------------------------------
+  /* Solo al finalizar, con los consumidores ya detenidos. */
+  if (pthread_mutex_lock(&mtex)) abort();
+  release_extras();
+  memset(mem_block_var.mem_lists, 0, sizeof mem_block_var.mem_lists);
+  if (pthread_mutex_unlock(&mtex)) abort();
   return 0;
 }
 //-----------------------------------------------------------------------------
@@ -216,7 +263,8 @@ get_free_mem_block (uint32_t sizeP, const char* caller)
   if (pthread_mutex_lock(&mtex)) abort();
 #endif
 
-  size = sizeP >> 6;
+  /* El máximo exacto antes seleccionaba la lista de copias (data NULL). */
+  size = (sizeP == MEM_MNGT_MB12_BLOCK_SIZE ? sizeP - 1 : sizeP) >> 6;
   pool_selected = 0;
 
   while ((size)) {
@@ -227,7 +275,12 @@ get_free_mem_block (uint32_t sizeP, const char* caller)
   // pool is selected according to the size requested, now get a block
   // if no block is available pick one in an other pool
   do {
-    if ((le = list_remove_head (&mem_block_var.mem_lists[pool_selected]))) {
+    list_t *list = &mem_block_var.mem_lists[pool_selected];
+    le = list_remove_head(list);
+    if (!le) le = grow_pool(pool_selected);
+    if (le) {
+      const int used = pool_sizes[pool_selected] + extra_count[pool_selected] - list->nb_elements;
+      if (used > peak[pool_selected]) peak[pool_selected] = used;
 
       AssertFatal(le->pool_id == pool_selected, "Unexpected pool ID!");
 

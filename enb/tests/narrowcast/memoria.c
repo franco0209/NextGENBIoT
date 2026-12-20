@@ -1,0 +1,40 @@
+/* nextGeNBIot: se enlaza con los objetos reales del eNB mediante --wrap=main. */
+#include <assert.h>
+#include <stdint.h>
+#include <sys/types.h>
+#include "UTIL/MEM/mem_block.h"
+
+int __wrap_main(void)
+{
+  static mem_block_t *blocks[65537];
+  for (int pass = 0; pass < 2; ++pass) {
+    pool_buffer_init();
+    /* 4096 iniciales, hasta 16 veces esa cantidad y después la clase siguiente. */
+    for (int i = 0; i <= 65536; ++i) {
+      blocks[i] = get_free_mem_block(63, __func__);
+      assert(blocks[i] && blocks[i]->data && blocks[i]->pool_id == (i == 65536));
+      blocks[i]->data[62] = (uint8_t)i;
+    }
+    for (int i = 0; i <= 65536; ++i) {
+      assert(blocks[i]->data[62] == (uint8_t)i);
+      free_mem_block(blocks[i], __func__);
+    }
+    for (int i = 0; i < 65536; ++i) {
+      mem_block_t *b = get_free_mem_block(63, __func__);
+      assert(b == blocks[i]);
+      free_mem_block(b, __func__);
+    }
+    for (int i = 0; i < 33; ++i) {
+      mem_block_t *b = get_free_mem_block(262144, __func__);
+      assert(b && b->pool_id == 12 && b->data);
+      b->data[262143] = (uint8_t)i;
+      blocks[i] = b;
+    }
+    for (int i = 0; i < 33; ++i) {
+      assert(blocks[i]->data[262143] == i);
+      free_mem_block(blocks[i], __func__);
+    }
+    pool_buffer_clean(0);
+  }
+  return 0;
+}

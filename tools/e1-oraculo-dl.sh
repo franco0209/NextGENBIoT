@@ -81,7 +81,7 @@ else
 fi
 docker run --rm --network "$RED" --cap-add SYS_NICE --cap-add IPC_LOCK --ulimit memlock=-1:-1 \
   -v "$SALIDA:/captura" -v "$PWD/tools/mme-minimo:/mme:ro" \
-  -e NB_CAPTURA_DIR=/captura -e NB_CAPTURA_DESDE="$DESDE" -e NB_CAPTURA_MUESTRAS="$MUESTRAS" \
+  -e NB_PERFIL_MEMORIA -e NB_CAPTURA_DIR=/captura -e NB_CAPTURA_DESDE="$DESDE" -e NB_CAPTURA_MUESTRAS="$MUESTRAS" \
   -e NB_CAPTURA_SIN_RITMO="${SIN_RITMO:-0}" -e NB_CAPTURA_PERFIL="${PERFIL:-0}" -e X300_DESBORDES="${X300_DESBORDES:-}" -e CAMPO_FIX21=1 -e OAI_NB_TX4=1 -e OAI_NB_REL135=1 -e OAI_NB_CRS=0 -e OAI_NB_OPMODE=standalone \
   -e OAI_NB_TX_SHIFT=2 -e OAI_NB_UL_1807=1 -e OAI_NB_FIX16=1 -e OAI_NB_UL_CFO=0 -e OAI_NB_USS_G8=1 \
   -e OAI_NB_CP_CIOT=1 -e OAI_NB_TURBO2=1 "${ACCESO[@]}" "${ARRANQUE[@]}"

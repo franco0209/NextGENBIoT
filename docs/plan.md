@@ -71,7 +71,7 @@ El enlazador dice qué alcanza `lte-softmodem` (`-ffunction-sections`, `--gc-sec
 - Fuera: el modo teléfono (`UE_flag`), las tareas NAS y RRC del teléfono, el planificador MAC de LTE y casi todo `openair3/NAS`.
 - `enb/exportados.txt` lista los símbolos que usan los módulos abiertos con dlopen. Si un módulo necesita otro, se añade ahí.
 - En `integracion-e7` se unieron `be4dd19` y `b0d2a0f`. Se retiró la inicialización de SIB, MBMS e instancias de UE LTE y se simplificaron las ramas de preprocesador. Esta poda es independiente del perfil de Lain5G llamado E7 en la tabla.
-- La compilación limpia de `b0d2a0f` dio una sección `.text` de 2 407 000 bytes frente a 3 112 264 en `b483f44`. La RAM sigue cerca de 1 GiB. Solo `mem_block_var` reserva 299,6 MiB. Medir ocupación por tamaño de bloque antes de reducir reservas.
+- La compilación limpia de `b0d2a0f` dio una sección `.text` de 2 407 000 bytes frente a 3 112 264 en `b483f44`. Tras ajustar la reserva de bloques, el acceso simulado consume 727 MiB. Falta medir los máximos con tráfico real ([rendimiento](rendimiento.md)).
 - En ambas ramas se comprobó la bajada contra O8, la recuperación de dos desbordamientos y la subida sintética limpia con ambos receptores. El MME mínimo solo responde al S1 Setup. Quedan pendientes la pila completa y el equipo real.
 - Se añadieron las notas de modificación a las cabeceras de los archivos podados.
 

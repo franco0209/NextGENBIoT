@@ -63,8 +63,8 @@ public_mem_block(void         display_mem_load (void);)
 
 public_mem_block(void         check_mem_area (void);)
 private_mem_block(void        check_free_mem_block (mem_block_t * leP);)
-//#    define MEM_SCALE MAX_MOBILES_PER_ENB*NB_RB_MAX
-#    define MEM_SCALE MAX_MOBILES_PER_ENB
+/* nextGeNBIot: reserva inicial. El resto crece por demanda en mem_block.c. */
+#define MEM_SCALE 1
 // definition of the size of the allocated memory area
 #    define MEM_MNGT_MB0_BLOCK_SIZE     64
 // 64
