@@ -1,0 +1,12 @@
+# Huellas de nb/phy/dl por grupo de bajada.cpp (grupo, FNV-1a, casos), grabadas al compararla bit a bit con la
+# bajada de OAI (8bb4c94 con O8). Son las de OAI salvo en la NSSS, que aquí no lleva el error O15.
+huella crs 49ba9325c8298282 81920
+huella colocar 8692b604a3d13e41 16080
+huella mapear cc36599874b0dab6 12096
+huella npbch 272078b4685e7b21 136080
+huella nrs bf5b90103c8fd3de 10080
+huella npdsch_aleatorizar 56b25dd3f93a0765 20000
+huella dci b538cf076dacd635 24000
+huella npss 7a9475c3a1a2e9ab 268
+huella nsss fb75c3cdd1f37e03 4032
+huella npdsch_codificar b475d9e1f5d86a9e 4704
