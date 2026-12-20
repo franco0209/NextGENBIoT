@@ -2,10 +2,32 @@
 #include <assert.h>
 #include <stdint.h>
 #include <sys/types.h>
+#include "PHY/defs.h"
+#include "PHY/extern.h"
+#include "SCHED/defs.h"
+#include "../../targets/RT/USER/stats.h"
 #include "UTIL/MEM/mem_block.h"
+
+/* Las estadísticas y la baja deben funcionar sin los canales de LTE. */
+static void test_sin_lte(void)
+{
+  static PHY_VARS_eNB enb;
+  PHY_VARS_eNB *portadoras[] = { &enb };
+  PHY_VARS_eNB **instancias[] = { portadoras };
+  PHY_vars_eNB_g = instancias;
+  enb.UE_stats[0].crnti = 0x101;
+  enb.UE_stats[0].dlsch_NAK[7][7] = 1;
+  enb.UE_stats[0].ulsch_errors[7] = 1;
+  reset_stats(NULL, 0);
+  assert(!enb.UE_stats[0].dlsch_NAK[7][7] && !enb.UE_stats[0].ulsch_errors[7]);
+  assert(mac_phy_remove_ue(0, 0x101) == 0);
+  assert(!enb.UE_stats[0].crnti);
+  PHY_vars_eNB_g = NULL;
+}
 
 int __wrap_main(void)
 {
+  test_sin_lte();
   static mem_block_t *blocks[65537];
   for (int pass = 0; pass < 2; ++pass) {
     pool_buffer_init();

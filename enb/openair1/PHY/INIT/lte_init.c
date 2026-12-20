@@ -832,6 +832,7 @@ void  phy_config_cba_rnti (module_id_t Mod_id,int CC_id,eNB_flag_t eNB_flag, uin
   } else {
     //for (i=index; i < NUMBER_OF_UE_MAX; i+=num_active_cba_groups){
     //  LOG_D(PHY,"[eNB %d] configure cba group %d with rnti %x for UE %d, num active cba grp %d\n",Mod_id, i%num_active_cba_groups, cba_rnti, i, num_active_cba_groups);
+    if (!PHY_vars_eNB_g[Mod_id][CC_id]->ulsch[index]) return;
     PHY_vars_eNB_g[Mod_id][CC_id]->ulsch[index]->num_active_cba_groups=num_active_cba_groups;
     PHY_vars_eNB_g[Mod_id][CC_id]->ulsch[index]->cba_rnti[cba_group_id] = cba_rnti;
     //}
@@ -1083,7 +1084,7 @@ if (abstraction_flag==0) {
     for (UE_id=0; UE_id<NUMBER_OF_UE_MAX; UE_id++) {
 
       //FIXME
-      pusch_vars[UE_id] = (LTE_eNB_PUSCH*)malloc16_clear( NUMBER_OF_UE_MAX*sizeof(LTE_eNB_PUSCH) );
+      pusch_vars[UE_id] = (LTE_eNB_PUSCH*)malloc16_clear( sizeof *pusch_vars[UE_id] );
 
       if (abstraction_flag==0) {
         for (eNB_id=0; eNB_id<3; eNB_id++) {
@@ -1403,7 +1404,7 @@ if (abstraction_flag==0) {
     for (UE_id=0; UE_id<NUMBER_OF_UE_MAX; UE_id++) {
 
       //FIXME
-      pusch_vars[UE_id] = (NB_IoT_eNB_PUSCH*)malloc16_clear( NUMBER_OF_UE_MAX*sizeof(NB_IoT_eNB_PUSCH) );
+      pusch_vars[UE_id] = (NB_IoT_eNB_PUSCH*)malloc16_clear( sizeof *pusch_vars[UE_id] );
 
       if (abstraction_flag==0) {
         for (eNB_id=0; eNB_id<3; eNB_id++) {

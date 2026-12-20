@@ -93,7 +93,7 @@ int dump_eNB_stats(PHY_VARS_eNB *eNB, char* buffer, int length)
     */
 
     for (UE_id=0; UE_id<NUMBER_OF_UE_MAX; UE_id++) {
-      if ((eNB->dlsch[(uint8_t)UE_id][0]->rnti>0)&&
+      if (eNB->dlsch[UE_id][0] && eNB->ulsch[UE_id] && (eNB->dlsch[UE_id][0]->rnti>0)&&
 	  (eNB->UE_stats[UE_id].mode == PUSCH)) {	
 
         eNB->total_dlsch_bitrate = eNB->UE_stats[UE_id].dlsch_bitrate + eNB->total_dlsch_bitrate;

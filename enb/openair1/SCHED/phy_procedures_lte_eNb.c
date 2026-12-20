@@ -109,27 +109,10 @@ int mac_phy_remove_ue(module_id_t Mod_idP,rnti_t rntiP) {
   for (CC_id=0;CC_id<MAX_NUM_CCs;CC_id++) {
     eNB = PHY_vars_eNB_g[Mod_idP][CC_id];
     for (i=0; i<NUMBER_OF_UE_MAX; i++) {
-      if ((eNB->dlsch[i]==NULL) || (eNB->ulsch[i]==NULL)) {
-  MSC_LOG_EVENT(MSC_PHY_ENB, "0 Failed remove ue %"PRIx16" (ENOMEM)", rntiP);
-  LOG_E(PHY,"Can't remove UE, not enough memory allocated\n");
-  return(-1);
-      } else {
-  if (eNB->UE_stats[i].crnti==rntiP) {
-    MSC_LOG_EVENT(MSC_PHY_ENB, "0 Removed ue %"PRIx16" ", rntiP);
-
-    LOG_D(PHY,"eNB %d removing UE %d with rnti %x\n",eNB->Mod_id,i,rntiP);
-
-    //LOG_D(PHY,("[PHY] UE_id %d\n",i);
-    clean_eNb_dlsch(eNB->dlsch[i][0]);
-    clean_eNb_ulsch(eNB->ulsch[i]);
-    //eNB->UE_stats[i].crnti = 0;
-    memset(&eNB->UE_stats[i],0,sizeof(LTE_eNB_UE_stats));
-    //  mac_exit_wrapper("Removing UE");
-    
-
-    return(i);
-  }
-      }
+      if (eNB->UE_stats[i].crnti != rntiP) continue;
+      /* nextGeNBIot: el eNB NB-IoT no reserva procesos HARQ de LTE. */
+      memset(&eNB->UE_stats[i], 0, sizeof eNB->UE_stats[i]);
+      return i;
     }
   }
   MSC_LOG_EVENT(MSC_PHY_ENB, "0 Failed remove ue %"PRIx16" (not found)", rntiP);

@@ -28,7 +28,7 @@ eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu act
 | E2: solo el eNB NB-IoT, con un CMake nuevo | **Hecho**: de 2828 a 1196 archivos; 2784 de 2785 objetos idénticos a la compilación de OAI y DL bit a bit |
 | E6b: subida nueva en C++20 | **Hecho sin radio**: entre 4 y 12 dB menos de señal que el receptor de campo, y combina retransmisiones ([subida](docs/subida.md)). Falta el campo |
 | E6c: seguir tras un RX OVERFLOW | **Hecho sin radio**: antes apagaba el eNB (9 de 23 sesiones); ahora son 50 ms sin subida ([radio](docs/radio.md)). Falta el campo |
-| Retirada de OAI | Integrada en `integracion-e7`. El arranque prescinde de SIB y MBMS de LTE. Quedan MAC, RRC y S1AP heredados. |
+| Retirada de OAI | Integrada en `integracion-e7`. El arranque prescinde de SIB, MBMS y búferes de transporte de LTE. En acceso simulado el RSS bajó de 1008 a 326 MiB ([mediciones](docs/rendimiento.md)). Quedan MAC, RRC y S1AP heredados. |
 | E5, resto de E6, E7 y E8 | Pendientes de campo o desarrollo. Detalle y comprobaciones en el [plan](docs/plan.md) |
 
 Lo que funcionó, lo que falló y la configuración exacta de campo están en la [referencia](docs/referencia-campo.md). Es la vara con la que se mide cada cambio.

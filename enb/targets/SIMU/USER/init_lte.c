@@ -44,7 +44,7 @@ PHY_VARS_eNB* init_lte_eNB(LTE_DL_FRAME_PARMS *frame_parms,
                            uint8_t abstraction_flag)
 {
 
-  int i,j;
+  int i;
   PHY_VARS_eNB* PHY_vars_eNB = malloc(sizeof(PHY_VARS_eNB));
   memset(PHY_vars_eNB,0,sizeof(PHY_VARS_eNB));
   PHY_vars_eNB->Mod_id=eNB_id;
@@ -71,59 +71,18 @@ PHY_VARS_eNB* init_lte_eNB(LTE_DL_FRAME_PARMS *frame_parms,
     return (PHY_vars_eNB);
 
 
-  for (i=0; i<NUMBER_OF_UE_MAX; i++) {
-
-    LOG_I(PHY,"Allocating Transport Channel Buffers for DLSCH, UE %d\n",i);
-
-    for (j=0; j<2; j++) {
-        
-            PHY_vars_eNB->dlsch[i][j] = new_eNB_dlsch(1,8,NSOFT,frame_parms->N_RB_DL,abstraction_flag,frame_parms);
-
-      if (!PHY_vars_eNB->dlsch[i][j]) {
-
-	          LOG_E(PHY,"Can't get eNB dlsch structures for UE %d \n", i);
-	           exit(-1);
-      } else {
-	           LOG_D(PHY,"dlsch[%d][%d] => %p\n",i,j,PHY_vars_eNB->dlsch[i][j]);
-	           PHY_vars_eNB->dlsch[i][j]->rnti=0;
-      }
-    }
-    
-    LOG_I(PHY,"Allocating Transport Channel Buffer for ULSCH, UE %d\n", i);
-    PHY_vars_eNB->ulsch[1+i] = new_eNB_ulsch(MAX_TURBO_ITERATIONS,frame_parms->N_RB_UL, abstraction_flag);
-    //////////////// NB-IoT testing ////////////////////////////
-    PHY_vars_eNB->ulsch_NB_IoT[1+i] = new_eNB_ulsch_NB_IoT(MAX_TURBO_ITERATIONS,frame_parms->N_RB_UL, abstraction_flag);
-    //////////////////////////////////////////////////////////////
-    if (!PHY_vars_eNB->ulsch[1+i]) {
-      LOG_E(PHY,"Can't get eNB ulsch structures\n");
+  /* nextGeNBIot: NB-IoT tiene canales propios. El indice 0 es el acceso
+   * aleatorio y el resto conserva los contextos de subida por UE. */
+  for (i=0; i<=NUMBER_OF_UE_MAX; i++) {
+    PHY_vars_eNB->ulsch_NB_IoT[i] = new_eNB_ulsch_NB_IoT(
+        MAX_TURBO_ITERATIONS, frame_parms->N_RB_UL, abstraction_flag);
+    if (!PHY_vars_eNB->ulsch_NB_IoT[i]) {
+      LOG_E(PHY,"Cannot allocate NB-IoT uplink context %d\n",i);
       exit(-1);
     }
-    
-    // this is the transmission mode for the signalling channels
-    // this will be overwritten with the real transmission mode by the RRC once the UE is connected
-    PHY_vars_eNB->transmission_mode[i] = frame_parms->nb_antenna_ports_eNB==1 ? 1 : 2;
   }
-  
-  // ULSCH for RA
-  PHY_vars_eNB->ulsch[0] = new_eNB_ulsch(MAX_TURBO_ITERATIONS, frame_parms->N_RB_UL, abstraction_flag);
-  //////////////// NB-IoT testing ////////////////////////////
-  PHY_vars_eNB->ulsch_NB_IoT[0] = new_eNB_ulsch_NB_IoT(MAX_TURBO_ITERATIONS, frame_parms->N_RB_UL, abstraction_flag);
-  ////////////////////////////////////////////////////////////
-  
-  if (!PHY_vars_eNB->ulsch[0]) {
-    LOG_E(PHY,"Can't get eNB ulsch structures\n");
-    exit(-1);
-  }
-  if (!PHY_vars_eNB->ulsch_NB_IoT[0]) {
-    LOG_E(PHY,"Can't get eNB ulsch structures\n");
-    exit(-1);
-  }
-  PHY_vars_eNB->dlsch_SI  = new_eNB_dlsch(1,8,NSOFT,frame_parms->N_RB_DL, abstraction_flag, frame_parms);
-  LOG_D(PHY,"eNB %d : SI %p\n",eNB_id,PHY_vars_eNB->dlsch_SI);
-  PHY_vars_eNB->dlsch_ra  = new_eNB_dlsch(1,8,NSOFT,frame_parms->N_RB_DL, abstraction_flag, frame_parms);
-  LOG_D(PHY,"eNB %d : RA %p\n",eNB_id,PHY_vars_eNB->dlsch_ra);
-  PHY_vars_eNB->dlsch_MCH = new_eNB_dlsch(1,8,NSOFT,frame_parms->N_RB_DL, 0, frame_parms);
-  LOG_D(PHY,"eNB %d : MCH %p\n",eNB_id,PHY_vars_eNB->dlsch_MCH);
+  for (i=0; i<NUMBER_OF_UE_MAX; i++)
+    PHY_vars_eNB->transmission_mode[i] = frame_parms->nb_antenna_ports_eNB == 1 ? 1 : 2;
 
   ///// NB-IoT ////////////
   PHY_vars_eNB->ndlsch_SIB1  = new_eNB_dlsch_NB_IoT(1,frame_parms);   // frame_parms is not used , to be removed is not used in futur

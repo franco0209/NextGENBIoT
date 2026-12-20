@@ -67,3 +67,16 @@ En `integracion-e7` la reserva estática `mem_block_var` pasó de 299,6 a 18,8 M
 Para medir ocupación se puede anteponer `NB_PERFIL_MEMORIA=1` a la orden de verificación. Al terminar normalmente, buscar `[MEM]` en cada `enb.log`. Cada línea indica tamaño en bytes, reserva inicial, máximo simultáneo y bloques adicionales reservados. Si el mutex está ocupado al salir se omite el informe.
 
 La prueba `enb/tests/narrowcast/memoria.py` enlaza los objetos reales con una entrada de prueba. Verifica dos ciclos de inicialización y limpieza, 65 536 bloques de la clase de 64 bytes, el salto a 128 bytes, la reutilización FIFO y 33 bloques de 256 KiB. Se corrigió el límite de 256 KiB exactos, que antes seleccionaba descriptores de copia sin datos.
+
+## Transporte LTE en el arranque de la PHY
+
+El perfil de reservas del binario de `163ed45` mostró 136 procesos HARQ de subida LTE y 280 de bajada LTE. El eNB NB-IoT utiliza sus propios canales. Se retiraron del arranque los constructores LTE `new_eNB_ulsch` y `new_eNB_dlsch`, incluidos los de SI, acceso y MCH. Se conservaron todos los contextos de subida NB-IoT. Además, cada entrada de `pusch_vars` reserva una estructura en lugar de un vector completo por entrada.
+
+| Radio falsa sin ritmo | RSS anterior | RSS actual | CPU media | CPU máxima | Subtramas > 1 ms de reloj |
+|---|---:|---:|---:|---:|---:|
+| Reposo | 725 MiB | 324 MiB | 62,9 µs | 392 µs | 0 de 71 393 |
+| Acceso | 727 MiB | 326 MiB | 67,8 µs | 451 µs | 1 de 67 170 |
+
+El máximo de reloj en acceso fue de 2,635 ms. Estas cifras incluyen la radio simulada. La prueba de memoria enlaza los objetos del eNB y comprueba también que el reinicio de estadísticas y la baja por RNTI funcionan sin punteros de transporte LTE. El acceso simulado termina con el ACK inyectado de Msg4. Queda pendiente validar tráfico y desconexión con el módulo físico.
+
+Con el binario recompilado sobre `nextgenbiot/compilacion:memoria` y empaquetado en `nextgenbiot/ejecucion:phy`, las cuatro comparaciones con O8 resultaron idénticas. UHD simulado se recuperó de dos huecos de 50,4 ms. El banco de subida, con el mismo binario montado en el contenedor de compilación, recuperó los 170 bloques limpios por receptor.
