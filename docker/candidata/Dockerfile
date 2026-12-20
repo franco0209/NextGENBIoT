@@ -7,6 +7,7 @@ ARG BASE=nextgenbiot/compilacion:22.04
 FROM ${BASE}
 ARG JOBS=4
 COPY enb /opt/oai-nuevo
+COPY nb /opt/nb
 WORKDIR /opt/oai/cmake_targets/lte_build_oai/build
 RUN cd /opt/oai-nuevo \
     && find . -type f ! -name CMakeLists.txt | sort | while read -r f; do \

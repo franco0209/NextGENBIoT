@@ -222,6 +222,19 @@ add_custom_command(OUTPUT ${GEN}/messages_xml.h
   COMMAND sed -e 's/ *//' -e 's/\"/\\\\\"/g' -e 's/^/\"/' -e 's/$$/\\\\n\"/' ${GEN}/messages.xml > ${GEN}/messages_xml.h
   DEPENDS ${GEN}/messages.xml)
 
+# ---------------------------------------------------------------- núcleo propio en C++20 (nb/, junto a enb/)
+# Necesita gcc >= 10: en la cadena de 16.04 no se compila y el eNB se queda con el código heredado.
+# -ffast-math solo aquí y solo al compilar: al enlazar cambiaría el redondeo de todo el eNB.
+if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 10)
+  set(NB_NUCLEO ON)
+  list(APPEND NB_DEFINICIONES NB_NUCLEO)
+  list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul)
+  add_library(nb_phy STATIC ${OAI}/../nb/phy/ul/nb_ul.cpp)
+  set_target_properties(nb_phy PROPERTIES COMPILE_FLAGS
+    "-std=c++20 -O3 -march=haswell -ffast-math -fPIC -fvisibility=hidden -Wall -Wextra")
+  set(NB_NUCLEO_LIBS nb_phy stdc++)
+endif()
+
 # ---------------------------------------------------------------- bibliotecas
 function(nb_biblioteca nombre)
   add_library(${nombre} STATIC ${ARGN})
@@ -861,7 +874,7 @@ set_target_properties(lte-softmodem PROPERTIES LINK_FLAGS "-Wl,-rpath -Wl,${CMAK
 # BUILD_RPATH existe desde CMake 3.8; en la cadena de 16.04 (3.5) se ignora y queda la ruta de compilaciÃ³n.
 set_target_properties(lte-softmodem PROPERTIES BUILD_RPATH "$ORIGIN")
 target_link_libraries(lte-softmodem
-  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB GTPV1U SECU_CN SECU_OSA UTIL HASHTABLE SCTP_CLIENT UDP SCHED_LIB PHY LFDS L2 LIB_NAS_UE ITTI LFDS7 -Wl,--end-group
+  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB GTPV1U SECU_CN SECU_OSA UTIL HASHTABLE SCTP_CLIENT UDP SCHED_LIB PHY LFDS L2 LIB_NAS_UE ITTI LFDS7 ${NB_NUCLEO_LIBS} -Wl,--end-group
   -lxml2 -lpthread -lm -lconfig -lrt -lcrypt -lcrypto -lssl -lcrypto -lnettle -lsctp -lforms -ldl -lssl -lnettle -lsctp -lforms -ldl -Wl,-rpath,/usr/lib64/atlas)
 
 # ---------------------------------------------------------------- controlador del USRP (dlopen liboai_device.so)

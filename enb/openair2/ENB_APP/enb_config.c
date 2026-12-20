@@ -121,7 +121,7 @@ static int nb_aj_int(config_setting_t *grupo, const char *clave, int *destino, i
 static void nb_ajustes_leer(config_t *cfg)
 {
   static const char *const claves[] = { "modo_operacion", "crs_lte", "sib_rel13_5", "tx_escala", "tx_adelanto_4",
-    "ul_msg3_1807", "ul_cfo_hz", "ul_turbo2", "uss_g8", "cp_ciot", "msg3_mcs", "depuracion", "pruebas", NULL };
+    "ul_receptor", "ul_msg3_1807", "ul_cfo_hz", "ul_turbo2", "uss_g8", "cp_ciot", "msg3_mcs", "depuracion", "pruebas", NULL };
   static const char *const claves_dep[] = { "volcado_ul", "volcado_ul_max", NULL };
   static const char *const claves_pru[] = { "msg1_falso", "msg1b_falso", "msg3_falso", NULL };
   nb_ajustes_t *a = &nb_ajustes_vigentes;
@@ -144,6 +144,16 @@ static void nb_ajustes_leer(config_t *cfg)
   nb_aj_bool(g, "sib_rel13_5", &a->rel13_5);
   nb_aj_int(g, "tx_escala", &a->tx_shift, 0, 5);
   nb_aj_bool(g, "tx_adelanto_4", &a->tx_lead4);
+  if ((m = config_setting_get_member(g, "ul_receptor")) != NULL) {
+    texto = config_setting_get_string(m);
+    AssertFatal(texto != NULL, "%s: ul_receptor debe ser un texto\n", nb_aj_archivo);
+    if (strcmp(texto, "heredado") == 0) a->ul_receptor = 0;
+#ifdef NB_NUCLEO
+    else if (strcmp(texto, "nuevo") == 0) a->ul_receptor = 1;
+    else if (strcmp(texto, "ambos") == 0) a->ul_receptor = 2;
+#endif
+    else AssertFatal(0, "%s: ul_receptor = \"%s\": use nuevo, heredado o ambos\n", nb_aj_archivo, texto);
+  }
   nb_aj_bool(g, "ul_msg3_1807", &a->ul_1807);
   if ((m = config_setting_get_member(g, "ul_cfo_hz")) != NULL) {
     AssertFatal(config_setting_type(m) == CONFIG_TYPE_FLOAT || config_setting_type(m) == CONFIG_TYPE_INT,

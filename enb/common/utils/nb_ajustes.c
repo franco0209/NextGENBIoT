@@ -15,6 +15,11 @@ nb_ajustes_t nb_ajustes_vigentes = {
   .rel13_5 = 1,
   .tx_shift = 2,
   .tx_lead4 = 1,
+#ifdef NB_NUCLEO
+  .ul_receptor = 1,       /* docs/subida.md; sin validar en campo: ul_receptor = "heredado" vuelve al de fix21 */
+#else
+  .ul_receptor = 0,       /* compilado sin el nucleo nuevo (cadena de 16.04) */
+#endif
   .ul_1807 = 1,
   .ul_cfo = 0.0,
   .turbo2 = 1,
@@ -35,10 +40,10 @@ void nb_ajustes_registrar(void)
   const nb_ajustes_t *a = &nb_ajustes_vigentes;
   static const char *const modos[] = { "inband", "?", "guardband", "standalone" };
   printf("[nextGeNBIot] ajustes NB-IoT: modo=%s crs=%d rel13_5=%d tx_shift=%d tx_lead4=%d ul_1807=%d ul_cfo=%g "
-         "turbo2=%d uss_g8=%d cp_ciot=%d msg3_mcs=%d volcado_ul=%s",
+         "turbo2=%d uss_g8=%d cp_ciot=%d msg3_mcs=%d ul_receptor=%s volcado_ul=%s",
          (a->opmode >= 0 && a->opmode <= 3) ? modos[a->opmode] : "?", a->lte_crs, a->rel13_5, a->tx_shift,
          a->tx_lead4, a->ul_1807, a->ul_cfo, a->turbo2, a->uss_g8, a->cp_ciot,
-         a->msg3_mcs, a->ul_dump ? a->ul_dump : "no");
+         a->msg3_mcs, a->ul_receptor == 0 ? "heredado" : a->ul_receptor == 1 ? "nuevo" : "ambos", a->ul_dump ? a->ul_dump : "no");
   if (a->fake_msg1_def || a->fake_msg1b_def || a->fake_msg3)
     printf(" PRUEBA: msg1_falso=%d msg1b_falso=%d msg3_falso=%d",
            a->fake_msg1_def ? a->fake_msg1 : -1, a->fake_msg1b_def ? a->fake_msg1b : -1, a->fake_msg3);

@@ -21,6 +21,7 @@ typedef struct {
   int tx_shift;        /* escala digital antes de la IFFT, 0..5 (+6 dB por paso) */
   int tx_lead4;        /* adelanto de TX de 4 subtramas (FDD, un hilo; ver nb_tx_lead()) */
   /* Capa física, enlace ascendente */
+  int ul_receptor;     /* receptor NPUSCH: 0 = heredado, 1 = nuevo (nb/phy/ul), 2 = ambos */
   int ul_1807;         /* redemodular el Msg3 a +1807,5 kHz (25 PRB, FFT 512) */
   double ul_cfo;       /* corrección de frecuencia de subida, Hz */
   int turbo2;          /* segundo decodificador turbo para bloques cortos (Msg3) */

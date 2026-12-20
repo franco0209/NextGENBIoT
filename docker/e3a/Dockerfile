@@ -26,6 +26,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libboost-dev li
 COPY --from=uhd /opt/uhd /usr/local
 RUN ldconfig
 COPY enb /opt/oai
+COPY nb /opt/nb
 WORKDIR /opt/oai/cmake_targets/lte_build_oai/build
 # gcc 11 usa -fno-common por defecto; el código de OAI define variables globales en cabeceras.
 # Una función sin declarar o un entero usado como puntero son errores: con punteros de 64 bits recortan la dirección
@@ -39,7 +40,8 @@ RUN --mount=type=cache,target=/ccache,id=nextgenbiot-ccache \
     && grep -c "warning:" /tmp/make.log | sed 's/^/avisos del compilador: /' \
     && ./narrowcast_sib1 && python3 /opt/oai/tests/narrowcast/run.py && python3 /opt/oai/tests/narrowcast/ajustes.py \
     && python3 /opt/oai/tests/narrowcast/exactitud.py \
-    && g++ -std=c++17 -O2 -Wall -Werror /opt/oai/tests/narrowcast/x300_start.cpp -luhd -o /tmp/x300_start && /tmp/x300_start
+    && g++ -std=c++17 -O2 -Wall -Werror /opt/oai/tests/narrowcast/x300_start.cpp -luhd -o /tmp/x300_start && /tmp/x300_start \
+    && g++ -std=c++20 -O3 -march=haswell -ffast-math -Wall -Wextra -Werror /opt/nb/pruebas/subida.cpp /opt/nb/phy/ul/nb_ul.cpp -o /tmp/subida && /tmp/subida
 # Para la imagen final, sin la información de depuración (más de la mitad del binario); queda en lte-softmodem.debug.
 RUN mkdir -p /opt/nextgenbiot \
     && objcopy --only-keep-debug lte-softmodem /opt/nextgenbiot/lte-softmodem.debug \

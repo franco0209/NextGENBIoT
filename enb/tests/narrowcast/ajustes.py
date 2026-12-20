@@ -72,6 +72,12 @@ int main(void) {
   assert(a->fake_msg1_def && a->fake_msg1 == 15000 && a->fake_msg3 && !a->fake_msg1b_def);
   assert(a->opmode == 3 && a->tx_shift == 2);
 
+  /* Receptor de subida (E6b): el nuevo por defecto, con vuelta atrás al de campo */
+  assert(a->ul_receptor == 1);
+  assert(leer("NB_IoT_ajustes = { ul_receptor = \"heredado\"; };") == 0 && a->ul_receptor == 0);
+  assert(leer("NB_IoT_ajustes = { ul_receptor = \"ambos\"; };") == 0 && a->ul_receptor == 2);
+  assert(leer("NB_IoT_ajustes = { ul_receptor = \"otro\"; };") == 1 && strstr(motivo, "nuevo, heredado o ambos"));
+
   /* Un CFO entero también vale */
   assert(leer("NB_IoT_ajustes = { ul_cfo_hz = -12; };") == 0 && a->ul_cfo == -12.0);
 
@@ -96,6 +102,6 @@ with tempfile.TemporaryDirectory() as tmp:
     c = Path(tmp) / "ajustes.c"
     exe = Path(tmp) / "ajustes"
     c.write_text(prueba, encoding="utf8")
-    subprocess.check_call(["gcc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", "-I", str(root / "common/utils"),
+    subprocess.check_call(["gcc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", "-DNB_NUCLEO", "-I", str(root / "common/utils"),
                            str(c), str(root / "common/utils/nb_ajustes.c"), "-lconfig", "-o", str(exe)])
     subprocess.check_call([str(exe)])
