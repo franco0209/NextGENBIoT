@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
 /* Modified for Narrowcast-NB (2026): this file differs from OAI develop-nb-iot 677bbab. See git log. */
 /* Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with

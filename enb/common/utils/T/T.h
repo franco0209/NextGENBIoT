@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
 #ifndef _T_T_T_
 #define _T_T_T_
 

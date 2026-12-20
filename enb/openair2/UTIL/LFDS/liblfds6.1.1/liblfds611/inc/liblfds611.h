@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
 #ifndef __LIBLFDS611_H
 
 /***** library header *****/

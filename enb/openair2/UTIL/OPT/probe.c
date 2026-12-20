@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
 /* mac_lte_logger.c
  *
  * Example code for sending MAC LTE frames over UDP

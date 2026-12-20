@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
 /* Modified for Narrowcast-NB (2026-12): report CE level 0. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
