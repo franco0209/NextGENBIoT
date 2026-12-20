@@ -23,7 +23,8 @@ MUESTRAS=$TASA
 mkdir -p "$SALIDA"
 SALIDA=$(cd "$SALIDA" && pwd)
 
-# Configuración de campo (fix21): banda 8, 25 PRB, ganancia 0, PLMN 999/70; MME inexistente (sin red).
+# Configuración de campo (fix21): banda 8, 25 PRB, ganancia 0, PLMN 999/70. Sin red: el S1 Setup lo contesta
+# tools/mme-minimo/mme_minimo.py dentro del mismo contenedor (sin él, el eNB no arranca la capa física).
 sed -e 's/@BAND@/8/' -e 's/@UL_OFFSET@/-45000000/' -e 's/@TX_GAIN@/0/' -e 's/@MCC@/999/' -e 's/@MNC@/70/' \
     -e 's/@N_RB_DL@/25/' -e 's/@MME_IP@/127.0.0.2/' -e 's#@ENB_IP@#127.0.0.1#g' \
     config/enb.fix21.conf.tmpl > "$SALIDA/enb.conf"
@@ -34,7 +35,7 @@ if [[ $MODO == acceso ]]; then
 fi
 
 docker run --rm --network none --cap-add SYS_NICE --cap-add IPC_LOCK --ulimit memlock=-1:-1 \
-  -v "$SALIDA:/captura" \
+  -v "$SALIDA:/captura" -v "$PWD/tools/mme-minimo:/mme:ro" \
   -e NB_CAPTURA_DIR=/captura -e NB_CAPTURA_DESDE="$DESDE" -e NB_CAPTURA_MUESTRAS="$MUESTRAS" \
   -e CAMPO_FIX21=1 -e OAI_NB_TX4=1 -e OAI_NB_REL135=1 -e OAI_NB_CRS=0 -e OAI_NB_OPMODE=standalone \
   -e OAI_NB_TX_SHIFT=2 -e OAI_NB_UL_1807=1 -e OAI_NB_FIX16=1 -e OAI_NB_UL_CFO=0 -e OAI_NB_USS_G8=1 \
@@ -42,6 +43,8 @@ docker run --rm --network none --cap-add SYS_NICE --cap-add IPC_LOCK --ulimit me
   --entrypoint bash "$IMG" -ec "
     cd /opt/oai/cmake_targets/lte_build_oai/build
     ln -sf /opt/radio-falsa/liboai_captura.so liboai_device.so
+    python3 /mme/mme_minimo.py 127.0.0.2 /captura/mme.log &
+    sleep 1
     timeout -s INT $SEG ./lte-softmodem -O /captura/enb.conf -S > /captura/enb.log 2>&1 || true
     ln -sf liboai_usrpdevif.so liboai_device.so"
 wc -l "$SALIDA/huellas.txt"

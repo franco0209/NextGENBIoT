@@ -1,0 +1,44 @@
+# Configuración NB-IoT del eNB
+
+Desde E4, los ajustes que el fork activaba con variables `OAI_NB_*` se leen del `.conf` del eNB, en una sección opcional `NB_IoT_ajustes`. **Sin esa sección, el eNB usa la configuración probada al aire el 16-12-2026** con el SIM7000G ([referencia](referencia-campo.md)). Las variables de entorno ya no se leen.
+
+El eNB valida la sección al arrancar. Una clave desconocida, un tipo equivocado o un valor fuera de rango lo detienen con un mensaje: así una errata no pasa desapercibida. También escribe una línea con los ajustes vigentes:
+
+```
+[nextGeNBIot] ajustes NB-IoT: modo=standalone crs=0 rel13_5=1 tx_shift=2 tx_lead4=1 ul_1807=1 ul_cfo=0 turbo2=1 uss_g8=1 cp_ciot=1 msg3_mcs=2 volcado_ul=no
+```
+
+## Claves
+
+| Clave | Tipo | Por defecto | Qué hace | Antes |
+|---|---|---|---|---|
+| `modo_operacion` | texto | `"standalone"` | Modo del MIB-NB: `"inband"`, `"guardband"` o `"standalone"` | `OAI_NB_OPMODE` |
+| `crs_lte` | booleano | `false` | Transmitir CRS LTE (solo in-band) | `OAI_NB_CRS` |
+| `sib_rel13_5` | booleano | `true` | Aleatorización de los SIB según Rel-13.5.0 | `OAI_NB_REL135` |
+| `tx_escala` | entero 0–5 | `2` | Escala digital antes de la IFFT, +6 dB por paso | `OAI_NB_TX_SHIFT` |
+| `tx_adelanto_4` | booleano | `true` | Adelanto de transmisión de 4 subtramas (FDD, un hilo) | `OAI_NB_TX4` |
+| `ul_msg3_1807` | booleano | `true` | Redemodular el Msg3 a +1807,5 kHz (25 PRB) | `OAI_NB_UL_1807` |
+| `ul_cfo_hz` | número | `0` | Corrección de frecuencia de subida, en Hz | `OAI_NB_UL_CFO` |
+| `ul_turbo2` | booleano | `true` | Segundo decodificador turbo para bloques cortos | `OAI_NB_TURBO2` |
+| `uss_g8` | booleano | `true` | Espacio de búsqueda USS con G = 8 | `OAI_NB_USS_G8` |
+| `cp_ciot` | booleano | `true` | Datos por NAS (CP-CIoT): el NAS del Initial Context Setup va por SRB1bis, sin DRB | `OAI_NB_CP_CIOT` |
+| `msg3_mcs` | entero 0–7 | `2` | MCS del Msg3 | `OAI_NB_MSG3_MCS` |
+| `depuracion.volcado_ul` | texto | sin volcado | Archivo donde grabar IQ de subida alrededor del Msg3 | `OAI_NB_UL_DUMP` |
+| `depuracion.volcado_ul_max` | entero | `4000` | Máximo de subtramas grabadas | `OAI_NB_UL_DUMP_MAX` |
+| `pruebas.msg1_falso` | entero | apagado | Inyecta un Msg1 en esa subtrama (solo pruebas sin radio) | `OAI_NB_FAKE_MSG1` |
+| `pruebas.msg1b_falso` | entero | apagado | Segundo Msg1 | `OAI_NB_FAKE_MSG1B` |
+| `pruebas.msg3_falso` | booleano | `false` | Inyecta el Msg3 y da por recibido el ACK del Msg4 | `OAI_NB_FAKE_MSG3` |
+
+**Ya no existen** (E4c): `OAI_NB_FIX16` y `OAI_NB_NOSUP` (sus arreglos están siempre activos, como en campo) y los experimentos `OAI_NB_NPDCCH_PERSF`, `OAI_NB_RAR_ALL`, `OAI_NB_RAR_R16`, `OAI_NB_RAR_REP`, `OAI_NB_RAR_ADJ` y `OAI_NB_RAR_LEAD`. El `.conf` rechaza las claves `fix16`, `supervisor` y `experimentos`.
+
+## Ejemplo
+
+```
+NB_IoT_ajustes = {
+  modo_operacion = "standalone";
+  tx_escala      = 2;
+  depuracion     = { volcado_ul = "/iq/ul.iq"; volcado_ul_max = 30000; };
+};
+```
+
+El código está en `enb/common/utils/nb_ajustes.{h,c}` (valores por defecto) y en `enb/openair2/ENB_APP/enb_config.c` (lector). La prueba sin radio es `enb/tests/narrowcast/ajustes.py`.

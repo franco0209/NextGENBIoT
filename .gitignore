@@ -9,3 +9,7 @@ compile_commands.json
 *.raw
 *.pcap
 oraculo/
+
+# Python
+__pycache__/
+*.pyc

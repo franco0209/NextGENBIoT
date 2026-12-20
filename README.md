@@ -19,8 +19,11 @@ eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu act
 | Etapa | Estado |
 |---|---|
 | E0: importar `8bb4c94` y quitar documentación y datos sin uso | **Hecho**: 140 → 63 MB, sin cambiar código |
-| E1: construcción de referencia y oráculo DL | Herramientas listas y probadas sin OAI; falta ejecutarlas |
-| E2–E8 | Pendientes. Detalle y comprobaciones en el [plan](docs/plan.md) |
+| E1: construcción de referencia y oráculo DL | **Hecho**: referencia de `8bb4c94` y oráculo DL determinista (reposo y acceso) |
+| E4a/E4b: ajustes en el `.conf` en lugar de ~25 variables `OAI_NB_*` | **Hecho y verificado**: idéntico bit a bit a la referencia ([configuración](docs/configuracion.md)) |
+| E4c: arreglos de campo siempre activos, sin experimentos ni ramas muertas | Escrito en la rama `e4c`; falta el oráculo |
+| E3: Ubuntu 22.04 | En curso: generador S1AP ya compatible con Python 3 |
+| E2, E5–E8 | Pendientes. Detalle y comprobaciones en el [plan](docs/plan.md) |
 
 Lo que funcionó, lo que falló y la configuración exacta de campo están en la [referencia](docs/referencia-campo.md). Es la vara con la que se mide cada cambio.
 
@@ -34,8 +37,12 @@ tools/radio-falsa/         radio falsa que graba la huella de cada subtrama tran
 tools/comparar_dl.py       compara dos capturas bit a bit (oráculo DL)
 tools/lista_compilada.py   lista exacta de archivos y macros que compila la referencia (para E2)
 tools/e1-*.sh              ejecutan E1: construir la referencia y grabar el oráculo DL
+tools/candidata.sh         compila el árbol actual encima de la referencia y lo compara con el oráculo
+tools/mme-minimo/          contesta el S1 Setup para que el eNB emita en las pruebas sin radio
+tools/comparar_generado.py compara el código S1AP generado por dos versiones del generador
 tests/                     pruebas de las herramientas (python3 tests/test_herramientas.py)
 docs/plan.md               etapas y cómo se comprueba cada una
+docs/configuracion.md      sección NB_IoT_ajustes del .conf (sustituye las variables OAI_NB_*)
 docs/referencia-campo.md   lo que funcionó y lo que no (16-12-2026)
 ORIGEN.md                  de dónde viene el código y qué se quitó
 ```

@@ -1,6 +1,14 @@
 # Modified for Narrowcast-NB (2026): this file differs from OAI develop-nb-iot 677bbab. See git log.
 # Modified for nextGeNBIot (2026): ported to Python 3 (also runs on Python 3.5); same generated code.
 import re, os, sys, string
+
+# nextGeNBIot: los .asn traen algun byte que no es ASCII. Python 2 los copia tal cual; en Python 3 se abre
+# todo en latin1 (byte a caracter, 1:1) para generar los mismos bytes con cualquier configuracion regional.
+if sys.version_info[0] >= 3:
+    def abrir(ruta, modo):
+        return open(ruta, modo, encoding='latin1')
+else:
+    abrir = open
 import datetime
 import getopt
 import getpass
@@ -121,7 +129,7 @@ for o, a in opts:
         sys.exit(2)
 
 for filename in filenames:
-    file = open(filename, 'r')
+    file = abrir(filename, 'r')
     for line in file:
         # Removing any comment
         if line.find('--') >= 0:
@@ -160,7 +168,7 @@ if len(iesDefs) == 0:
 
 fileprefix_first_upper = fileprefix[0].upper() + fileprefix[1:]
 
-f = open(outdir + fileprefix + '_ies_defs.h', 'w')
+f = abrir(outdir + fileprefix + '_ies_defs.h', 'w')
 outputHeaderToFile(f, filename)
 f.write("#include \"%s_common.h\"\n\n" % (fileprefix))
 f.write("#ifndef %s_IES_DEFS_H_\n#define %s_IES_DEFS_H_\n\n" % (fileprefix.upper(), fileprefix.upper()))
@@ -339,7 +347,7 @@ f.write("extern size_t %s_string_total_size;\n\n" % (fileprefix.lower()))
 f.write("#endif /* %s_IES_DEFS_H_ */\n\n" % (fileprefix.upper()))
 
 #Generate Decode functions
-f = open(outdir + fileprefix + '_decoder.c', 'w')
+f = abrir(outdir + fileprefix + '_decoder.c', 'w')
 outputHeaderToFile(f, filename)
 f.write("#include \"%s_common.h\"\n#include \"%s_ies_defs.h\"\n\n" % (fileprefix, fileprefix))
 for key in iesDefs:
@@ -465,9 +473,12 @@ for key in iesDefs:
         re.sub('IEs', '', lowerFirstCamelWord(re.sub('-', '_', key))), lowerFirstCamelWord(re.sub('-', '', ie[2]))))
         f.write("            } break;\n")
     f.write("            default:\n")
-    f.write("                %s_ERROR(\"Unknown protocol IE id (%%d) for message %s\\n\", (int)ie_p->id);\n" % (fileprefix.upper(), re.sub('-', '_', structName.lower())))
-    # Narrowcast-NB: en el Initial Context Setup Request se omite el IE desconocido (Masked-IMEISV, criticidad ignore)
-    f.write("                break; /* IE desconocido con criticidad ignore: se omite (Narrowcast-NB) */\n" if re.sub('-', '_', structName.lower()).endswith("initialcontextsetuprequesties") else "                return -1;\n")
+    f.write("                %s_ERROR(\"Unknown protocol IE id (%%d) for message %s\\n\", (int)ie_p->id);\n" % (fileprefix.upper(), re.sub('-', '_', keyname.lower())))
+    # nextGeNBIot: en las listas un IE desconocido sigue siendo un error. La correccion O1 (Narrowcast-NB) solo
+    # aplica al mensaje Initial Context Setup Request, en el decodificador de mensajes de arriba. Antes este
+    # bloque usaba structName, una variable sobrante del bucle anterior: el resultado dependia del orden en que
+    # Python recorre los diccionarios (con Python 2 y con Python 3 salia return -1, como en campo).
+    f.write("                return -1;\n")
     f.write("        }\n")
     f.write("    }\n")
     f.write("    return decoded;\n")
@@ -475,7 +486,7 @@ for key in iesDefs:
 
 
 #Generate IES Encode functions
-f = open(outdir + fileprefix + '_encoder.c', 'w')
+f = abrir(outdir + fileprefix + '_encoder.c', 'w')
 outputHeaderToFile(f,filename)
 f.write("#include \"%s_common.h\"\n" % (fileprefix))
 f.write("#include \"%s_ies_defs.h\"\n\n" % (fileprefix))
@@ -591,7 +602,7 @@ for (key, value) in iesDefs.items():
     f.write("}\n\n")
 
 #Generate xer print functions
-f = open(outdir + fileprefix + '_xer_print.c', 'w')
+f = abrir(outdir + fileprefix + '_xer_print.c', 'w')
 outputHeaderToFile(f, filename)
 f.write("#include <stdlib.h>\n")
 f.write("#include <stdio.h>\n\n")
@@ -725,7 +736,7 @@ for (key, value) in iesDefs.items():
 
 
 #Generate xer print functions
-f = open(outdir + fileprefix + '_compare.c', 'w')
+f = abrir(outdir + fileprefix + '_compare.c', 'w')
 outputHeaderToFile(f, filename)
 f.write("#include <stdlib.h>\n")
 f.write("#include <stdio.h>\n\n")

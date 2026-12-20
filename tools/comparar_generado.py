@@ -24,8 +24,24 @@ def normalizar(texto):
 
 
 def bloques(texto):
-    # Un bloque termina en una línea vacía seguida de texto en la columna 0.
-    return [b.strip("\n") for b in re.split(r"\n[ \t]*\n(?=\S)", texto) if b.strip()]
+    """Unidades de nivel superior. En el código que genera asn1tostruct.py todo elemento de nivel superior
+    (función, prototipo, estructura, comentario, directiva) empieza en la columna 0 y el cuerpo va sangrado:
+    se corta antes de cada línea que empieza en la columna 0 (salvo «}») y después de cada «}» de la columna 0.
+    Las líneas vacías no cuentan; así el orden de los elementos no cambia el contenido de cada unidad."""
+    unidades, actual = [], []
+    for linea in texto.splitlines():
+        if not linea.strip():
+            continue
+        if not linea[0].isspace() and not linea.startswith("}") and actual:
+            unidades.append("\n".join(actual))
+            actual = []
+        actual.append(linea)
+        if linea.startswith("}"):
+            unidades.append("\n".join(actual))
+            actual = []
+    if actual:
+        unidades.append("\n".join(actual))
+    return unidades
 
 
 def main():
