@@ -136,39 +136,12 @@ openair_rrc_top_init(
 {
 
   module_id_t         module_id;
-  OAI_UECapability_t *UECap     = NULL;
   int                 CC_id;
 
   /* for no gcc warnings */
   (void)CC_id;
 
-  LOG_D(RRC, "[OPENAIR][INIT] Init function start: NB_UE_INST=%d, NB_eNB_INST=%d\n", NB_UE_INST, NB_eNB_INST);
-
-  if (NB_UE_INST > 0) {
-    UE_rrc_inst = (UE_RRC_INST*) malloc16(NB_UE_INST*sizeof(UE_RRC_INST));
-    memset (UE_rrc_inst, 0, NB_UE_INST * sizeof(UE_RRC_INST));
-    LOG_D(RRC, "ALLOCATE %d Bytes for UE_RRC_INST @ %p\n", (unsigned int)(NB_UE_INST*sizeof(UE_RRC_INST)), UE_rrc_inst);
-
-    // fill UE capability
-    UECap = fill_ue_capability (uecap_xer);
-
-    for (module_id = 0; module_id < NB_UE_INST; module_id++) {
-      UE_rrc_inst[module_id].UECap = UECap;
-      UE_rrc_inst[module_id].UECapability = UECap->sdu;
-      UE_rrc_inst[module_id].UECapability_size = UECap->sdu_size;
-    }
-
-#if defined(Rel10) || defined(Rel14)
-    LOG_I(RRC,"[UE] eMBMS active state is %d \n", eMBMS_active);
-
-    for (module_id=0; module_id<NB_UE_INST; module_id++) {
-      UE_rrc_inst[module_id].MBMS_flag = (uint8_t)eMBMS_active;
-    }
-
-#endif
-  } else {
-    UE_rrc_inst = NULL;
-  }
+  LOG_D(RRC, "[OPENAIR][INIT] Init function start: NB_eNB_INST=%d\n", NB_eNB_INST);
 
   if (NB_eNB_INST > 0) {
     eNB_rrc_inst = (eNB_RRC_INST*) malloc16(NB_eNB_INST*sizeof(eNB_RRC_INST));

@@ -116,33 +116,10 @@ int mac_top_init(int eMBMS_active, char *uecap_xer, uint8_t cba_group_active, ui
 {
 
   module_id_t    Mod_id,i,j;
-  RA_TEMPLATE *RA_template;
   UE_TEMPLATE *UE_template;
-  int size_bytes1,size_bytes2,size_bits1,size_bits2;
   int CC_id;
   int list_el;
   UE_list_t *UE_list;
-
-  LOG_I(MAC,"[MAIN] Init function start:Nb_UE_INST=%d\n",NB_UE_INST);
-
-  if (NB_UE_INST>0) {
-    UE_mac_inst = (UE_MAC_INST*)malloc16(NB_UE_INST*sizeof(UE_MAC_INST));
-
-    if (UE_mac_inst == NULL) {
-      LOG_C(MAC,"[MAIN] Can't ALLOCATE %zu Bytes for %d UE_MAC_INST with size %zu \n",NB_UE_INST*sizeof(UE_MAC_INST),NB_UE_INST,sizeof(UE_MAC_INST));
-      mac_xface->macphy_exit("[MAC][MAIN] not enough memory for UEs \n");
-    }
-
-    LOG_D(MAC,"[MAIN] ALLOCATE %zu Bytes for %d UE_MAC_INST @ %p\n",NB_UE_INST*sizeof(UE_MAC_INST),NB_UE_INST,UE_mac_inst);
-
-    bzero(UE_mac_inst,NB_UE_INST*sizeof(UE_MAC_INST));
-
-    for(i=0; i<NB_UE_INST; i++) {
-      ue_init_mac(i);
-    }
-  } else {
-    UE_mac_inst = NULL;
-  }
 
   LOG_I(MAC,"[MAIN] Init function start:Nb_eNB_INST=%d\n",NB_eNB_INST);
 
@@ -213,99 +190,8 @@ int mac_top_init(int eMBMS_active, char *uecap_xer, uint8_t cba_group_active, ui
 
   for (i=0; i<NB_eNB_INST; i++)
     for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
-      LOG_D(MAC,"[MAIN][eNB %d] CC_id %d initializing RA_template\n",i, CC_id);
+      LOG_D(MAC,"[MAIN][eNB %d] CC_id %d\n",i, CC_id);
       LOG_D(MAC, "[MSC_NEW][FRAME 00000][MAC_eNB][MOD %02d][]\n", i);
-
-      RA_template = (RA_TEMPLATE *)&eNB_mac_inst[i].common_channels[CC_id].RA_template[0];
-
-      for (j=0; j<NB_RA_PROC_MAX; j++) {
-        if (mac_xface->frame_parms->frame_type == TDD) {
-          switch (mac_xface->frame_parms->N_RB_DL) {
-          case 6:
-            size_bytes1 = sizeof(DCI1A_1_5MHz_TDD_1_6_t);
-            size_bytes2 = sizeof(DCI1A_1_5MHz_TDD_1_6_t);
-            size_bits1 = sizeof_DCI1A_1_5MHz_TDD_1_6_t;
-            size_bits2 = sizeof_DCI1A_1_5MHz_TDD_1_6_t;
-            break;
-
-          case 25:
-            size_bytes1 = sizeof(DCI1A_5MHz_TDD_1_6_t);
-            size_bytes2 = sizeof(DCI1A_5MHz_TDD_1_6_t);
-            size_bits1 = sizeof_DCI1A_5MHz_TDD_1_6_t;
-            size_bits2 = sizeof_DCI1A_5MHz_TDD_1_6_t;
-            break;
-
-          case 50:
-            size_bytes1 = sizeof(DCI1A_10MHz_TDD_1_6_t);
-            size_bytes2 = sizeof(DCI1A_10MHz_TDD_1_6_t);
-            size_bits1 = sizeof_DCI1A_10MHz_TDD_1_6_t;
-            size_bits2 = sizeof_DCI1A_10MHz_TDD_1_6_t;
-            break;
-
-          case 100:
-            size_bytes1 = sizeof(DCI1A_20MHz_TDD_1_6_t);
-            size_bytes2 = sizeof(DCI1A_20MHz_TDD_1_6_t);
-            size_bits1 = sizeof_DCI1A_20MHz_TDD_1_6_t;
-            size_bits2 = sizeof_DCI1A_20MHz_TDD_1_6_t;
-            break;
-
-          default:
-            size_bytes1 = sizeof(DCI1A_1_5MHz_TDD_1_6_t);
-            size_bytes2 = sizeof(DCI1A_1_5MHz_TDD_1_6_t);
-            size_bits1 = sizeof_DCI1A_1_5MHz_TDD_1_6_t;
-            size_bits2 = sizeof_DCI1A_1_5MHz_TDD_1_6_t;
-            break;
-          }
-
-        } else {
-          switch (mac_xface->frame_parms->N_RB_DL) {
-          case 6:
-            size_bytes1 = sizeof(DCI1A_1_5MHz_FDD_t);
-            size_bytes2 = sizeof(DCI1A_1_5MHz_FDD_t);
-            size_bits1 = sizeof_DCI1A_1_5MHz_FDD_t;
-            size_bits2 = sizeof_DCI1A_1_5MHz_FDD_t;
-            break;
-
-          case 25:
-            size_bytes1 = sizeof(DCI1A_5MHz_FDD_t);
-            size_bytes2 = sizeof(DCI1A_5MHz_FDD_t);
-            size_bits1 = sizeof_DCI1A_5MHz_FDD_t;
-            size_bits2 = sizeof_DCI1A_5MHz_FDD_t;
-            break;
-
-          case 50:
-            size_bytes1 = sizeof(DCI1A_10MHz_FDD_t);
-            size_bytes2 = sizeof(DCI1A_10MHz_FDD_t);
-            size_bits1 = sizeof_DCI1A_10MHz_FDD_t;
-            size_bits2 = sizeof_DCI1A_10MHz_FDD_t;
-            break;
-
-          case 100:
-            size_bytes1 = sizeof(DCI1A_20MHz_FDD_t);
-            size_bytes2 = sizeof(DCI1A_20MHz_FDD_t);
-            size_bits1 = sizeof_DCI1A_20MHz_FDD_t;
-            size_bits2 = sizeof_DCI1A_20MHz_FDD_t;
-            break;
-
-          default:
-            size_bytes1 = sizeof(DCI1A_1_5MHz_FDD_t);
-            size_bytes2 = sizeof(DCI1A_1_5MHz_FDD_t);
-            size_bits1 = sizeof_DCI1A_1_5MHz_FDD_t;
-            size_bits2 = sizeof_DCI1A_1_5MHz_FDD_t;
-            break;
-          }
-        }
-
-        memcpy((void *)&RA_template[j].RA_alloc_pdu1[0],(void *)&RA_alloc_pdu,size_bytes1);
-        memcpy((void *)&RA_template[j].RA_alloc_pdu2[0],(void *)&DLSCH_alloc_pdu1A,size_bytes2);
-        RA_template[j].RA_dci_size_bytes1 = size_bytes1;
-        RA_template[j].RA_dci_size_bytes2 = size_bytes2;
-        RA_template[j].RA_dci_size_bits1  = size_bits1;
-        RA_template[j].RA_dci_size_bits2  = size_bits2;
-
-        RA_template[j].RA_dci_fmt1        = format1A;
-        RA_template[j].RA_dci_fmt2        = format1A;
-      }
 
       memset (&eNB_mac_inst[i].eNB_stats,0,sizeof(eNB_STATS));
       UE_template = (UE_TEMPLATE *)&eNB_mac_inst[i].UE_list.UE_template[CC_id][0];
