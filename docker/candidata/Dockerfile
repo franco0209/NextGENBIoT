@@ -1,9 +1,9 @@
 # Iteración rápida: compila los archivos de enb/ que difieren de una imagen de compilación ya hecha (docker/e3a,
 # etapa «compilacion») y lo que dependa de ellos. Tarda segundos en vez de minutos y solo ocupa lo recompilado.
-#   docker build -f docker/candidata/Dockerfile --build-arg BASE=nextgenbiot/e3a:o8 -t nextgenbiot/candidata:NOMBRE .
+#   docker build -f docker/candidata/Dockerfile --build-arg BASE=nextgenbiot/compilacion:22.04 -t nextgenbiot/candidata:NOMBRE .
 # No vale para cambios en la construcción (CMakeLists.txt) ni sustituye a la comprobación final: lo que se da por
 # bueno se compila desde cero con docker/e3a.
-ARG BASE=nextgenbiot/e3a:o8
+ARG BASE=nextgenbiot/compilacion:22.04
 FROM ${BASE}
 ARG JOBS=4
 COPY enb /opt/oai-nuevo
@@ -16,7 +16,7 @@ RUN cd /opt/oai-nuevo \
          [ -e "/opt/oai-nuevo/$f" ] || { rm -f "$f"; echo "se quita: $f"; }; \
        done \
     && rm -rf /opt/oai-nuevo && cd cmake_targets/lte_build_oai/build \
-    && (make -j"${JOBS}" lte-softmodem narrowcast_sib1 > /tmp/make.log 2>&1 || { grep -m30 -B2 -A6 "error" /tmp/make.log; tail -n 20 /tmp/make.log; exit 1; }) \
+    && (make -j"${JOBS}" lte-softmodem oai_usrpdevif narrowcast_sib1 > /tmp/make.log 2>&1 || { grep -m30 -B2 -A6 "error" /tmp/make.log; tail -n 20 /tmp/make.log; exit 1; }) \
     && grep -cE "Building C(XX)? object" /tmp/make.log | sed 's/^/objetos recompilados: /' \
     && { grep -E "warning:" /tmp/make.log | grep -E "implicit-function|int-conversion|incompatible-pointer|uninitialized|array-bounds" | sort -u || true; } \
     && ./narrowcast_sib1 && for p in run ajustes exactitud; do \

@@ -9,6 +9,9 @@
 #         la DCI del Msg3 y el Msg4, que es donde fix21 cambió el enlace descendente.
 # Antes de comparar una versión nueva, graba la referencia DOS veces y exige que sean idénticas.
 # Después: python3 tools/comparar_dl.py oraculo/dl/referencia oraculo/dl/<nueva> --desde <marca> --iq
+# RADIO=x300: en vez de la radio falsa, el controlador REAL del USRP y la libuhd real contra un X300 simulado
+#   (tools/radio-falsa/x300_simulado.cpp). Las huellas se comparan igual: si el controlador entrega las muestras, la
+#   escala y las marcas de tiempo correctas, salen idénticas. Añade radio.txt (frecuencias, ganancias, fallos).
 # SIN_RITMO=1: la radio falsa no espera al reloj (SEG sigue siendo tiempo de reloj: salen más subtramas).
 # PERFIL=1: además, en qué funciones se va la CPU del hilo de radio (python3 tools/perfil.py <captura>).
 # También graba tiempos.txt (cuánto tarda el hilo de radio por subtrama): python3 tools/tiempos.py <captura>.
@@ -43,13 +46,18 @@ if [[ $MODO == acceso ]]; then
 fi
 
 HERR=${HERRAMIENTAS:-$IMG}
-RADIO="$SALIDA/liboai_device.so"
+RADIO_SO="$SALIDA/liboai_device.so"
 docker run --rm --network none -v "$PWD/tools/radio-falsa:/radio:ro" --entrypoint bash "$HERR" -ec '
-  gcc -std=gnu99 -shared -fPIC -O2 -Wall -I/opt/oai/targets/ARCH/COMMON /radio/captura.c -o /tmp/r.so
-  cat /tmp/r.so' > "$RADIO"
-test -s "$RADIO"
+  if [[ $1 == x300 ]]; then
+    python3 /radio/generar_usrp_base.py /usr/local/include/uhd/usrp/multi_usrp.hpp > /tmp/usrp_base.hpp
+    g++ -std=c++17 -shared -fPIC -O2 -Wall -I/tmp /radio/x300_simulado.cpp -o /tmp/r.so -luhd
+  else
+    gcc -std=gnu99 -shared -fPIC -O2 -Wall -I/opt/oai/targets/ARCH/COMMON /radio/captura.c -o /tmp/r.so
+  fi
+  cat /tmp/r.so' - "${RADIO:-falsa}" > "$RADIO_SO"
+test -s "$RADIO_SO"
 
-if [[ -z ${HERRAMIENTAS:-} ]]; then
+if [[ -z ${HERRAMIENTAS:-} && ${RADIO:-falsa} != x300 ]]; then
   ARRANQUE=(--entrypoint bash "$IMG" -ec "
     cd /opt/oai/cmake_targets/lte_build_oai/build
     ln -sf /captura/liboai_device.so liboai_device.so
@@ -62,8 +70,13 @@ else
         --entrypoint python3 "$HERR" /mme/mme_minimo.py 127.0.0.2 /captura/mme.log)
   trap 'docker stop -t 1 "$MME" >/dev/null 2>&1 || true' EXIT
   sleep 1
-  ARRANQUE=(-v "$RADIO:/opt/nextgenbiot/liboai_device.so:ro" --entrypoint bash "$IMG" -ec "
-    timeout -s INT $SEG /opt/nextgenbiot/lte-softmodem -O /captura/enb.conf -S > /captura/enb.log 2>&1 || true")
+  if [[ ${RADIO:-falsa} == x300 ]]; then
+    MONTAR=(-v "$RADIO_SO:/x300_simulado.so:ro"); PRE="LD_PRELOAD=/x300_simulado.so"
+  else
+    MONTAR=(-v "$RADIO_SO:/opt/nextgenbiot/liboai_device.so:ro"); PRE=""
+  fi
+  ARRANQUE=("${MONTAR[@]}" --entrypoint bash "$IMG" -ec "
+    $PRE timeout -s INT $SEG /opt/nextgenbiot/lte-softmodem -O /captura/enb.conf -S > /captura/enb.log 2>&1 || true")
   RED=container:$MME
 fi
 docker run --rm --network "$RED" --cap-add SYS_NICE --cap-add IPC_LOCK --ulimit memlock=-1:-1 \

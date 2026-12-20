@@ -26,7 +26,9 @@ set(NB_C_EXTRA "" CACHE STRING "opciones C extra")
 if(NB_C_EXTRA)
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${NB_C_EXTRA}")
 endif()
-set(CMAKE_CXX_FLAGS "-mavx2 -msse4.1 -mssse3 -std=c++11")
+# El controlador del USRP: c++11 con UHD 3.15 (cadena de 16.04); UHD 4.x exige c++17 (-DNB_CXX_STD=c++17).
+set(NB_CXX_STD "c++11" CACHE STRING "norma de C++ del controlador del USRP")
+set(CMAKE_CXX_FLAGS "-mavx2 -msse4.1 -mssse3 -std=${NB_CXX_STD}")
 set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O2 -g")
 set(NB_DEFINICIONES
   "ASN1_MINIMUM_VERSION=924"

@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): E3b, UHD 4.10 y C++17 (docs/radio.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -31,7 +32,7 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <stdio.h>
-#include <uhd/utils/thread_priority.hpp>
+#include <uhd/utils/thread.hpp>
 #include <uhd/usrp/multi_usrp.hpp>
 #include <uhd/version.hpp>
 #include <boost/lexical_cast.hpp>
@@ -302,6 +303,7 @@ void *freq_thread(void *arg) {
 
     s->usrp->set_tx_freq(device->openair0_cfg[0].tx_freq[0]);
     s->usrp->set_rx_freq(device->openair0_cfg[0].rx_freq[0]);
+    return NULL; /* nextGeNBIot: faltaba; gcc >= 8 compila como inalcanzable el final de una funcion sin return */
 }
 /*! \brief Set frequencies (TX/RX). Spawns a thread to handle the frequency change to not block the calling thread
  * \param device the hardware to use
@@ -485,7 +487,7 @@ extern "C" {
          */
     int device_init(openair0_device* device, openair0_config_t *openair0_cfg) {
         uhd::set_thread_priority_safe(1.0);
-        usrp_state_t *s = (usrp_state_t*)calloc(sizeof(usrp_state_t),1);
+        usrp_state_t *s = new usrp_state_t(); /* nextGeNBIot: tiene objetos de C++; calloc no los construye */
         // Initialize USRP device
         device->openair0_cfg = openair0_cfg;
 
@@ -513,7 +515,7 @@ extern "C" {
 
             if(device_adds.size() == 0) {
                 std::cerr<<"No USRP Device Found. " << std::endl;
-                free(s);
+                delete s;
                 return -1;
             }
             LOG_I(PHY,"Found USRP X300\n");

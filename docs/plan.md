@@ -68,4 +68,4 @@
   - `rrc_eNB_send_S1AP_UE_CAPABILITIES_IND` recibe un mensaje NB-IoT y lo lee como LTE. **Sin corregir.** No se llega ahí con CP-CIoT, porque el eNB no pide las capacidades del UE.
   - `rrc_eNB_decode_ccch_NB_IoT` recibe un `SRB_INFO` de LTE en cada Msg3. Inofensivo: solo usa `Rx_buffer`, que está en la misma posición en los dos tipos (comprobado en el binario).
   - `rrc_eNB_send_S1AP_UPLINK_NAS` en `rrc_eNB_decode_dcch`: es la ruta LTE; NB-IoT usa `rrc_eNB_decode_dcch_NB_IoT`.
-- Disco: hay que conservar `nextgenbiot/referencia:8bb4c94` (es el oráculo) y `nextgenbiot/e3a:o11` (base de las candidatas). Las demás candidatas se pueden borrar.
+- Disco: hay que conservar `nextgenbiot/referencia:8bb4c94` (es el oráculo) y `nextgenbiot/compilacion:22.04` (base de las candidatas). Las demás candidatas se pueden borrar.

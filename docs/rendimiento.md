@@ -13,7 +13,7 @@ Sin radio, con la radio falsa (`tools/radio-falsa/captura.c`). No hace falta toc
 | `perfil.txt` | Con `PERFIL=1`, en qué función está la CPU cada milisegundo | `tools/perfil.py` |
 
 ```
-SIN_RITMO=1 PERFIL=1 tools/e1-oraculo-dl.sh nextgenbiot/e3a:o11 oraculo/dl/prueba-acceso 14 acceso
+SIN_RITMO=1 PERFIL=1 tools/e1-oraculo-dl.sh nextgenbiot/compilacion:22.04 oraculo/dl/prueba-acceso 14 acceso
 python3 tools/tiempos.py oraculo/dl/prueba-acceso
 python3 tools/perfil.py  oraculo/dl/prueba-acceso
 ```

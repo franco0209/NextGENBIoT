@@ -1,0 +1,194 @@
+/* nextGeNBIot: X300 simulado a nivel de UHD, para probar el CONTROLADOR REAL (usrp_lib.cpp) y la libuhd real sin
+ * hardware. Se carga con LD_PRELOAD y sustituye solo uhd::device::find y uhd::usrp::multi_usrp::make.
+ *
+ *  - Recepción: el mismo ruido que captura.c (misma semilla), en paquetes como los del X300 y con marca de tiempo,
+ *    desde el instante que pide el controlador.
+ *  - Transmisión: comprueba las marcas de tiempo y guarda la huella de cada bloque en huellas.txt con el mismo formato y
+ *    el mismo origen de tiempos que captura.c, así que se compara con el oráculo DL. El controlador entrega las
+ *    muestras multiplicadas por 16 (iq_txshift = 4): aquí se deshace. Si alguna se hubiera desbordado, la huella no
+ *    coincidiría.
+ *  - radio.txt: frecuencias, ganancias, tasas y anchos de banda que pidió el controlador.
+ *
+ * No prueba la FPGA, la red, el oscilador ni los tiempos de un X300 de verdad. */
+#include "usrp_base.hpp"
+#include <uhd/device.hpp>
+#include <uhd/types/ranges.hpp>
+#include <algorithm>
+#include <atomic>
+#include <cinttypes>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <memory>
+#include <string>
+#include <time.h>
+
+namespace {
+
+constexpr int AVANCE_TX = 50;       /* tx_sample_advance del controlador a 7,68 MS/s */
+constexpr int PAQUETE = 364;        /* sc16 en una trama de 1500 bytes */
+
+int64_t env(const char *n, int64_t d) { const char *v = getenv(n); return v && *v ? strtoll(v, nullptr, 10) : d; }
+
+uint64_t fnv1a64(const void *datos, size_t n) {
+  const uint8_t *p = static_cast<const uint8_t *>(datos);
+  uint64_t h = 0xcbf29ce484222325ULL;
+  for (size_t i = 0; i < n; i++) { h ^= p[i]; h *= 0x100000001b3ULL; }
+  return h;
+}
+
+struct estado {
+  double tasa = 0;
+  double origen = 0;                /* reloj del equipo: segundos en get_time_now() cuando el real valía t0 */
+  timespec t0{};
+  std::atomic<int64_t> primera{-1}; /* marca de la primera muestra recibida */
+  std::atomic<long> fallos{0}, bloques{0}, sin_escalar{0};
+  FILE *huellas = nullptr, *radio = nullptr;
+  bool ritmo = true;
+  double ahora() const {
+    timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
+    return origen + (t.tv_sec - t0.tv_sec) + (t.tv_nsec - t0.tv_nsec) / 1e9;
+  }
+  void fallo(const char *que, int64_t a, int64_t b) {
+    if (fallos++ < 20) fprintf(stderr, "[X300 SIM] FALLO: %s (%" PRId64 ", %" PRId64 ")\n", que, a, b);
+  }
+  void anotar(const char *que, double v, size_t canal) { if (radio) { fprintf(radio, "%s[%zu] = %.6f\n", que, canal, v); fflush(radio); } }
+};
+estado E;
+
+struct rx_sim : uhd::rx_streamer {
+  int64_t siguiente = -1, fin = 0;
+  uint32_t rng = 12345;
+  size_t spp;
+  explicit rx_sim(size_t s) : spp(s) {}
+  size_t get_num_channels() const override { return 1; }
+  size_t get_max_num_samps() const override { return spp; }
+  size_t recv(const buffs_type &b, size_t n, uhd::rx_metadata_t &md, double timeout, bool) override {
+    md.reset();
+    if (siguiente < 0) { md.error_code = uhd::rx_metadata_t::ERROR_CODE_TIMEOUT; return 0; }
+    /* como UHD: no vuelve hasta completar lo pedido; el plazo se aplica a cada paquete y la marca es la del primero */
+    int16_t *p = static_cast<int16_t *>(b[0]);
+    const int64_t inicio = siguiente;
+    size_t hechas = 0;
+    while (hechas < n) {
+      const size_t k = std::min(n - hechas, spp);
+      if (E.ritmo) {                /* las muestras existen cuando el reloj del equipo las alcanza */
+        const double espera = (siguiente + int64_t(k)) / E.tasa - E.ahora();
+        if (espera > timeout) { if (!hechas) md.error_code = uhd::rx_metadata_t::ERROR_CODE_TIMEOUT; break; }
+        if (espera > 0) { timespec t{time_t(espera), long((espera - time_t(espera)) * 1e9)}; nanosleep(&t, nullptr); }
+      }
+      for (size_t i = 0; i < 2 * k; i++) { rng = rng * 1664525u + 1013904223u; *p++ = int16_t((rng >> 28) & 3) - 1; }
+      siguiente += k;
+      hechas += k;
+    }
+    if (!hechas) return 0;
+    int64_t esperado = -1;
+    E.primera.compare_exchange_strong(esperado, inicio);
+    md.has_time_spec = true;
+    md.time_spec = uhd::time_spec_t::from_ticks(inicio, E.tasa);
+    return hechas;
+  }
+  void issue_stream_cmd(const uhd::stream_cmd_t &c) override {
+    if (c.stream_mode == uhd::stream_cmd_t::STREAM_MODE_START_CONTINUOUS) {
+      if (c.stream_now) E.fallo("el arranque debe tener hora", 0, 0);
+      siguiente = c.time_spec.to_ticks(E.tasa);
+      if (c.time_spec.get_real_secs() < E.ahora()) E.fallo("orden de arranque tardía", siguiente, 0);
+    } else siguiente = -1;
+  }
+  void post_input_action(const std::shared_ptr<uhd::rfnoc::action_info> &, const size_t) override {}
+};
+
+struct tx_sim : uhd::tx_streamer {
+  int64_t esperada = -1;
+  size_t get_num_channels() const override { return 1; }
+  size_t get_max_num_samps() const override { return PAQUETE; }
+  size_t send(const buffs_type &b, const size_t n, const uhd::tx_metadata_t &md, const double) override {
+    static int16_t original[2 * 30720];
+    if (n == 0) { if (!md.end_of_burst) E.fallo("envío vacío sin fin de ráfaga", 0, 0); return 0; }
+    if (!md.has_time_spec) { E.fallo("bloque sin marca de tiempo", int64_t(n), 0); return n; }
+    const int64_t t = md.time_spec.to_ticks(E.tasa);
+    if (esperada >= 0 && t != esperada) E.fallo("hueco o solape entre bloques transmitidos", t, esperada);
+    esperada = t + n;
+    if (E.ritmo && md.time_spec.get_real_secs() < E.ahora()) E.fallo("transmisión tardía", t, 0);
+    const int16_t *p = static_cast<const int16_t *>(b[0]);
+    for (size_t i = 0; i < 2 * n; i++) { original[i] = int16_t(p[i] >> 4); if (p[i] & 15) E.sin_escalar++; }
+    if (E.huellas) {
+      fprintf(E.huellas, "%" PRId64 " %zu %016" PRIx64 "\n", t - E.primera.load() + AVANCE_TX, n, fnv1a64(original, 4 * n));
+      if ((++E.bloques & 1023) == 0) fflush(E.huellas);
+    }
+    return n;
+  }
+  bool recv_async_msg(uhd::async_metadata_t &, double) override { return false; }
+  void post_output_action(const std::shared_ptr<uhd::rfnoc::action_info> &, const size_t) override {}
+};
+
+struct x300_sim : usrp_base {
+  std::map<std::string, double> v;
+  double pon(const char *q, double x, size_t c) { E.anotar(q, x, c); return v[std::string(q) + char('0' + c)] = x; }
+  double da(const char *q, size_t c) { return v[std::string(q) + char('0' + c)]; }
+  uhd::tune_result_t sintonia(const char *q, const uhd::tune_request_t &r, size_t c) { pon(q, r.target_freq, c); return uhd::tune_result_t(); }
+
+  size_t get_rx_num_channels() override { return 2; }
+  size_t get_tx_num_channels() override { return 2; }
+  void set_clock_source(const std::string &s, const size_t) override { if (E.radio) fprintf(E.radio, "reloj = %s\n", s.c_str()); }
+  double get_master_clock_rate(size_t) override { return 184.32e6; }
+  void set_time_now(const uhd::time_spec_t &t, size_t) override { clock_gettime(CLOCK_MONOTONIC, &E.t0); E.origen = t.get_real_secs(); }
+  uhd::time_spec_t get_time_now(size_t) override { return uhd::time_spec_t(E.ahora()); }
+
+  void set_rx_rate(double r, size_t c) override { E.tasa = pon("tasa_rx", r, c); }
+  void set_tx_rate(double r, size_t c) override { pon("tasa_tx", r, c); }
+  double get_rx_rate(size_t c) override { return da("tasa_rx", c); }
+  double get_tx_rate(size_t c) override { return da("tasa_tx", c); }
+  uhd::tune_result_t set_rx_freq(const uhd::tune_request_t &r, size_t c) override { return sintonia("frecuencia_rx", r, c); }
+  uhd::tune_result_t set_tx_freq(const uhd::tune_request_t &r, size_t c) override { return sintonia("frecuencia_tx", r, c); }
+  double get_rx_freq(size_t c) override { return da("frecuencia_rx", c); }
+  double get_tx_freq(size_t c) override { return da("frecuencia_tx", c); }
+  uhd::gain_range_t get_rx_gain_range(const std::string &, size_t) override { return uhd::gain_range_t(0, 37.5, 0.5); }   /* placa de 31,5 dB + 6 dB del convertidor, como suman UHD 3.15 y 4.10 */
+  void set_rx_gain(double g, const std::string &, size_t c) override { pon("ganancia_rx", g, c); }
+  void set_tx_gain(double g, const std::string &, size_t c) override { pon("ganancia_tx", g, c); }
+  double get_rx_gain(const std::string &, size_t c) override { return da("ganancia_rx", c); }
+  double get_tx_gain(const std::string &, size_t c) override { return da("ganancia_tx", c); }
+  void set_rx_bandwidth(double b, size_t c) override { pon("ancho_rx", b, c); }
+  void set_tx_bandwidth(double b, size_t c) override { pon("ancho_tx", b, c); }
+  double get_rx_bandwidth(size_t c) override { return da("ancho_rx", c); }
+  double get_tx_bandwidth(size_t c) override { return da("ancho_tx", c); }
+  std::string get_rx_antenna(size_t) override { return "RX2"; }
+  std::string get_tx_antenna(size_t) override { return "TX/RX"; }
+
+  uhd::rx_streamer::sptr get_rx_stream(const uhd::stream_args_t &a) override {
+    const size_t pedido = a.args.has_key("spp") ? std::stoul(a.args["spp"]) : size_t(PAQUETE);
+    if (a.cpu_format != "sc16" || a.otw_format != "sc16") E.fallo("formato distinto de sc16", 0, 0);
+    return std::make_shared<rx_sim>(pedido < size_t(PAQUETE) ? pedido : size_t(PAQUETE));
+  }
+  uhd::tx_streamer::sptr get_tx_stream(const uhd::stream_args_t &) override { return std::make_shared<tx_sim>(); }
+};
+
+struct cierre {
+  ~cierre() {
+    fprintf(stderr, "[X300 SIM] %ld bloques transmitidos, %ld fallos, %ld valores sin escalar por 16\n", E.bloques.load(), E.fallos.load(), E.sin_escalar.load());
+    if (E.radio) { fprintf(E.radio, "fallos = %ld\nsin_escalar = %ld\n", E.fallos.load(), E.sin_escalar.load()); fclose(E.radio); }
+    if (E.huellas) fclose(E.huellas);
+  }
+} al_salir;
+
+}  // namespace
+
+uhd::device_addrs_t uhd::device::find(const device_addr_t &pista, device_filter_t) {
+  device_addrs_t r;
+  if (pista.has_key("type") && pista["type"] == "x300") r.push_back(device_addr_t("type=x300,addr=simulado"));
+  return r;
+}
+
+uhd::usrp::multi_usrp::sptr uhd::usrp::multi_usrp::make(const device_addr_t &args) {
+  const char *dir = getenv("NB_CAPTURA_DIR");
+  if (dir) {
+    E.huellas = fopen((std::string(dir) + "/huellas.txt").c_str(), "w");
+    E.radio = fopen((std::string(dir) + "/radio.txt").c_str(), "w");
+  }
+  E.ritmo = env("NB_CAPTURA_SIN_RITMO", 0) == 0;
+  clock_gettime(CLOCK_MONOTONIC, &E.t0);
+  if (E.radio) fprintf(E.radio, "argumentos = %s\n", args.to_string().c_str());
+  fprintf(stderr, "[X300 SIM] X300 simulado con UHD real; %s\n", args.to_string().c_str());
+  return std::make_shared<x300_sim>();
+}

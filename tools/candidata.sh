@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NOMBRE=${1:?nombre de la candidata}; SEG=${2:-14}
-BASE=${BASE:-nextgenbiot/e3a:o11}; REF=${REF:-oraculo/dl/o8-22}
+BASE=${BASE:-nextgenbiot/compilacion:22.04}; REF=${REF:-oraculo/dl/o8-22}
 DESDE=$((7680000 * 5))   # ignora los primeros 5 s de señal (arranque)
 for m in reposo acceso; do
   [[ -s $REF-$m/huellas.txt ]] || { echo "Falta la captura de referencia $REF-$m (ver la cabecera)" >&2; exit 1; }
@@ -20,7 +20,8 @@ done
 libre_mb=$(( $(df --output=avail -k / | tail -1) / 1024 ))
 (( libre_mb >= 2500 )) || { echo "Hacen falta 2,5 GB libres en / y hay $libre_mb MB: borrar candidatas viejas" >&2; exit 1; }
 if [[ ${DESDE_CERO:-0} == 1 ]]; then
-  export HERRAMIENTAS=nextgenbiot/e3a:$NOMBRE
+  export HERRAMIENTAS=nextgenbiot/compilacion:22.04
+  docker image inspect nextgenbiot/uhd:4.10 >/dev/null 2>&1 || docker build -t nextgenbiot/uhd:4.10 docker/uhd
   IMG=nextgenbiot/enb:22.04
   docker build -f docker/e3a/Dockerfile --target compilacion -t "$HERRAMIENTAS" .
   docker build -f docker/e3a/Dockerfile --target ejecucion -t "$IMG" .
@@ -45,4 +46,12 @@ for m in reposo acceso; do
   python3 tools/comparar_dl.py "$REF-$m" "oraculo/dl/$NOMBRE-$m" --desde "$DESDE" --iq || estado=1
 done
 python3 tools/tiempos.py "oraculo/dl/$NOMBRE-reposo" "oraculo/dl/$NOMBRE-acceso"
+if [[ ${DESDE_CERO:-0} == 1 ]]; then
+  # El controlador real del USRP y la libuhd real contra un X300 simulado: tiene que salir lo mismo que con la radio falsa
+  RADIO=x300 SIN_RITMO=1 tools/e1-oraculo-dl.sh "$IMG" "oraculo/dl/$NOMBRE-x300" "$SEG" acceso > "oraculo/dl/$NOMBRE-x300.txt" 2>&1 || estado=1
+  echo "== $NOMBRE con el controlador del USRP (X300 simulado) frente a $REF-acceso"
+  python3 tools/comparar_dl.py "$REF-acceso" "oraculo/dl/$NOMBRE-x300" --desde "$DESDE" || estado=1
+  grep -E "^(fallos|sin_escalar)" "oraculo/dl/$NOMBRE-x300/radio.txt"
+  grep -qx "fallos = 0" "oraculo/dl/$NOMBRE-x300/radio.txt" || { echo "El X300 simulado detectó fallos de uso" >&2; estado=1; }
+fi
 exit $estado

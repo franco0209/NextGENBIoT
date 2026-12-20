@@ -1,8 +1,10 @@
-# E3a de nextGeNBIot: el eNB en Ubuntu 22.04 (la misma base que Lain5G), sin UHD.
-# La radio falsa de captura ocupa el lugar del controlador del USRP, así que se puede comparar con la referencia
-# sin hardware (oráculo DL). El controlador del USRP es E3b. Dos etapas:
-#   compilacion: asn1c fijado + dependencias de desarrollo + lte-softmodem y pruebas (también sirve al oráculo);
-#   ejecucion:   solo el binario y las bibliotecas que necesita (la imagen liviana).
+# E3 de nextGeNBIot: el eNB en Ubuntu 22.04, la misma base que Lain5G. Dos etapas, más UHD 4.10 de docker/uhd:
+#   compilacion: asn1c fijado + dependencias de desarrollo + lte-softmodem, controlador del USRP y pruebas (también
+#                sirve al oráculo, que pone la radio falsa en el lugar del controlador);
+#   ejecucion:   solo los binarios y las bibliotecas que necesitan (la imagen liviana).
+# UHD 4.10 ya compilada (docker/uhd; se construye una sola vez: tools/candidata.sh lo hace si falta).
+FROM nextgenbiot/uhd:4.10 AS uhd
+
 FROM ubuntu:22.04@sha256:0e0a0fc6d18feda9db1590da249ac93e8d5abfea8f4c3c0c849ce512b5ef8982 AS compilacion
 ARG DEBIAN_FRONTEND=noninteractive
 ARG JOBS=4
@@ -19,6 +21,10 @@ RUN git clone https://gitlab.eurecom.fr/oai/asn1c.git /tmp/asn1c \
          || { tail -n 40 /tmp/asn1c.log; exit 1; }) \
     && make install > /dev/null && cd / && rm -rf /tmp/asn1c
 RUN apt-get update && apt-get install -y --no-install-recommends ccache && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends libboost-dev libboost-thread-dev libboost-filesystem-dev \
+       libboost-serialization-dev libboost-chrono-dev libusb-1.0-0 && rm -rf /var/lib/apt/lists/*
+COPY --from=uhd /opt/uhd /usr/local
+RUN ldconfig
 COPY enb /opt/oai
 WORKDIR /opt/oai/cmake_targets/lte_build_oai/build
 # gcc 11 usa -fno-common por defecto; el código de OAI define variables globales en cabeceras.
@@ -27,25 +33,32 @@ WORKDIR /opt/oai/cmake_targets/lte_build_oai/build
 # ccache (en una caché de BuildKit, fuera de la imagen) evita recompilar el ASN.1 generado, que casi nunca cambia.
 RUN --mount=type=cache,target=/ccache,id=nextgenbiot-ccache \
     export CCACHE_DIR=/ccache CCACHE_MAXSIZE=600M \
-    && (cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DNB_C_EXTRA="-fcommon -Werror=implicit-function-declaration -Werror=int-conversion" -DCMAKE_C_COMPILER_LAUNCHER=ccache /opt/oai \
+    && (cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DNB_C_EXTRA="-fcommon -Werror=implicit-function-declaration -Werror=int-conversion" -DNB_CXX_STD=c++17 -DCMAKE_C_COMPILER_LAUNCHER=ccache /opt/oai \
          > /tmp/cmake.log 2>&1 || { tail -n 60 /tmp/cmake.log; exit 1; }) \
-    && (make -j"${JOBS}" lte-softmodem narrowcast_sib1 > /tmp/make.log 2>&1 || { grep -m30 -E "error" /tmp/make.log; tail -n 40 /tmp/make.log; exit 1; }) \
+    && (make -j"${JOBS}" lte-softmodem oai_usrpdevif narrowcast_sib1 > /tmp/make.log 2>&1 || { grep -m30 -E "error" /tmp/make.log; tail -n 40 /tmp/make.log; exit 1; }) \
     && grep -c "warning:" /tmp/make.log | sed 's/^/avisos del compilador: /' \
     && ./narrowcast_sib1 && python3 /opt/oai/tests/narrowcast/run.py && python3 /opt/oai/tests/narrowcast/ajustes.py \
-    && python3 /opt/oai/tests/narrowcast/exactitud.py
+    && python3 /opt/oai/tests/narrowcast/exactitud.py \
+    && g++ -std=c++17 -O2 -Wall -Werror /opt/oai/tests/narrowcast/x300_start.cpp -luhd -o /tmp/x300_start && /tmp/x300_start
 # Para la imagen final, sin la información de depuración (más de la mitad del binario); queda en lte-softmodem.debug.
 RUN mkdir -p /opt/nextgenbiot \
     && objcopy --only-keep-debug lte-softmodem /opt/nextgenbiot/lte-softmodem.debug \
     && strip --strip-debug -o /opt/nextgenbiot/lte-softmodem lte-softmodem \
-    && objcopy --add-gnu-debuglink=/opt/nextgenbiot/lte-softmodem.debug /opt/nextgenbiot/lte-softmodem
+    && objcopy --add-gnu-debuglink=/opt/nextgenbiot/lte-softmodem.debug /opt/nextgenbiot/lte-softmodem \
+    && strip --strip-unneeded -o /opt/nextgenbiot/liboai_device.so liboai_usrpdevif.so
 
 FROM ubuntu:22.04@sha256:0e0a0fc6d18feda9db1590da249ac93e8d5abfea8f4c3c0c849ce512b5ef8982 AS ejecucion
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libconfig9 libssl3 libnettle8 libsctp1 libxml2 libforms2 \
+       libusb-1.0-0 libboost-chrono1.74.0 libboost-filesystem1.74.0 libboost-serialization1.74.0 libboost-thread1.74.0 \
+       libboost-program-options1.74.0 \
     && rm -rf /var/lib/apt/lists/*
-# El controlador de radio (liboai_device.so) se carga con dlopen desde esta misma carpeta; lo añade E3b.
-COPY --from=compilacion /opt/nextgenbiot/lte-softmodem /opt/nextgenbiot/lte-softmodem
-RUN ! ldd /opt/nextgenbiot/lte-softmodem | grep "not found"
+# lte-softmodem carga el controlador del USRP (liboai_device.so) con dlopen desde su misma carpeta.
+COPY --from=compilacion /opt/nextgenbiot/lte-softmodem /opt/nextgenbiot/liboai_device.so /opt/nextgenbiot/
+COPY --from=uhd /opt/uhd/lib/ /usr/local/lib/
+COPY --from=uhd /opt/uhd/bin/uhd_find_devices /opt/uhd/bin/uhd_usrp_probe /opt/uhd/bin/uhd_image_loader /usr/local/bin/
+RUN rm -rf /usr/local/lib/cmake /usr/local/lib/pkgconfig /usr/local/lib/*.a && ldconfig \
+    && ! ldd /opt/nextgenbiot/lte-softmodem /opt/nextgenbiot/liboai_device.so /usr/local/bin/uhd_* | grep "not found"
 WORKDIR /opt/nextgenbiot
 ENTRYPOINT ["/opt/nextgenbiot/lte-softmodem"]
