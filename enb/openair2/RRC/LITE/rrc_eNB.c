@@ -1,3 +1,4 @@
+#include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
@@ -4575,7 +4576,7 @@ rrc_eNB_decode_ccch_NB_IoT(
 #   endif
                                ,NULL);
 
-      { extern int nbiot_rlc_reset; nbiot_rlc_reset = ((getenv("OAI_NB_FIX16") && !getenv("OAI_NB_NOSUP"))) ? 1 : 0; } /* Narrowcast-NB */
+      { extern int nbiot_rlc_reset; nbiot_rlc_reset = nb_supervisor() ? 1 : 0; } /* Narrowcast-NB */
       rrc_rlc_config_asn1_req(ctxt_pP,
                               ue_context_p->ue_context.SRB_configList,
                               (DRB_ToAddModList_t*) NULL,

@@ -1,3 +1,4 @@
+#include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h>
 #include <stdio.h>
 /*
@@ -1702,7 +1703,7 @@ void  turbo_decoding_NB_IoT(PHY_VARS_eNB           *eNB,
                        &eNB->ulsch_tc_intl2_stats); 
               ///////////////end decoding /////////////
               /* Narrowcast-NB: OAI no pudo; reintento con el trellis completo (bloques cortos, p. ej. Msg3) */
-              if (ret == 1+ulsch_NB_IoT->max_turbo_iterations && ulsch_harq->C == 1 && Kr <= NB_TURBO_KMAX && getenv("OAI_NB_TURBO2"))
+              if (ret == 1+ulsch_NB_IoT->max_turbo_iterations && ulsch_harq->C == 1 && Kr <= NB_TURBO_KMAX && nb_ajustes()->turbo2)
               {
                   const int nb_it = nb_turbo_completo(&ulsch_harq->d[r][96], ulsch_harq->c[r], Kr, f1f2mat_old[iind*2], f1f2mat_old[(iind*2)+1], ulsch_harq->F, 4);
                   if (nb_it) { int nb_k, nb_nz = 0; for (nb_k = 0; nb_k < (int)Kr_bytes; nb_k++) nb_nz |= ulsch_harq->c[r][nb_k];
@@ -1905,13 +1906,13 @@ void decode_NPUSCH_msg_NB_IoT(PHY_VARS_eNB        *eNB,
 
             ///////////////////////////////// Decision ACK/NACK /////////////////////////////////////
             //printf("\n\n\n");
-            if (counter_ack>(getenv("OAI_NB_FIX16") ? 11 : 8))   //hard decision (Narrowcast-NB)
+            if (counter_ack>(nb_ajustes()->fix16 ? 11 : 8))   //hard decision (Narrowcast-NB)
             {      
                   //fill_crc_indication_NB_IoT(eNB,0,rx_frame,rx_subframe,1);                               // indicate ACK to MAC
                   fill_rx_indication_NB_IoT(eNB,proc,npusch_format,1);
                   LOG_D(PHY,"  decoded ACK of DL Data (include MSG4)  \n");
 
-            } else if (counter_ack<8 || getenv("OAI_NB_FIX16")) {     //hard decision
+            } else if (counter_ack<8 || nb_ajustes()->fix16) {     //hard decision
 
                   //fill_crc_indication_NB_IoT(eNB,0,rx_frame,rx_subframe,0);                              // indicate NAK to MAC
                   fill_rx_indication_NB_IoT(eNB,proc,npusch_format,0);
@@ -1975,11 +1976,11 @@ static void nb_ul_redemod(const int16_t *rx, int16_t *rxF, int frame, int subfra
 {
   static float c[1024], s[1024];
   static int ready = 0;
-  const float g = getenv("OAI_NB_FIX16") ? 1/90.509668f : 1/22.627417f; /* Narrowcast-NB: margen contra saturacion */
+  const float g = nb_ajustes()->fix16 ? 1/90.509668f : 1/22.627417f; /* Narrowcast-NB: margen contra saturacion */
   int sy, tn, m, i;
   static double cfo = 0; static int cfo_ok = 0;
   long start = (long)subframe * 7680;
-  if (!cfo_ok) { const char *e = getenv("OAI_NB_UL_CFO"); cfo = e ? atof(e) : 0; cfo_ok = 1; }
+  if (!cfo_ok) { cfo = nb_ajustes()->ul_cfo; cfo_ok = 1; }
   if (!ready) {
     for (i = 0; i < 1024; i++) { c[i] = cosf(2 * (float)M_PI * i / 1024); s[i] = sinf(2 * (float)M_PI * i / 1024); }
     ready = 1;
@@ -2029,14 +2030,14 @@ uint8_t rx_ulsch_Gen_NB_IoT(PHY_VARS_eNB            *eNB,
       // NB_IoT_eNB_NULSCH_t    **ulsch_NB_IoT   =  &eNB->ulsch_NB_IoT[0];//[0][0]; 
       NB_IoT_eNB_NULSCH_t     *ulsch_NB_IoT     = eNB->ulsch_NB_IoT[0];
       NB_IoT_UL_eNB_HARQ_t    *ulsch_harq       = ulsch_NB_IoT->harq_process;
-      if (ulsch_NB_IoT->Msg3_active == 1 && fp->N_RB_UL == 25 && fp->ofdm_symbol_size == 512 && getenv("OAI_NB_UL_1807"))
+      if (ulsch_NB_IoT->Msg3_active == 1 && fp->N_RB_UL == 25 && fp->ofdm_symbol_size == 512 && nb_ajustes()->ul_1807)
         nb_ul_redemod((const int16_t *)eNB->common_vars.rxdata[0][0], (int16_t *)eNB->common_vars.rxdataF[0][0],
                       rx_frame, rx_subframe, 6*(2*UL_RB_ID_NB_IoT - fp->N_RB_UL));
-      if (getenv("OAI_NB_UL_DUMP")) { /* Narrowcast-NB: IQ UL cruda: 4 subframes antes, ventana Msg3 y 12 despues */
+      if (nb_ajustes()->ul_dump) { /* Narrowcast-NB: IQ UL cruda: 4 subframes antes, ventana Msg3 y 12 despues */
         static FILE *fd = NULL; static int prev = 0, post = 0, total = 0; int k, first = 0;
         const int act = (ulsch_NB_IoT->Msg3_active == 1);
-        static int maxr = 0; if (!maxr) { const char *m = getenv("OAI_NB_UL_DUMP_MAX"); maxr = m ? atoi(m) : 4000; }
-        if (!fd) fd = fopen(getenv("OAI_NB_UL_DUMP"), "wb");
+        static int maxr = 0; if (!maxr) { maxr = nb_ajustes()->ul_dump_max; }
+        if (!fd) fd = fopen(nb_ajustes()->ul_dump, "wb");
         if (act && !prev && post == 0) first = -4;
         if (act) post = 12;
         if (fd && (act || post > 0) && total < maxr) {
@@ -2069,7 +2070,7 @@ uint8_t rx_ulsch_Gen_NB_IoT(PHY_VARS_eNB            *eNB,
       }
 
 extern int nbiot_nprach_period_ms, nbiot_nprach_start_ms; /* Narrowcast-NB */
-const int nb_fix16 = (getenv("OAI_NB_FIX16") != NULL), nb_ph = (rx_frame*10 + rx_subframe) % (nb_fix16 ? nbiot_nprach_period_ms : 160);
+const int nb_fix16 = nb_ajustes()->fix16, nb_ph = (rx_frame*10 + rx_subframe) % (nb_fix16 ? nbiot_nprach_period_ms : 160);
 const int nb_s0 = nb_fix16 ? nbiot_nprach_start_ms : 8;
 if( (nb_ph >= nb_s0) && (nb_ph < nb_s0 + (nb_fix16 ? 12 : 6)) )
 { 

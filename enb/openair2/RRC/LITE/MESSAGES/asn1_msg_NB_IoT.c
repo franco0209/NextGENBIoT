@@ -28,6 +28,7 @@
 * \email: raymond.knopp@eurecom.fr, navid.nikaein@eurecom.fr, michele.paffetti@studio.unibo.it
 */
 
+#include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #ifdef USER_MODE
 #include <stdio.h>
 #include <sys/types.h>
@@ -161,15 +162,15 @@ uint8_t do_MIB_NB_IoT(
 
   // Narrowcast-NB: OAI_NB_OPMODE=guardband|standalone (default: inband-SamePCI)
   {
-    const char *opm = getenv("OAI_NB_OPMODE");
+    const int opm = nb_ajustes()->opmode;
     static uint8_t nb_op_spare = 0;
-    if (opm && strcmp(opm, "guardband") == 0) {
+    if (opm == 2) {
       mib_NB_IoT->message.operationModeInfo_r13.present = MasterInformationBlock_NB__operationModeInfo_r13_PR_guardband_r13;
       mib_NB_IoT->message.operationModeInfo_r13.choice.guardband_r13.rasterOffset_r13 = ChannelRasterOffset_NB_r13_khz7dot5;
       mib_NB_IoT->message.operationModeInfo_r13.choice.guardband_r13.spare.buf = &nb_op_spare;
       mib_NB_IoT->message.operationModeInfo_r13.choice.guardband_r13.spare.size = 1;
       mib_NB_IoT->message.operationModeInfo_r13.choice.guardband_r13.spare.bits_unused = 5;
-    } else if (opm && strcmp(opm, "standalone") == 0) {
+    } else if (opm == 3) {
       mib_NB_IoT->message.operationModeInfo_r13.present = MasterInformationBlock_NB__operationModeInfo_r13_PR_standalone_r13;
       mib_NB_IoT->message.operationModeInfo_r13.choice.standalone_r13.spare.buf = &nb_op_spare;
       mib_NB_IoT->message.operationModeInfo_r13.choice.standalone_r13.spare.size = 1;
@@ -414,8 +415,8 @@ uint8_t do_SIB1_NB_IoT(uint8_t Mod_id, int CC_id,
   (*sib1_NB_IoT)->nrs_CRS_PowerOffset_r13 = nrs_CRS_PowerOffset;
   */
   {
-    const char *opm = getenv("OAI_NB_OPMODE");
-    if (opm && (strcmp(opm, "guardband") == 0 || strcmp(opm, "standalone") == 0)) {
+    const int opm = nb_ajustes()->opmode;
+    if (opm == 2 || opm == 3) {
       (*sib1_NB_IoT)->eutraControlRegionSize_r13 = NULL;
     } else {
       *eutraControlRegionSize = 2;
@@ -850,11 +851,11 @@ uint8_t do_RRCConnectionSetup_NB_IoT(
  // NPDCCH
  physicalConfigDedicated2_NB_IoT->npdcch_ConfigDedicated_r13->npdcch_NumRepetitions_r13 =NPDCCH_ConfigDedicated_NB_r13__npdcch_NumRepetitions_r13_r4;
  physicalConfigDedicated2_NB_IoT->npdcch_ConfigDedicated_r13->npdcch_Offset_USS_r13 =NPDCCH_ConfigDedicated_NB_r13__npdcch_Offset_USS_r13_oneFourth;
- physicalConfigDedicated2_NB_IoT->npdcch_ConfigDedicated_r13->npdcch_StartSF_USS_r13=getenv("OAI_NB_USS_G8") ? NPDCCH_ConfigDedicated_NB_r13__npdcch_StartSF_USS_r13_v8 : NPDCCH_ConfigDedicated_NB_r13__npdcch_StartSF_USS_r13_v2;
+ physicalConfigDedicated2_NB_IoT->npdcch_ConfigDedicated_r13->npdcch_StartSF_USS_r13=nb_ajustes()->uss_g8 ? NPDCCH_ConfigDedicated_NB_r13__npdcch_StartSF_USS_r13_v8 : NPDCCH_ConfigDedicated_NB_r13__npdcch_StartSF_USS_r13_v2;
 
  // NPUSCH
  npusch_repetitions = CALLOC(1, sizeof(long));
- *npusch_repetitions = getenv("OAI_NB_FIX16") ? ACK_NACK_NumRepetitions_NB_r13_r1 : ACK_NACK_NumRepetitions_NB_r13_r8;
+ *npusch_repetitions = nb_ajustes()->fix16 ? ACK_NACK_NumRepetitions_NB_r13_r1 : ACK_NACK_NumRepetitions_NB_r13_r8;
  physicalConfigDedicated2_NB_IoT->npusch_ConfigDedicated_r13->ack_NACK_NumRepetitions_r13= npusch_repetitions;
  npusch_AllSymbols= CALLOC(1, sizeof(BOOLEAN_t));
  *npusch_AllSymbols= 1; //TRUE
@@ -884,7 +885,7 @@ uint8_t do_RRCConnectionSetup_NB_IoT(
  //ul_SCH_Config = CALLOC(1,sizeof(*ul_SCH_Config));
  mac_main_config_NB_IoT->choice.explicitValue_r13.ul_SCH_Config_r13->periodicBSR_Timer_r13 = CALLOC(1,sizeof(*mac_main_config_NB_IoT->choice.explicitValue_r13.ul_SCH_Config_r13->periodicBSR_Timer_r13));
  *(mac_main_config_NB_IoT->choice.explicitValue_r13.ul_SCH_Config_r13->periodicBSR_Timer_r13) = 2;
- if (getenv("OAI_NB_FIX16")) mac_main_config_NB_IoT->choice.explicitValue_r13.timeAlignmentTimerDedicated_r13 = TimeAlignmentTimer_infinity; /* Narrowcast-NB */
+ if (nb_ajustes()->fix16) mac_main_config_NB_IoT->choice.explicitValue_r13.timeAlignmentTimerDedicated_r13 = TimeAlignmentTimer_infinity; /* Narrowcast-NB */
  mac_main_config_NB_IoT->choice.explicitValue_r13.ul_SCH_Config_r13->retxBSR_Timer_r13 = 6; // RetxBSR_Timer_NB_r13_pp512, 6 = iffinitiy
 
  //mac_main_config_NB_IoT->present = RadioResourceConfigDedicated_NB_r13__mac_MainConfig_r13_PR_explicitValue_r13;

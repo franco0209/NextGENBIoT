@@ -28,6 +28,7 @@
  * \email: navid.nikaein@eurecom.fr
  */
 
+#include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #if defined(ENABLE_USE_MME)
 # include "defs.h"
 # include "extern.h"
@@ -937,7 +938,7 @@ int rrc_eNB_process_S1AP_INITIAL_CONTEXT_SETUP_REQ(MessageDef *msg_p, const char
       ue_context_p->ue_context.setup_e_rabs=ue_context_p->ue_context.nb_of_e_rabs;
     }
 
-    if (getenv("OAI_NB_CP_CIOT")) { /* Narrowcast-NB */
+    if (nb_ajustes()->cp_ciot) { /* Narrowcast-NB */
       extern mui_t rrc_eNB_mui;
       int i;
       for (i = 0; i < ue_context_p->ue_context.nb_of_e_rabs; i++) {

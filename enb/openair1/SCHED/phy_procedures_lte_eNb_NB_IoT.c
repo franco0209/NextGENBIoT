@@ -32,6 +32,7 @@
  * \warning
  */
 
+#include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -327,29 +328,14 @@ void NB_IoT_TX_procedure(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc)
   //uint16_t                Ntti      =  10;                      //ntti = 10
   int                     RB_IoT_ID=22;                          // XXX should be initialized (RB reserved for NB-IoT, PRB index)
   int                     With_NSSS=0;                            // With_NSSS = 1; if the frame include a sub-Frame with NSSS signal
-  static int nb_opt_init = 0;
-  static uint8_t nb_rel13_5 = 0;
-  static uint8_t nb_lte_crs = 0;
-  static uint8_t nb_opmode = 0; /* 0=inband, 2=guardband, 3=standalone */
-  static int nb_tx_shift = 0;   /* 0..5 digital scale before IFFT (+6 dB/step) */
-  if (!nb_opt_init) {
-    const char *e1 = getenv("OAI_NB_REL135");
-    const char *e2 = getenv("OAI_NB_CRS");
-    const char *e3 = getenv("OAI_NB_OPMODE");
-    const char *e4 = getenv("OAI_NB_TX_SHIFT");
-    nb_rel13_5 = (e1 && strcmp(e1, "1") == 0) ? 1 : 0;
-    nb_lte_crs = (e2 && strcmp(e2, "1") == 0) ? 1 : 0;
-    if (e3 && strcmp(e3, "guardband") == 0) nb_opmode = 2;
-    else if (e3 && strcmp(e3, "standalone") == 0) nb_opmode = 3;
-    else nb_opmode = 0;
-    if (nb_opmode >= 2) nb_lte_crs = 0;
-    if (e4) {
-      int sh = atoi(e4);
-      if (sh < 0) sh = 0;
-      if (sh > 5) sh = 5;
-      nb_tx_shift = sh;
-    }
-    nb_opt_init = 1;
+  const nb_ajustes_t *nb_aj = nb_ajustes();
+  const uint8_t nb_rel13_5 = (uint8_t)nb_aj->rel13_5;
+  const uint8_t nb_opmode = (uint8_t)nb_aj->opmode; /* 0=inband, 2=guardband, 3=standalone */
+  const uint8_t nb_lte_crs = nb_opmode >= 2 ? 0 : (uint8_t)nb_aj->lte_crs;
+  const int nb_tx_shift = nb_aj->tx_shift;   /* 0..5 digital scale before IFFT (+6 dB/step) */
+  static int nb_opt_log = 0;
+  if (!nb_opt_log) {
+    nb_opt_log = 1;
     LOG_I(PHY, "NB-IoT runtime options: rel13_5=%u lte_crs=%u opmode=%u tx_shift=%d\n", nb_rel13_5, nb_lte_crs, nb_opmode, nb_tx_shift);
   }
   uint8_t                 release_v13_5_0 = nb_rel13_5;

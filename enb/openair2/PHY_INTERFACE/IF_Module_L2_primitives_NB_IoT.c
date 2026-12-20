@@ -1,3 +1,4 @@
+#include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 #include "IF_Module_L2_primitives_NB_IoT.h"
 #include "LAYER2/MAC/proto_NB_IoT.h"
@@ -202,8 +203,8 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
         {  
           LOG_I(MAC,"This UE get the response of HARQ DL : ACK\n");
           ue_info->direction=0;
-          if ((getenv("OAI_NB_FIX16") && !getenv("OAI_NB_NOSUP"))) { nbiot_dl_tries = 0; ue_info->direction = -1; nbiot_ul_last = -1; } /* decide nbiot_supervisor() */
-        }else if ((getenv("OAI_NB_FIX16") && !getenv("OAI_NB_NOSUP")))
+          if (nb_supervisor()) { nbiot_dl_tries = 0; ue_info->direction = -1; nbiot_ul_last = -1; } /* decide nbiot_supervisor() */
+        }else if (nb_supervisor())
         {
           extern int Receive_From_RLC;
           LOG_N(MAC,"Datos de bajada: NACK, intento %d\n", nbiot_dl_tries+1);
@@ -222,10 +223,10 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
       }
       else
       { 
-        if (getenv("OAI_NB_FIX16"))
+        if (nb_ajustes()->fix16)
         {
           const uint16_t rn = UL_INFO->nb_harq_ind.nb_harq_indication_body.nb_harq_pdu_list[0].rx_ue_information.rnti;
-          if (UL_INFO->nb_harq_ind.nb_harq_indication_body.nb_harq_pdu_list[0].nb_harq_indication_fdd_rel13.harq_tb1==1 || getenv("OAI_NB_FAKE_MSG3")) {
+          if (UL_INFO->nb_harq_ind.nb_harq_indication_body.nb_harq_pdu_list[0].nb_harq_indication_fdd_rel13.harq_tb1==1 || nb_ajustes()->fake_msg3) {
             LOG_I(MAC,"MSG4 ACK: UE %x conectado\n", rn);
             receive_msg4_ack_NB_IoT(mac_inst, rn);
           } else {
@@ -277,7 +278,7 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
       LOG_D(MAC,"IF L2 hypersfn:%d frame: %d ,subframe: %d \n",UL_INFO->hypersfn,UL_INFO->frame,UL_INFO->subframe);
     }
     
-    if ((getenv("OAI_NB_FIX16") && !getenv("OAI_NB_NOSUP"))) nbiot_supervisor(UL_INFO->hypersfn*10240+UL_INFO->frame*10+UL_INFO->subframe +4, UL_INFO->frame, UL_INFO->subframe);
+    if (nb_supervisor()) nbiot_supervisor(UL_INFO->hypersfn*10240+UL_INFO->frame*10+UL_INFO->subframe +4, UL_INFO->frame, UL_INFO->subframe);
     else if (waiting_flag_from_RLC == 1)
     {
       tmp_rnti = 0x0101;
