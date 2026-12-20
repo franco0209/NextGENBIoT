@@ -35,6 +35,7 @@
 #include "log_extern.h"
 #include "assertions.h"
 #include "enb_config.h"
+#include "nb_ajustes.h" /* nextGeNBIot E4b */
 #include "UTIL/OTG/otg.h"
 #include "UTIL/OTG/otg_externs.h"
 #if defined(OAI_EMU)
@@ -77,6 +78,116 @@
 #define config_setting_lookup_string(setting, name, value) \
     (config_setting_lookup_string(setting, name, value) || \
     (printf("WARNING: setting '%s' not found in configuration file\n", name), 0))
+
+
+/* nextGeNBIot E4b: seccion opcional NB_IoT_ajustes (common/utils/nb_ajustes.h).
+ * Sin la seccion valen los ajustes de campo de nb_ajustes.c. Una clave desconocida, un tipo equivocado o un
+ * valor fuera de rango detienen el arranque: asi una errata en el .conf no pasa desapercibida. */
+#define NB_AJUSTES_SECCION "NB_IoT_ajustes"
+
+static const char *nb_aj_archivo;
+
+static void nb_aj_claves(config_setting_t *grupo, const char *ruta, const char *const *validas)
+{
+  int i, j, n = config_setting_length(grupo);
+  for (i = 0; i < n; i++) {
+    const char *nombre = config_setting_name(config_setting_get_elem(grupo, i));
+    for (j = 0; validas[j]; j++)
+      if (strcmp(nombre, validas[j]) == 0) break;
+    AssertFatal(validas[j] != NULL, "%s: clave desconocida %s.%s\n", nb_aj_archivo, ruta, nombre);
+  }
+}
+
+static void nb_aj_bool(config_setting_t *grupo, const char *clave, int *destino)
+{
+  config_setting_t *m = grupo ? config_setting_get_member(grupo, clave) : NULL;
+  if (!m) return;
+  AssertFatal(config_setting_type(m) == CONFIG_TYPE_BOOL, "%s: %s debe ser true o false\n", nb_aj_archivo, clave);
+  *destino = config_setting_get_bool(m);
+}
+
+static int nb_aj_int(config_setting_t *grupo, const char *clave, int *destino, int minimo, int maximo)
+{
+  config_setting_t *m = grupo ? config_setting_get_member(grupo, clave) : NULL;
+  int v;
+  if (!m) return 0;
+  AssertFatal(config_setting_type(m) == CONFIG_TYPE_INT, "%s: %s debe ser un entero\n", nb_aj_archivo, clave);
+  v = config_setting_get_int(m);
+  AssertFatal(v >= minimo && v <= maximo, "%s: %s = %d fuera de rango [%d, %d]\n", nb_aj_archivo, clave, v, minimo, maximo);
+  *destino = v;
+  return 1;
+}
+
+static void nb_ajustes_leer(config_t *cfg)
+{
+  static const char *const claves[] = { "modo_operacion", "crs_lte", "sib_rel13_5", "tx_escala", "tx_adelanto_4",
+    "ul_msg3_1807", "ul_cfo_hz", "ul_turbo2", "fix16", "supervisor", "uss_g8", "cp_ciot", "msg3_mcs",
+    "depuracion", "experimentos", "pruebas", NULL };
+  static const char *const claves_dep[] = { "volcado_ul", "volcado_ul_max", NULL };
+  static const char *const claves_exp[] = { "npdcch_por_subtrama", "rar_todos", "rar_r16", "rar_rep", "rar_ajuste",
+    "rar_anticipo", NULL };
+  static const char *const claves_pru[] = { "msg1_falso", "msg1b_falso", "msg3_falso", NULL };
+  nb_ajustes_t *a = &nb_ajustes_vigentes;
+  config_setting_t *g = config_lookup(cfg, NB_AJUSTES_SECCION), *sub, *m;
+  const char *texto;
+  int supervisor;
+
+  if (!g) return;
+  AssertFatal(config_setting_is_group(g), "%s: %s debe ser un grupo { ... }\n", nb_aj_archivo, NB_AJUSTES_SECCION);
+  nb_aj_claves(g, NB_AJUSTES_SECCION, claves);
+
+  if ((m = config_setting_get_member(g, "modo_operacion")) != NULL) {
+    texto = config_setting_get_string(m);
+    AssertFatal(texto != NULL, "%s: modo_operacion debe ser un texto\n", nb_aj_archivo);
+    if (strcmp(texto, "inband") == 0) a->opmode = 0;
+    else if (strcmp(texto, "guardband") == 0) a->opmode = 2;
+    else if (strcmp(texto, "standalone") == 0) a->opmode = 3;
+    else AssertFatal(0, "%s: modo_operacion = \"%s\": use inband, guardband o standalone\n", nb_aj_archivo, texto);
+  }
+  nb_aj_bool(g, "crs_lte", &a->lte_crs);
+  nb_aj_bool(g, "sib_rel13_5", &a->rel13_5);
+  nb_aj_int(g, "tx_escala", &a->tx_shift, 0, 5);
+  nb_aj_bool(g, "tx_adelanto_4", &a->tx_lead4);
+  nb_aj_bool(g, "ul_msg3_1807", &a->ul_1807);
+  if ((m = config_setting_get_member(g, "ul_cfo_hz")) != NULL) {
+    AssertFatal(config_setting_type(m) == CONFIG_TYPE_FLOAT || config_setting_type(m) == CONFIG_TYPE_INT,
+                "%s: ul_cfo_hz debe ser un numero\n", nb_aj_archivo);
+    a->ul_cfo = config_setting_type(m) == CONFIG_TYPE_FLOAT ? config_setting_get_float(m) : config_setting_get_int(m);
+  }
+  nb_aj_bool(g, "ul_turbo2", &a->turbo2);
+  nb_aj_bool(g, "fix16", &a->fix16);
+  supervisor = !a->nosup;
+  nb_aj_bool(g, "supervisor", &supervisor);
+  a->nosup = !supervisor;
+  nb_aj_bool(g, "uss_g8", &a->uss_g8);
+  nb_aj_bool(g, "cp_ciot", &a->cp_ciot);
+  nb_aj_int(g, "msg3_mcs", &a->msg3_mcs, 0, 7);
+
+  if ((sub = config_setting_get_member(g, "depuracion")) != NULL) {
+    nb_aj_claves(sub, "depuracion", claves_dep);
+    if ((m = config_setting_get_member(sub, "volcado_ul")) != NULL) {
+      texto = config_setting_get_string(m);
+      AssertFatal(texto != NULL, "%s: depuracion.volcado_ul debe ser una ruta\n", nb_aj_archivo);
+      a->ul_dump = texto[0] ? strdup(texto) : NULL;
+    }
+    nb_aj_int(sub, "volcado_ul_max", &a->ul_dump_max, 1, 1000000);
+  }
+  if ((sub = config_setting_get_member(g, "experimentos")) != NULL) {
+    nb_aj_claves(sub, "experimentos", claves_exp);
+    nb_aj_bool(sub, "npdcch_por_subtrama", &a->npdcch_persf);
+    nb_aj_bool(sub, "rar_todos", &a->rar_all);
+    nb_aj_bool(sub, "rar_r16", &a->rar_r16);
+    a->rar_rep_def = nb_aj_int(sub, "rar_rep", &a->rar_rep, 0, 7) || a->rar_rep_def;
+    nb_aj_int(sub, "rar_ajuste", &a->rar_adj, 0, 64);
+    nb_aj_int(sub, "rar_anticipo", &a->rar_lead, 0, 64);
+  }
+  if ((sub = config_setting_get_member(g, "pruebas")) != NULL) {
+    nb_aj_claves(sub, "pruebas", claves_pru);
+    a->fake_msg1_def = nb_aj_int(sub, "msg1_falso", &a->fake_msg1, 0, 1048575) || a->fake_msg1_def;
+    a->fake_msg1b_def = nb_aj_int(sub, "msg1b_falso", &a->fake_msg1b, 0, 1048575) || a->fake_msg1b_def;
+    nb_aj_bool(sub, "msg3_falso", &a->fake_msg3);
+  }
+}
 
 #define ENB_CONFIG_STRING_ACTIVE_ENBS                   "Active_eNBs"
 
@@ -824,6 +935,9 @@ const Enb_properties_array_t *enb_config_init(char* lib_config_file_name_pP)
       config_destroy(&cfg);
       AssertFatal (0, "Failed to parse eNB configuration file %s!\n", lib_config_file_name_pP);
     }
+    nb_aj_archivo = lib_config_file_name_pP;
+    nb_ajustes_leer(&cfg);   /* nextGeNBIot E4b: antes de que arranquen PHY y MAC */
+    nb_ajustes_registrar();
   } else {
     config_destroy(&cfg);
     AssertFatal (0, "No eNB configuration file provided!\n");

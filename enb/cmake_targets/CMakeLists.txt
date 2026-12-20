@@ -893,6 +893,7 @@ endif()
 include_directories(${OPENAIR_DIR}/common/utils/msc)
 
 set(UTIL_SRC
+  ${OPENAIR_DIR}/common/utils/nb_ajustes.c
   ${OPENAIR2_DIR}/UTIL/CLI/cli.c
   ${OPENAIR2_DIR}/UTIL/CLI/cli_cmd.c
   ${OPENAIR2_DIR}/UTIL/CLI/cli_server.c
@@ -1810,6 +1811,7 @@ target_link_libraries (lte-softmodem ${T_LIB})
 if (ENABLE_ITTI AND RRC_ASN1_VERSION STREQUAL "Rel14")
   add_executable(narrowcast_sib1 EXCLUDE_FROM_ALL
     ${OPENAIR_DIR}/tests/narrowcast/sib1.c
+    ${OPENAIR_DIR}/common/utils/nb_ajustes.c
     ${OPENAIR2_DIR}/RRC/LITE/MESSAGES/asn1_msg_NB_IoT.c)
   set_target_properties(narrowcast_sib1 PROPERTIES
     COMPILE_FLAGS "-UNDEBUG -ffunction-sections -fdata-sections"

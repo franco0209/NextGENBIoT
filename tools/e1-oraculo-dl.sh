@@ -27,6 +27,11 @@ SALIDA=$(cd "$SALIDA" && pwd)
 sed -e 's/@BAND@/8/' -e 's/@UL_OFFSET@/-45000000/' -e 's/@TX_GAIN@/0/' -e 's/@MCC@/999/' -e 's/@MNC@/70/' \
     -e 's/@N_RB_DL@/25/' -e 's/@MME_IP@/127.0.0.2/' -e 's#@ENB_IP@#127.0.0.1#g' \
     config/enb.fix21.conf.tmpl > "$SALIDA/enb.conf"
+# Modo acceso: la referencia (8bb4c94) lee los ganchos de las variables OAI_NB_FAKE_*; desde E4b se leen de
+# la sección NB_IoT_ajustes del .conf. Se pasan las dos cosas: cada versión ignora la que no conoce.
+if [[ $MODO == acceso ]]; then
+  printf '\nNB_IoT_ajustes = { pruebas = { msg1_falso = 15000; msg3_falso = true; }; };\n' >> "$SALIDA/enb.conf"
+fi
 
 docker run --rm --network none --cap-add SYS_NICE --cap-add IPC_LOCK --ulimit memlock=-1:-1 \
   -v "$SALIDA:/captura" \

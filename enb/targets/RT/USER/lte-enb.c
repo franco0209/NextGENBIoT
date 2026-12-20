@@ -1022,7 +1022,7 @@ void rx_rf(PHY_VARS_eNB *eNB,int *frame,int *subframe) {
   int i;
   if (proc->first_rx) {
     rf_tx_lead = nb_tx_lead(eNB->single_thread_flag == 1, fp->frame_type == FDD,
-                            eNB->proc_tx == proc_tx_full, nb_ajustes()->tx4);
+                            eNB->proc_tx == proc_tx_full, nb_ajustes()->tx_lead4);
     LOG_I(PHY, "RF TX lead %d subframes\n", rf_tx_lead);
   }
   const int tx_sfoffset = rf_tx_lead;

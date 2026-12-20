@@ -18,5 +18,6 @@ RUN . ./oaienv && cd cmake_targets/lte_build_oai/build \
     && (make -j"${JOBS}" lte-softmodem oai_usrpdevif narrowcast_sib1 > /tmp/make.log 2>&1 || { tail -n 80 /tmp/make.log; exit 1; }) \
     && grep -cE "Building C(XX)? object" /tmp/make.log | sed 's/^/objetos recompilados: /' \
     && ./narrowcast_sib1 && python3 /opt/oai/tests/narrowcast/run.py \
+    && if [ -f /opt/oai/tests/narrowcast/ajustes.py ]; then python3 /opt/oai/tests/narrowcast/ajustes.py; fi \
     && gcc -std=gnu99 -shared -fPIC -O2 -Wall -o /opt/radio-falsa/liboai_captura.so /opt/radio-falsa/captura.c \
          -I/opt/oai/targets/ARCH/COMMON
