@@ -358,6 +358,10 @@ typedef struct {
 
   // buffer that contains the encoded messages
 #define NBIOT_BCCH_BYTES 32
+/* nextGeNBIot O8: la capa fisica lee TBS/8 bytes del SIB1-NB y del SIB2/3-NB, y el TBS puede llegar a 680 bits
+ * (TS 36.213, Tabla 16.4.1.5.2-1; con schedulingInfoSIB1 9-11 es 680). Los buferes deben tener ese tamano y estar
+ * a cero despues del mensaje ASN.1; antes eran de 32 y 64 bytes sin inicializar y el relleno llevaba restos del monton. */
+#define NBIOT_BCCH_TB_BYTES 85
   uint8_t sib1_hyper_msb;
   uint8_t							*MIB_NB_IoT;
   uint8_t							sizeof_MIB_NB_IoT;

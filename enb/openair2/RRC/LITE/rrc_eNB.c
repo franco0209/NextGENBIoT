@@ -251,6 +251,7 @@ uint8_t *get_NB_IoT_SIB1(uint8_t mod, int cc, uint32_t hyper_frame, uint8_t *siz
   /* Only the high eight bits of H-SFN vary between SIB1 transmissions. */
   uint8_t msb = (uint8_t)(hyper_frame >> 2);
   if (msb != c->sib1_hyper_msb) {
+    memset(c->SIB1_NB_IoT, 0, NBIOT_BCCH_TB_BYTES); /* nextGeNBIot O8: relleno a cero hasta el TBS */
     c->sizeof_SIB1_NB_IoT = do_SIB1_NB_IoT(mod, cc, c, &eNB_rrc_inst_NB_IoT->configuration,
                                             hyper_frame);
     c->sib1_hyper_msb = msb;
@@ -296,6 +297,7 @@ void init_testing_NB_IoT(uint8_t Mod_id, int CC_id, rrc_eNB_carrier_data_NB_IoT_
 
   //MIB
   carrier->MIB_NB_IoT = (uint8_t*) malloc16(NBIOT_BCCH_BYTES); //MIB is 34 bits=5bytes needed
+  if (carrier->MIB_NB_IoT) memset(carrier->MIB_NB_IoT, 0, NBIOT_BCCH_BYTES); /* nextGeNBIot O8 */
 
 
   AssertFatal(carrier->MIB_NB_IoT != NULL, "MIB-NB allocation failed\n");
@@ -303,7 +305,8 @@ void init_testing_NB_IoT(uint8_t Mod_id, int CC_id, rrc_eNB_carrier_data_NB_IoT_
   AssertFatal(carrier->sizeof_MIB_NB_IoT <= NBIOT_BCCH_BYTES, "MIB-NB encoding failed\n");
 
  //SIB1_NB_IoT
-  carrier->SIB1_NB_IoT = (uint8_t*) malloc16(NBIOT_BCCH_BYTES);//allocation of buffer memory for SIB1_NB_IOT
+  carrier->SIB1_NB_IoT = (uint8_t*) malloc16(NBIOT_BCCH_TB_BYTES); /* nextGeNBIot O8: TBS maximo, a cero */
+  if (carrier->SIB1_NB_IoT) memset(carrier->SIB1_NB_IoT, 0, NBIOT_BCCH_TB_BYTES);
 
   AssertFatal(carrier->SIB1_NB_IoT != NULL, "SIB1-NB allocation failed\n");
   carrier->sizeof_SIB1_NB_IoT = do_SIB1_NB_IoT(Mod_id, CC_id, carrier, configuration, hyper_frame);
@@ -319,7 +322,8 @@ void init_testing_NB_IoT(uint8_t Mod_id, int CC_id, rrc_eNB_carrier_data_NB_IoT_
   printf("\n");
 
   //SIB23_NB_IoT
-  carrier->SIB23_NB_IoT = (uint8_t*) malloc16(64);
+  carrier->SIB23_NB_IoT = (uint8_t*) malloc16(NBIOT_BCCH_TB_BYTES); /* nextGeNBIot O8: TBS maximo, a cero */
+  if (carrier->SIB23_NB_IoT) memset(carrier->SIB23_NB_IoT, 0, NBIOT_BCCH_TB_BYTES);
 
   if (carrier->SIB23_NB_IoT) {
     carrier->sizeof_SIB23_NB_IoT = do_SIB23_NB_IoT(

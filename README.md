@@ -21,7 +21,7 @@ eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu act
 | E0: importar `8bb4c94` y quitar documentación y datos sin uso | **Hecho**: 140 → 63 MB, sin cambiar código (y 33 MB tras E2) |
 | E1: construcción de referencia y oráculo DL | **Hecho**: referencia de `8bb4c94` y oráculo DL determinista (reposo y acceso) |
 | E4: ajustes en el `.conf` en lugar de ~25 variables `OAI_NB_*`; arreglos de campo siempre activos; fuera experimentos y ramas muertas | **Hecho**: idéntico bit a bit a la referencia en bajada ([configuración](docs/configuracion.md)). La subida falta medirla con el oráculo UL o en campo |
-| E3: Ubuntu 22.04 | En curso: generador S1AP ya compatible con Python 3 |
+| E3: Ubuntu 22.04 | **Compila en 22.04** y pasan las pruebas; el oráculo encontró y se corrigió un error real del SIB1 ([O8](docs/correcciones.md)), falta verificar esa corrección |
 | E2: solo el eNB NB-IoT, con un CMake nuevo | **Hecho**: de 2828 a 1196 archivos; 2784 de 2785 objetos idénticos a la compilación de OAI y DL bit a bit |
 | E5–E8 | Pendientes. Detalle y comprobaciones en el [plan](docs/plan.md) |
 
@@ -48,6 +48,8 @@ tools/comparar_generado.py compara el código S1AP generado por dos versiones de
 tests/                     pruebas de las herramientas (python3 tests/test_herramientas.py)
 docs/plan.md               etapas y cómo se comprueba cada una
 docs/configuracion.md      sección NB_IoT_ajustes del .conf (sustituye las variables OAI_NB_*)
+docs/correcciones.md       correcciones propias (O8: relleno del SIB1)
+docs/manifiesto-referencia.md  versiones exactas de la referencia y qué cubre el oráculo
 docs/referencia-campo.md   lo que funcionó y lo que no (16-12-2026)
 ORIGEN.md                  de dónde viene el código y qué se quitó
 ```

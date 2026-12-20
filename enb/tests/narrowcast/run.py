@@ -16,10 +16,12 @@ test = r"""
 #include <stdint.h>
 #define AssertFatal(ok, ...) assert(ok)
 #define LOG_E(...) ((void)0)
+#include <string.h>
 #define NBIOT_BCCH_BYTES 32
+#define NBIOT_BCCH_TB_BYTES 85
 typedef struct {
   uint8_t sizeof_MIB_NB_IoT, sizeof_SIB1_NB_IoT, sib1_hyper_msb;
-  uint8_t MIB_NB_IoT[32], SIB1_NB_IoT[32];
+  uint8_t MIB_NB_IoT[32], SIB1_NB_IoT[NBIOT_BCCH_TB_BYTES];
 } rrc_eNB_carrier_data_NB_IoT_t;
 typedef struct { int N_RB_DL[2], band[2], digits, tac; } config;
 static struct instance {
@@ -58,6 +60,11 @@ int main(void){
   assert(n==22 && p[0]==28 && p[2]==2);
   p=get_NB_IoT_SIB1(0,0,0,&n);
   assert(calls==3 && n==22 && p[2]==0);
+  /* nextGeNBIot O8: al regenerar el SIB1, todo lo que sigue al mensaje queda a cero hasta el TBS maximo */
+  memset(state.carrier[0].SIB1_NB_IoT, 0xAA, NBIOT_BCCH_TB_BYTES);
+  p=get_NB_IoT_SIB1(0,0,12,&n);
+  assert(calls==4 && p[0]==8);
+  for (int k = 3; k < NBIOT_BCCH_TB_BYTES; k++) assert(p[k]==0);
 }
 """
 # Exercise the actual MAC assignments with a nonzero carrier and a sentinel
