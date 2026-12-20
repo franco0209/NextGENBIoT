@@ -1,8 +1,8 @@
 """La bajada nueva (nb/phy/dl) frente a la de OAI, en todas las celdas (bajada.cpp).
 
-Desde el directorio de compilación del eNB, con la bajada de OAI aún en el árbol: compara bit a bit y comprueba las
-huellas de bajada_huellas.txt (--grabar las escribe). Desde cualquier otro sitio, o con --sin-oai: solo el código
-nuevo, contra las huellas grabadas. Necesita g++ >= 10.
+Desde el directorio de compilación de un árbol que aún tenga la bajada de OAI (hasta 0a115ae): compara bit a bit y
+comprueba las huellas de bajada_huellas.txt (--grabar las escribe). En cualquier otro caso, o con --sin-oai: solo el
+código nuevo, contra las huellas grabadas con OAI. Necesita g++ >= 10. Tarda unos segundos.
 """
 from pathlib import Path
 import argparse
@@ -28,11 +28,11 @@ parser.add_argument("--grabar", action="store_true", help="escribir bajada_huell
 parser.add_argument("--sin-oai", action="store_true")
 args = parser.parse_args()
 
-con_oai = not args.sin_oai and Path("CMakeFiles/lte-softmodem.dir/link.txt").exists()
+# La bajada de OAI salió del árbol después de grabar las huellas (bajada_oai.c solo compila con ella, hasta 0a115ae)
 fuente_tx = enb / "openair1/SCHED/phy_procedures_lte_eNb_NB_IoT.c"
 texto_tx = fuente_tx.read_text(encoding="latin1")
-if con_oai and "static void nbiot_inband_rotation" not in texto_tx:
-    sys.exit("La bajada de OAI ya no está en el árbol: ejecutar con --sin-oai")
+con_oai = (not args.sin_oai and Path("CMakeFiles/lte-softmodem.dir/link.txt").exists()
+           and "static void nbiot_inband_rotation" in texto_tx)
 if args.grabar and not con_oai:
     sys.exit("--grabar necesita la bajada de OAI (ejecutar desde el directorio de compilación)")
 

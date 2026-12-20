@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT, y las tablas de la bajada de OAI (nb/phy/dl). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -145,7 +145,6 @@ char eNB_timing[2][20]={"synch_to_ext_device","synch_to_other"};
 #endif
 */
 /// lookup table for unscrambling in RX
-int16_t unscrambling_lut_NB_IoT[65536*16] __attribute__((aligned(32)));
 
 /*
 /// lookup table for scrambling in TX

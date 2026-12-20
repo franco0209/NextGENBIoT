@@ -1,3 +1,5 @@
+/* Modificado para nextGeNBIot (2026-12): la codificación, la aleatorización y la colocación de los canales están
+ * ahora en nb/phy/dl (nb_dl.h); aquí queda qué se manda en cada subtrama. */
 /* Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.
@@ -38,6 +40,7 @@
 //#include "PHY/impl_defs_lte_NB_IoT.h"
 //#include "PHY/impl_defs_top_NB_IoT.h"
 #include "PHY/impl_defs_lte.h"
+#include "nb_dl.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -50,12 +53,10 @@ static int nb_non_inband_mode(void)
 /////////////////////////////////////////////////////////////////////////////////////////
 
 int generate_SIB1(NB_IoT_eNB_NDLSCH_t 		*sib1_struct,
-                   int32_t 					**txdataF,
-                   int16_t                  amp,
+                   nb_dl_prb_t              *prb,
                    LTE_DL_FRAME_PARMS 	    *frame_parms,
                    uint32_t 				frame,
                    uint32_t 				subframe,
-                   int                      RB_IoT_ID,
                    uint8_t                  operation_mode,
                    uint8_t                release_v13_5_0)
 {
@@ -113,30 +114,13 @@ int generate_SIB1(NB_IoT_eNB_NDLSCH_t 		*sib1_struct,
 
         if( frame % rep_val == var )
         {
-            dlsch_encoding_NB_IoT(sib1_pdu,
-                                  sib1_struct,
-                                  8,             ///// number_of_subframes_required
-                                  G);         //// this vallue is fixed, should take into account in future the case of stand-alone & guard-band 
-        
-             dlsch_scrambling_Gen_NB_IoT(frame_parms,
-                                         sib1_struct,
-                                         8*G,
-                                         frame, 
-                                         subframe*2,
-                                         sib1_struct->rnti,
-                                         release_v13_5_0,
-                                         1);
+            NB_IoT_DL_eNB_HARQ_t *h = sib1_struct->harq_process;
+            nb_dl_codificar_npdsch(sib1_pdu, h->TBS / 8, h->e, 8 * G);   /* 8 subtramas */
+            nb_dl_aleatorizar(h->e, h->s_e, 8 * G, nb_dl_cinit_npdsch(sib1_struct->rnti, frame, subframe, release_v13_5_0));
         }
 
-        dlsch_modulation_NB_IoT(txdataF,
-                                amp,
-                                frame_parms,
-                                opr_mode,       // control region size for LTE , values between 0..3, (0 for stand-alone / 1, 2 or 3 for in-band)
-                                sib1_struct,
-                                G,              // number of bits per subframe
-                                ((frame%16)/2),
-                                4,       
-                                RB_IoT_ID);
+        /* opr_mode: primer símbolo (0 standalone y banda de guarda, 3 in-band) */
+        nb_dl_mapear(prb, &sib1_struct->harq_process->s_e[G * ((frame % 16) / 2)], opr_mode, 0, 12);
         done =1;
         frame_parms->flag_free_sf =1;
         
@@ -152,12 +136,10 @@ int generate_SIB1(NB_IoT_eNB_NDLSCH_t 		*sib1_struct,
 /////////////////////////////////////////////////////////////////////////////
 
 int generate_SIB23(NB_IoT_eNB_NDLSCH_t 	  *SIB23,
-	                 int32_t 				        **txdataF,
-	                 int16_t                amp,
+	                 nb_dl_prb_t            *prb,
 	                 LTE_DL_FRAME_PARMS 	  *frame_parms,
 	                 uint32_t 			        frame,
 	                 uint32_t 			        subframe,
-	                 int                    RB_IoT_ID,
                    uint8_t                release_v13_5_0)
 {
     int done=0;
@@ -179,30 +161,12 @@ int generate_SIB23(NB_IoT_eNB_NDLSCH_t 	  *SIB23,
 
         if(counter_rep == rep)
         {
-            dlsch_encoding_NB_IoT(SIB23_pdu,
-                                  SIB23,
-                                  Nsf,             ///// number_of_subframes_required
-                                  G);              //// this vallue is fixed, should take into account in future the case of stand-alone & guard-band 
-        
-             dlsch_scrambling_Gen_NB_IoT(frame_parms,
-                                         SIB23,
-                                         Nsf*G,
-                                         frame, 
-                                         subframe*2,
-                                         SIB23->rnti,
-                                         release_v13_5_0,
-                                         1);
+            NB_IoT_DL_eNB_HARQ_t *h = SIB23->harq_process;
+            nb_dl_codificar_npdsch(SIB23_pdu, h->TBS / 8, h->e, Nsf * G);
+            nb_dl_aleatorizar(h->e, h->s_e, Nsf * G, nb_dl_cinit_npdsch(SIB23->rnti, frame, subframe, release_v13_5_0));
         }
 
-        dlsch_modulation_NB_IoT(txdataF,
-                                amp,
-                                frame_parms,
-                                eutra_control_region,     //should be replace by start_symbole   // control region size for LTE , values between 0..3, (0 for stand-alone / 1, 2 or 3 for in-band)
-                                SIB23,
-                                G,                  // number of bits per subframe
-                                pointer_to_sf,
-                                subframe,       
-                                RB_IoT_ID);
+        nb_dl_mapear(prb, &SIB23->harq_process->s_e[G * pointer_to_sf], eutra_control_region, 0, 12);
 
         SIB23->counter_repetition_number--;
         SIB23->pointer_to_subframe++;
@@ -226,12 +190,10 @@ int generate_SIB23(NB_IoT_eNB_NDLSCH_t 	  *SIB23,
 
 int generate_NDLSCH_NB_IoT(PHY_VARS_eNB           *eNB,
                            NB_IoT_eNB_NDLSCH_t 	  *RAR,
-		                       int32_t 				        **txdataF,
-		                       int16_t                amp,
+		                       nb_dl_prb_t            *prb,
 		                       LTE_DL_FRAME_PARMS 	  *frame_parms,
 		                       uint32_t 			        frame,
 		                       uint32_t 			        subframe,
-		                       int                    RB_IoT_ID,
                            uint8_t                release_v13_5_0)
 {  
 
@@ -266,48 +228,23 @@ int generate_NDLSCH_NB_IoT(PHY_VARS_eNB           *eNB,
       if( (counter_rep == rep) && (counter_sf_rep == 0) && (pointer_to_sf == 0) )
       {
 
-            dlsch_encoding_NB_IoT(RAR_pdu,
-                                  RAR,
-                                  Nsf,             ///// number_of_subframes_required
-                                  G);              //// this vallue is fixed, should take into account in future the case of stand-alone & guard-band 
-
-             dlsch_scrambling_Gen_NB_IoT(frame_parms,
-                                         RAR,
-                                         Nsf*G,
-                                         frame, 
-                                         subframe*2,
-                                         RAR->rnti,
-                                         release_v13_5_0,
-                                         0);
+            nb_dl_codificar_npdsch(RAR_pdu, RAR->harq_process->TBS / 8, RAR->harq_process->e, Nsf * G);
       }
 
-		  if( (counter_rep != rep) && (counter_sf_rep == 0) && (pointer_to_sf == 0) )
-		  {
+      /* Aleatorización nueva cada min(R, 4) repeticiones, con la trama y la subtrama de ese momento */
+      if( (counter_sf_rep == 0) && (pointer_to_sf == 0) )
+      {
+            nb_dl_aleatorizar(RAR->harq_process->e, RAR->harq_process->s_e, Nsf * G,
+                              nb_dl_cinit_npdsch(RAR->rnti, frame, subframe, 0));
+      }
 
-			       dlsch_scrambling_Gen_NB_IoT(frame_parms,
-                                         RAR,
-                                         Nsf*G,
-                                         frame, 
-                                         subframe*2,
-                                         RAR->rnti,
-                                         release_v13_5_0,
-                                         0);
-		  }
 
         if( rep > 4)
         {
 
 		        RAR->counter_current_sf_repetition++;
 
-		        dlsch_modulation_NB_IoT(txdataF,
-		                                amp,
-		                                frame_parms,
-		                                eutra_control_region,     //should be replace by start_symbole   // control region size for LTE , values between 0..3, (0 for stand-alone / 1, 2 or 3 for in-band)
-		                                RAR,
-		                                G,                  // number of bits per subframe
-		                                pointer_to_sf,
-		                                subframe,       
-		                                RB_IoT_ID);
+		        nb_dl_mapear(prb, &RAR->harq_process->s_e[G * pointer_to_sf], eutra_control_region, 0, 12);
 
 		        if(RAR->counter_current_sf_repetition == 4)
 		        {
@@ -333,15 +270,7 @@ int generate_NDLSCH_NB_IoT(PHY_VARS_eNB           *eNB,
 
         		RAR->counter_current_sf_repetition++;
 
-		        dlsch_modulation_NB_IoT(txdataF,
-		                                amp,
-		                                frame_parms,
-		                                eutra_control_region,     //should be replace by start_symbole   // control region size for LTE , values between 0..3, (0 for stand-alone / 1, 2 or 3 for in-band)
-		                                RAR,
-		                                G,                  // number of bits per subframe
-		                                pointer_to_sf,
-		                                subframe,       
-		                                RB_IoT_ID);
+		        nb_dl_mapear(prb, &RAR->harq_process->s_e[G * pointer_to_sf], eutra_control_region, 0, 12);
 
 		        if(RAR->counter_current_sf_repetition == rep)
 		        {
@@ -365,20 +294,17 @@ int generate_NDLSCH_NB_IoT(PHY_VARS_eNB           *eNB,
 /////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////
 int generate_NPDCCH_NB_IoT(NB_IoT_eNB_NPDCCH_t 	  *DCI,
-		                   int32_t 				  **txdataF,
-		                   int16_t                amp,
+		                   nb_dl_prb_t            *prb,
 		                   LTE_DL_FRAME_PARMS 	  *frame_parms,
 		                   uint32_t 			  frame,
-		                   uint32_t 			  subframe,
-		                   int                    RB_IoT_ID)
+		                   uint32_t 			  subframe)
 {
     int done=0;
     
 
  	for(int i=0; i<2; i++) 
     {		
-    	uint8_t ncce_index = 0;   /// = DCI->ncce_index[i];
- 	    uint8_t agr_level = 2;	  /// = DCI->aggregation_level[i];
+    	/* Siempre agregación 2 (el PRB entero) y, como en OAI, los bits en npdcch_e[0] y la máscara de rnti[0] */
 
 		    if( DCI->active[i] == 1)
 		    {
@@ -396,41 +322,17 @@ int generate_NPDCCH_NB_IoT(NB_IoT_eNB_NPDCCH_t 	  *DCI,
 		        if( counter_rep == rep )
 		        {
 
-		            dci_encoding_NB_IoT(DCI_pdu,		     // Array of two DCI pdus, even if one DCI is to transmit , the number of DCI is indicated in dci_number
-										DCI,                  ////uint8_t    *e[2],				// *e should be e[2][G]
-										num_bits_of_DCI,       //////A = number of bits of the DCI
-										G,
-										ncce_index,
-										agr_level);
-
-		             npdcch_scrambling_NB_IoT(frame_parms,
-											  DCI,			// Input data
-											  G,        	// Total number of bits to transmit in one subframe(case of DCI = G)
-											  subframe*2,	//XXX we pass the subframe	// Slot number (0..19)
-											  ncce_index,
-											  agr_level);
+		            nb_dl_codificar_dci(DCI_pdu, num_bits_of_DCI, DCI->rnti[0], DCI->npdcch_e[0], G);
+		            nb_dl_aleatorizar(DCI->npdcch_e[0], DCI->npdcch_e[0], G, nb_dl_cinit_npdcch(subframe));
 		        }
 
+				/* Como en OAI: cada 4 repeticiones se aleatoriza otra vez encima de lo ya aleatorizado (docs/correcciones.md, O16) */
 				if( ((counter_rep %4)== 0) && (counter_rep != rep) )
 				{
-					npdcch_scrambling_NB_IoT(frame_parms,
-											  DCI,			// Input data
-											  G,        	// Total number of bits to transmit in one subframe(case of DCI = G)
-											  subframe*2,				//XXX we pass the subframe	// Slot number (0..19)
-											  ncce_index,
-											  agr_level);
+					nb_dl_aleatorizar(DCI->npdcch_e[0], DCI->npdcch_e[0], G, nb_dl_cinit_npdcch(subframe));
 				}
 
-		        dci_modulation_NB_IoT(txdataF,
-									  amp,
-									  frame_parms,
-									  eutra_control_region,      // control region size for LTE , values between 0..3, (0 for stand-alone / 1, 2 or 3 for in-band)
-									  DCI,
-									  0,		     // npdsch_data_subframe, // subframe index of the data table of npdsch channel (G*Nsf)  , values are between 0..Nsf  			
-									  agr_level,
-									  ncce_index,
-									  subframe,
-									  RB_IoT_ID);
+		        nb_dl_mapear(prb, DCI->npdcch_e[0], eutra_control_region, 0, 12);
 
 				DCI->counter_repetition_number[i]--; 
 
@@ -446,53 +348,32 @@ int generate_NPDCCH_NB_IoT(NB_IoT_eNB_NPDCCH_t 	  *DCI,
 	return(done);
 }
 
-
-////////////////////////////////////////////////// backup ///////////////////////////
-//////////////////////////////////////////////////// SIB23 ////////////////////////////////////////////////////////////////////////
- /* if( (subframe >0) && (subframe !=5) && (With_NSSS == 0) && (frame%2==1) && (frame%64<16) )   ////if((subframe != 0)  && (subframe != 4) && (subframe != 9) ) 
-  {
-        
-
-        if( subframe == 1 )
-        {
-            dlsch_encoding_NB_IoT(sib23_pdu,
-                                  sib23,
-                                  8,                      ///// number_of_subframes_required
-                                  236);                   //////////// G*2
-        
-            dlsch_scrambling_Gen_NB_IoT(fp,                    // is called only in subframe 4
-                                         sib23,
-                                         1888,            //////   total_bits
-                                         frame,
-                                         subframe*2,
-                                         eNB->ndlsch_SIB23->rnti);
-        }
-
-        if( subframe < 5 )
-        {
-
-        dlsch_modulation_NB_IoT(txdataF,
-                                AMP,
-                                fp,
-                                3,                          // control region size for LTE , values between 0..3, (0 for stand-alone / 1, 2 or 3 for in-band)
-                                sib23,
-                                236,                       // number of bits per subframe
-                                (subframe-1),   ///npdsch_data_subframe, data per subframe//subframe index of the data table of npdsch channel (G*Nsf) ((frame%32)/2),values are between 0..Nsf        
-                                subframe,
-                                RB_IoT_ID);
-       } else {
-
-         dlsch_modulation_NB_IoT(txdataF,
-                                AMP,
-                                fp,
-                                3,                          // control region size for LTE , values between 0..3, (0 for stand-alone / 1, 2 or 3 for in-band)
-                                sib23,
-                                236,                       // number of bits per subframe
-                                (subframe-2),///npdsch_data_subframe, data per subframe//subframe index of the data table of npdsch channel (G*Nsf) ((frame%32)/2),values are between 0..Nsf        
-                                subframe,
-                                RB_IoT_ID);
-
-       }
-        
+/* Bloques de la bajada (antes en dlsch_coding_NB_IoT.c) */
+NB_IoT_eNB_NDLSCH_t *new_eNB_dlsch_NB_IoT(uint8_t type, LTE_DL_FRAME_PARMS *frame_parms)
+{
+  (void)type;
+  (void)frame_parms;
+  NB_IoT_eNB_NDLSCH_t *dlsch = calloc(1, sizeof *dlsch);
+  if (!dlsch) return NULL;
+  dlsch->harq_process = calloc(1, sizeof *dlsch->harq_process);
+  if (!dlsch->harq_process) {
+    free(dlsch);
+    return NULL;
   }
-*/
+  return dlsch;
+}
+
+void free_eNB_dlsch_NB_IoT(NB_IoT_eNB_NDLSCH_t *dlsch)
+{
+  if (!dlsch) return;
+  free(dlsch->harq_process);
+  free(dlsch);
+}
+
+NB_IoT_eNB_NPDCCH_t *new_eNB_dlcch_NB_IoT(LTE_DL_FRAME_PARMS *frame_parms)
+{
+  (void)frame_parms;
+  return calloc(1, sizeof(NB_IoT_eNB_NPDCCH_t));
+}
+
+void free_eNB_dlcch_NB_IoT(NB_IoT_eNB_NPDCCH_t *dlcch) { free(dlcch); }

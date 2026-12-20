@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT; solo el CRC24B de la segmentación de subida; los de la bajada están en nb/comun. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -78,22 +78,14 @@ unsigned int crcbit_NB_IoT (unsigned char * inputptr, int octetlen, unsigned int
 crc table initialization
 
 *********************************************************/
-static unsigned int        crc24aTable_NB_IoT[256];
 static unsigned int        crc24bTable_NB_IoT[256];
-static unsigned short      crc16Table_NB_IoT[256];
-static unsigned short      crc12Table_NB_IoT[256];
-static unsigned char       crc8Table_NB_IoT[256];
 
 void crcTableInit_NB_IoT (void)
 {
   unsigned char c = 0;
 
   do {
-       crc24aTable_NB_IoT[c] = crcbit_NB_IoT (&c, 1, poly24a_NB_IoT);
        crc24bTable_NB_IoT[c] = crcbit_NB_IoT (&c, 1, poly24b_NB_IoT);
-       crc16Table_NB_IoT[c] = (unsigned short) (crcbit_NB_IoT (&c, 1, poly16_NB_IoT) >> 16);
-       crc12Table_NB_IoT[c] = (unsigned short) (crcbit_NB_IoT (&c, 1, poly12_NB_IoT) >> 16);
-       crc8Table_NB_IoT[c] = (unsigned char) (crcbit_NB_IoT (&c, 1, poly8_NB_IoT) >> 24);
   } while (++c);
 
 }
@@ -103,28 +95,6 @@ Byte by byte implementations,
 assuming initial byte is 0 padded (in MSB) if necessary
 
 *********************************************************/
-unsigned int crc24a_NB_IoT (unsigned char * inptr, int bitlen)
-{
-
-  int            octetlen, resbit;
-  unsigned int   crc = 0;
-  
-  octetlen = bitlen / 8;        /* Change in octets */
-  resbit = (bitlen % 8);
-
-  while (octetlen-- > 0) {
-    
-      crc = (crc << 8) ^ crc24aTable_NB_IoT[(*inptr++) ^ (crc >> 24)];
-
-  }
-
-  if (resbit > 0)
-
-      crc = (crc << resbit) ^ crc24aTable_NB_IoT[((*inptr) >> (8 - resbit)) ^ (crc >> (32 - resbit))];
-
-  return crc;
-}
-
 unsigned int crc24b_NB_IoT (unsigned char * inptr, int bitlen)
 {
 
@@ -147,26 +117,7 @@ unsigned int crc24b_NB_IoT (unsigned char * inptr, int bitlen)
   return crc;
 }
 
-unsigned int crc16_NB_IoT (unsigned char * inptr, int bitlen)
-{
-  int             octetlen, resbit;
-  unsigned int    crc = 0;
-  
-  octetlen = bitlen / 8;        /* Change in octets */
-  resbit = (bitlen % 8);
 
-  while (octetlen-- > 0) {
-
-    crc = (crc << 8) ^ (crc16Table_NB_IoT[(*inptr++) ^ (crc >> 24)] << 16);
-
-  }
-
-  if (resbit > 0)
-
-    crc = (crc << resbit) ^ (crc16Table_NB_IoT[((*inptr) >> (8 - resbit)) ^ (crc >> (32 - resbit))] << 16);
-
-  return crc;
-}
 
 //#ifdef DEBUG_CRC
 /*******************************************************************/

@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): codificación de la bajada en nb/comun */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -48,64 +49,10 @@
 
 #define LTE_NULL_NB_IoT 2  // defined also in PHY/LTE_TRANSPORT/defs_NB_IoT.h
 
-/** \fn uint32_t sub_block_interleaving_cc(uint32_t D, uint8_t *d,uint8_t *w)
-\brief This is the subblock interleaving algorithm for convolutionally coded blocks from 36-212 (Release 13.4, 2017).
-This function takes the d-sequence and generates the w-sequence.  The nu-sequence from 36-212 is implicit.
-\param D Number of input bits
-\param d Pointer to input (d-sequence, convolutional code output)
-\param w Pointer to output (w-sequence, interleaver output)
-\returns Interleaving matrix cardinality (\f$K_{\pi}\f$  from 36-212)
-*/
-uint32_t sub_block_interleaving_cc_NB_IoT(uint32_t D, uint8_t *d,uint8_t *w);
-
-/**
-\brief This is the NB-IoT rate matching algorithm for Convolutionally-coded channels (e.g. BCH,DCI,UCI).  It is taken directly from 36-212 (Rel 8 8.6, 2009-03), pages 16-18 )
-\param RCC R^CC_subblock from subblock interleaver (number of rows in interleaving matrix) for up to 8 segments
-\param E Number of coded channel bits
-\param w This is a pointer to the w-sequence (second interleaver output)
-\param e This is a pointer to the e-sequence (rate matching output, channel input/output bits)
-\returns \f$E\f$, the number of coded bits per segment */
-
-uint32_t lte_rate_matching_cc_NB_IoT(uint32_t RCC,      // RRC = 2
-				     				 uint16_t E,        // E = 1600
-				     				 uint8_t *w,	// length
-				    				 uint8_t *e);	// length 1600
-
-/** \fn void ccodelte_encode(int32_t numbits,uint8_t add_crc, uint8_t *inPtr,uint8_t *outPtr,uint16_t rnti)
-\brief This function implements the LTE convolutional code of rate 1/3
-  with a constraint length of 7 bits. The inputs are bit packed in octets
-(from MSB to LSB). Trellis tail-biting is included here.
-@param numbits Number of bits to encode
-@param add_crc crc to be appended (8 bits) if add_crc = 1
-@param inPtr Pointer to input buffer
-@param outPtr Pointer to output buffer
-@param rnti RNTI for CRC scrambling
-*/
-
-void ccode_encode_NB_IoT (int32_t numbits,
-						  uint8_t add_crc,
-						  uint8_t *inPtr,
-						  uint8_t *outPtr,
-						  uint16_t rnti);
-
-/*!\fn void ccodelte_init(void)
-\brief This function initializes the generator polynomials for an LTE convolutional code.*/
-void ccodelte_init_NB_IoT(void);
-
-void ccodelte_init2_NB_IoT(void);
-
 /*!\fn void crcTableInit(void)
 \brief This function initializes the different crc tables.*/
 void crcTableInit_NB_IoT (void);
 
-
-/*!\fn uint32_t crc24a(uint8_t *inPtr, int32_t bitlen)
-\brief This computes a 24-bit crc ('a' variant for overall transport block)
-based on 3GPP UMTS/LTE specifications.
-@param inPtr Pointer to input byte stream
-@param bitlen length of inputs in bits
-*/
-uint32_t crc24a_NB_IoT (uint8_t *inPtr, int32_t bitlen);
 
 /*!\fn uint32_t crc24b(uint8_t *inPtr, int32_t bitlen)
 \brief This computes a 24-bit crc ('b' variant for transport-block segments)
@@ -114,12 +61,6 @@ based on 3GPP UMTS/LTE specifications.
 @param bitlen length of inputs in bits
 */
 uint32_t crc24b_NB_IoT (uint8_t *inPtr, int32_t bitlen);
-
-/*!\fn uint32_t crc16(uint8_t *inPtr, int32_t bitlen)
-\brief This computes a 16-bit crc based on 3GPP UMTS specifications.
-@param inPtr Pointer to input byte stream
-@param bitlen length of inputs in bits*/
-uint32_t crc16_NB_IoT (uint8_t *inPtr, int32_t bitlen);
 
 /*!\fn uint32_t crc8(uint8_t *inPtr, int32_t bitlen)
 \brief This computes a 8-bit crc based on 3GPP UMTS specifications.
@@ -268,10 +209,5 @@ This function takes the w-sequence and generates the d-sequence.  The nu-sequenc
 //                                         uint8_t Nl,
 //                                         uint8_t r,
 //                                         uint32_t *E_out);
-
-void ccode_encode_npdsch_NB_IoT (int32_t   numbits,
-								 uint8_t   *inPtr,
-								 uint8_t   *outPtr,
-								 uint32_t  crc);
 
 #endif /* OPENAIR1_PHY_CODING_DEFS_NB_IOT_H_ */

@@ -1,4 +1,5 @@
-/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT y de las tablas de la
+ * bajada de OAI (nb/phy/dl). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -903,11 +904,7 @@ int phy_init_lte_eNB(PHY_VARS_eNB *eNB,
   LOG_D(PHY,"[MSC_NEW][FRAME 00000][PHY_eNB][MOD %02"PRIu8"][]\n", eNB->Mod_id);
 
   if (eNB->node_function != NGFI_RRU_IF4p5) {
-    lte_gold(fp,eNB->lte_gold_table,fp->Nid_cell);
-
-    // NB-IoT testing
-    lte_gold_NB_IoT(fp,eNB->lte_gold_table_NB_IoT,fp->Nid_cell);
-    //////////////////////////////////////////////////////////
+    /* nextGeNBIot: las secuencias de NRS y CRS las calcula nb/phy/dl al configurar la celda */
     generate_pcfich_reg_mapping(fp);
     generate_phich_reg_mapping(fp);
 
@@ -1172,8 +1169,6 @@ void phy_init_lte_top_NB_IoT(NB_IoT_DL_FRAME_PARMS *frame_parms)
 
   //ccodedot11_init();
   //ccodedot11_init_inv();
-  ccodelte_init_NB_IoT();
-  ccodelte_init2_NB_IoT();
   //ccodelte_init_inv();
 
   //treillis_table_init();
@@ -1197,7 +1192,6 @@ void phy_init_lte_top_NB_IoT(NB_IoT_DL_FRAME_PARMS *frame_parms)
   //generate_16qam_table();
  // generate_RIV_tables();
 
- init_unscrambling_lut_NB_IoT();
  // init_scrambling_lut();
 
   //set_taus_seed(1328);
@@ -1227,7 +1221,6 @@ int phy_init_lte_eNB_NB_IoT(PHY_VARS_eNB_NB_IoT *eNB,
 
 
   if (eNB->node_function != NGFI_RRU_IF4p5_NB_IoT) {
-  //  lte_gold_NB_IoT(fp,eNB->lte_gold_table_NB_IoT,fp->Nid_cell);   ****** uncomment when this function is used - 16/02/2018
   //  generate_pcfich_reg_mapping(fp);
   //  generate_phich_reg_mapping(fp);
 

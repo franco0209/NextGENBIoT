@@ -20,5 +20,5 @@ RUN cd /opt/oai-nuevo \
     && (make -j"${JOBS}" lte-softmodem oai_usrpdevif narrowcast_sib1 > /tmp/make.log 2>&1 || { grep -m30 -B2 -A6 "error" /tmp/make.log; tail -n 20 /tmp/make.log; exit 1; }) \
     && grep -cE "Building C(XX)? object" /tmp/make.log | sed 's/^/objetos recompilados: /' \
     && { grep -E "warning:" /tmp/make.log | grep -E "implicit-function|int-conversion|incompatible-pointer|uninitialized|array-bounds" | sort -u || true; } \
-    && ./narrowcast_sib1 && for p in run ajustes exactitud; do \
+    && ./narrowcast_sib1 && for p in run ajustes exactitud bajada; do \
          if [ -f /opt/oai/tests/narrowcast/$p.py ]; then python3 /opt/oai/tests/narrowcast/$p.py; fi; done

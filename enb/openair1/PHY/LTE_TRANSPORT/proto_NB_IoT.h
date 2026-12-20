@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): E6a: fuera el detector NPRACH anterior. */
+/* Modificado para nextGeNBIot (2026-12): E6a: fuera el detector NPRACH anterior; la bajada de OAI, en nb/phy/dl. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -42,157 +42,44 @@
 //#include "PHY/LTE_TRANSPORT/defs_NB_IoT.h"
 //#include <math.h>
 
-//NPSS
+/* nextGeNBIot: bajada en nb/phy/dl (nb_dl.h). Estas funciones deciden qué se manda en cada subtrama y lo colocan en
+ * la rejilla del PRB ancla */
+#include "nb_dl.h"
+
+NB_IoT_eNB_NDLSCH_t *new_eNB_dlsch_NB_IoT(uint8_t length, LTE_DL_FRAME_PARMS* frame_parms);
+NB_IoT_eNB_NPDCCH_t *new_eNB_dlcch_NB_IoT(LTE_DL_FRAME_PARMS* frame_parms);
 void free_eNB_dlsch_NB_IoT(NB_IoT_eNB_NDLSCH_t *dlsch);
 void free_eNB_dlcch_NB_IoT(NB_IoT_eNB_NPDCCH_t *dlcch);
 
-void init_unscrambling_lut_NB_IoT(void);
-
-int generate_npss_NB_IoT(int32_t                **txdataF,
-                         short                  amp,
-                         LTE_DL_FRAME_PARMS  *frame_parms,
-                         unsigned short         symbol_offset,          // symbol_offset should equal to 3 for NB-IoT 
-                         unsigned short         slot_offset,
-                         unsigned short         RB_IoT_ID);             // new attribute (values are between 0.. Max_RB_number-1), it does not exist for LTE
-
-//NSSS
-
-int generate_sss_NB_IoT(int32_t                **txdataF,
-                        int16_t                amp,
-                        LTE_DL_FRAME_PARMS  *frame_parms, 
-                        uint16_t               symbol_offset,             // symbol_offset = 3 for NB-IoT 
-                        uint16_t               slot_offset, 
-                        unsigned short         frame_number,        // new attribute (Get value from higher layer), it does not exist for LTE
-                        unsigned short         RB_IoT_ID);          // new attribute (values are between 0.. Max_RB_number-1), it does not exist for LTE 
-
-//*****************Vincent part for Cell ID estimation from NSSS ******************// 
-
-int rx_nsss_NB_IoT(PHY_VARS_UE_NB_IoT *ue,int32_t *tot_metric); 
-
-int nsss_extract_NB_IoT(PHY_VARS_UE_NB_IoT *ue,
-            NB_IoT_DL_FRAME_PARMS *frame_parms,
-            int32_t **nsss_ext,
-            int l);
-
-//NRS
-
-void generate_pilots_NB_IoT(PHY_VARS_eNB  *phy_vars_eNB,
-                            int32_t              **txdataF,
-                            int16_t              amp,
-                            uint16_t             Ntti,                // Ntti = 10
-                            unsigned short       RB_IoT_ID,       // RB reserved for NB-IoT
-                            unsigned short       With_NSSS);      // With_NSSS = 1; if the frame include a sub-Frame with NSSS signal
-
-
-//NPBCH
-
-int allocate_npbch_REs_in_RB(LTE_DL_FRAME_PARMS  *frame_parms,
-                             int32_t                **txdataF,
-                             uint32_t               *jj,
-                             uint32_t               symbol_offset,
-                             uint8_t                *x0,
-                             uint8_t                pilots,
-                             int16_t                amp,
-                             unsigned short         id_offset,
-                             uint32_t               *re_allocated);
-
-// NPDSCH
-int allocate_REs_in_RB_NB_IoT(LTE_DL_FRAME_PARMS    *frame_parms,
-                              int32_t               **txdataF,
-                              uint32_t              *jj,
-                              uint32_t              symbol_offset,
-                              uint8_t               *x0,
-                              uint8_t               pilots,
-                              int16_t               amp,
-                              unsigned short        id_offset,
-                              uint8_t               pilot_shift,
-                              uint32_t              *re_allocated); 
-
 int generate_NDLSCH_NB_IoT(PHY_VARS_eNB               *eNB,
                            NB_IoT_eNB_NDLSCH_t        *RAR,
-                           int32_t                    **txdataF,
-                           int16_t                    amp,
+                           nb_dl_prb_t                *prb,
                            LTE_DL_FRAME_PARMS         *frame_parms,
                            uint32_t                   frame,
                            uint32_t                   subframe,
-                           int                        RB_IoT_ID,
                            uint8_t                    release_v13_5_0);
 
 int generate_NPDCCH_NB_IoT(NB_IoT_eNB_NPDCCH_t    *DCI,
-                           int32_t                **txdataF,
-                           int16_t                amp,
+                           nb_dl_prb_t            *prb,
                            LTE_DL_FRAME_PARMS     *frame_parms,
                            uint32_t               frame,
-                           uint32_t               subframe,
-                           int                    RB_IoT_ID);
+                           uint32_t               subframe);
 
 int generate_SIB23(NB_IoT_eNB_NDLSCH_t    *SIB23,
-                   int32_t                **txdataF,
-                   int16_t                amp,
+                   nb_dl_prb_t            *prb,
                    LTE_DL_FRAME_PARMS     *frame_parms,
                    uint32_t               frame,
                    uint32_t               subframe,
-                   int                    RB_IoT_ID,
                    uint8_t                release_v13_5_0);
 
 int generate_SIB1(NB_IoT_eNB_NDLSCH_t     *sib1_struct,
-                   int32_t                **txdataF,
-                   int16_t                amp,
+                   nb_dl_prb_t            *prb,
                    LTE_DL_FRAME_PARMS     *frame_parms,
                    uint32_t               frame,
                    uint32_t               subframe,
-                   int                    RB_IoT_ID,
                    uint8_t                operation_mode,
                    uint8_t                release_v13_5_0);
 
-int generate_npbch(NB_IoT_eNB_NPBCH_t     *eNB_npbch,
-                   int32_t                **txdataF,
-                   int                    amp,
-                   LTE_DL_FRAME_PARMS     *frame_parms,
-                   uint8_t                *npbch_pdu,
-                   uint8_t                frame_mod64,
-                   unsigned short         NB_IoT_RB_ID,
-                   uint8_t                release_v13_5_0);
-
-
-void npbch_scrambling(LTE_DL_FRAME_PARMS  *frame_parms,
-                      uint8_t                *npbch_e,
-                      uint32_t               length);
-
-
-void dlsch_scrambling_Gen_NB_IoT(LTE_DL_FRAME_PARMS         *frame_parms,
-                                  NB_IoT_eNB_NDLSCH_t       *dlsch,
-                                  int                       tot_bits,            // total number of bits to transmit
-                                  uint16_t                  Nf,                  // Nf is the frame number (0..9)
-                                  uint8_t                   Ns,
-                                  uint32_t                  rnti,
-                                  uint8_t                   release_v13_5_0,
-                                  uint8_t                   SIB); 
-
-NB_IoT_eNB_NDLSCH_t *new_eNB_dlsch_NB_IoT(uint8_t length, LTE_DL_FRAME_PARMS* frame_parms);
-
-NB_IoT_eNB_NPDCCH_t *new_eNB_dlcch_NB_IoT(LTE_DL_FRAME_PARMS* frame_parms);
-
-/*void dlsch_scrambling_Gen_NB_IoT(LTE_DL_FRAME_PARMS      *frame_parms,
-                                  NB_IoT_eNB_NDLSCH_t    *dlsch,
-                                  int                    tot_bits,         // total number of bits to transmit
-                                  uint16_t               Nf,               // Nf is the frame number (0..9)
-                                  uint8_t                Ns,
-                                  uint32_t               rnti,     /// for SIB1 the SI_RNTI should be get from the DL request
-                                  uint8_t                type);*/
-/*
-int scrambling_npbch_REs_rel_14(LTE_DL_FRAME_PARMS      *frame_parms,
-                                int32_t                 **txdataF,
-                                uint32_t                *jj,
-                                int                     l,
-                                uint32_t                symbol_offset,
-                                uint8_t                 pilots,
-                                unsigned short          id_offset,
-                                uint8_t                 *reset,
-                                uint32_t                *x1,
-                                uint32_t                *x2,
-                                uint32_t                *s);
-*/
 // Functions below implement 36-211 and 36-212
 
 /*Use the UL DCI Information to configure PHY and also Pack the DCI*/
@@ -252,100 +139,6 @@ uint8_t subframe2harq_pid_NB_IoT(LTE_DL_FRAME_PARMS *frame_parms,uint32_t frame,
     @param I_MCS */
 
 //uint8_t get_Qm_ul_NB_IoT(uint8_t I_MCS);
-
-/** \fn dlsch_encoding(PHY_VARS_eNB *eNB,
-    uint8_t *input_buffer,
-    LTE_DL_FRAME_PARMS *frame_parms,
-    uint8_t num_pdcch_symbols,
-    LTE_eNB_DLSCH_t *dlsch,
-    int frame,
-    uint8_t subframe)
-    \brief This function performs a subset of the bit-coding functions for LTE as described in 36-212, Release 8.Support is limited to turbo-coded channels (DLSCH/ULSCH). The implemented functions are:
-    - CRC computation and addition
-    - Code block segmentation and sub-block CRC addition
-    - Channel coding (Turbo coding)
-    - Rate matching (sub-block interleaving, bit collection, selection and transmission
-    - Code block concatenation
-    @param eNB Pointer to eNB PHY context
-    @param input_buffer Pointer to input buffer for sub-frame
-    @param frame_parms Pointer to frame descriptor structure
-    @param num_pdcch_symbols Number of PDCCH symbols in this subframe
-    @param dlsch Pointer to dlsch to be encoded
-    @param frame Frame number
-    @param subframe Subframe number
-    @param rm_stats Time statistics for rate-matching
-    @param te_stats Time statistics for turbo-encoding
-    @param i_stats Time statistics for interleaving
-    @returns status
-*/
-
-int dci_modulation_NB_IoT(int32_t              **txdataF,
-                          int16_t              amp,
-                          LTE_DL_FRAME_PARMS   *frame_parms,
-                          uint8_t              control_region_size,      
-                          NB_IoT_eNB_NPDCCH_t  *dlcch,            
-                          unsigned int         npdsch_data_subframe,        
-                          uint8_t              agr_level,
-                          uint8_t              ncce_index,
-                          unsigned int         subframe,
-                          unsigned short       NB_IoT_RB_ID);
-
-int dci_allocate_REs_in_RB_NB_IoT(LTE_DL_FRAME_PARMS  *frame_parms,
-                                  int32_t             **txdataF,
-                                  uint32_t            *jj,
-                                  uint32_t            symbol_offset,
-                                  uint8_t             *x0,
-                                  uint8_t             pilots,
-                                  uint8_t             pilot_shift,
-                                  int16_t             amp,
-                                  unsigned short      id_offset,
-                                  uint8_t             ncce_index,
-                                  uint8_t             agr_level,
-                                  uint32_t            *re_allocated);
-
-
-void dci_encoding_NB_IoT(uint8_t                  *a,
-                         NB_IoT_eNB_NPDCCH_t      *dlcch,                  
-                         uint8_t                  A,
-                         uint16_t                 G,              
-                         uint8_t                  ncce_index,
-                         uint8_t                  agr_level);
-
-
-void npdcch_scrambling_NB_IoT(LTE_DL_FRAME_PARMS     *frame_parms,
-                              NB_IoT_eNB_NPDCCH_t     *dlcch,     // Input data
-                              int                     G,          // Total number of bits to transmit in one subframe(case of DCI = G)
-                              uint8_t                 Ns,       //XXX we pass the subframe  // Slot number (0..19)
-                              uint8_t                 ncce_index,
-                              uint8_t                 agr_level); 
-
-
-int dlsch_modulation_NB_IoT(int32_t               **txdataF,
-                            int16_t               amp,
-                            LTE_DL_FRAME_PARMS    *frame_parms,
-                            uint8_t               control_region_size,      // control region size for LTE , values between 0..3, (0 for stand-alone / 1, 2 or 3 for in-band)
-                            NB_IoT_eNB_NDLSCH_t   *dlsch0,  //NB_IoT_eNB_NDLSCH_t
-                            int                   G,              // number of bits per subframe
-                            unsigned int          npdsch_data_subframe,     // subframe index of the data table of npdsch channel (G*Nsf)  , values are between 0..Nsf        
-                            unsigned int          subframe,
-                            unsigned short        NB_IoT_RB_ID);
-/*
-int dlsch_modulation_rar_NB_IoT(int32_t         **txdataF,
-                                int16_t         amp,
-                                LTE_DL_FRAME_PARMS      *frame_parms,
-                                uint8_t         control_region_size,      // control region size for LTE , values between 0..3, (0 for stand-alone / 1, 2 or 3 for in-band)
-                                NB_IoT_DL_eNB_HARQ_t      *dlsch0, //NB_IoT_eNB_NDLSCH_t
-                                int           G,              // number of bits per subframe
-                                unsigned int        npdsch_data_subframe,     // subframe index of the data table of npdsch channel (G*Nsf)  , values are between 0..Nsf        
-                                unsigned int        subframe,
-                                unsigned short      NB_IoT_RB_ID,
-                                uint8_t             option);
-*/
-int32_t dlsch_encoding_NB_IoT(unsigned char              *a,
-                              NB_IoT_eNB_NDLSCH_t        *dlsch, // NB_IoT_eNB_NDLSCH_t
-                              uint8_t                    Nsf,        // number of subframes required for npdsch pdu transmission calculated from Isf (3GPP spec table)
-                              unsigned int               G);         // G (number of available RE) is implicitly multiplied by 2 (since only QPSK modulation)
- 
 
 void get_pilots_position(uint8_t npusch_format,uint8_t  subcarrier_spacing,uint8_t *pilot_pos1,uint8_t *pilot_pos2,uint8_t *pilots_slot);
 

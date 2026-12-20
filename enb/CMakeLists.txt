@@ -224,17 +224,24 @@ add_custom_command(OUTPUT ${GEN}/messages_xml.h
   DEPENDS ${GEN}/messages.xml)
 
 # ---------------------------------------------------------------- núcleo propio en C++20 (nb/, junto a enb/)
-# Necesita gcc >= 10: en la cadena de 16.04 no se compila y el eNB se queda con el código heredado.
-# -ffast-math solo aquí y solo al compilar: al enlazar cambiaría el redondeo de todo el eNB.
-if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 10)
-  set(NB_NUCLEO ON)
-  list(APPEND NB_DEFINICIONES NB_NUCLEO)
-  list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul)
-  add_library(nb_phy STATIC ${OAI}/../nb/phy/ul/nb_ul.cpp)
-  set_target_properties(nb_phy PROPERTIES COMPILE_FLAGS
-    "-std=c++20 -O3 -march=haswell -ffast-math -fPIC -fvisibility=hidden -Wall -Wextra")
-  set(NB_NUCLEO_LIBS nb_phy stdc++)
+# Necesita gcc >= 10. La bajada ya no tiene versión heredada: la cadena de 16.04 (docker/e2, docker/referencia) solo
+# sirve para la referencia congelada de 8bb4c94.
+if(NOT CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 10)
+  message(FATAL_ERROR "nextGeNBIot necesita g++ >= 10: la bajada (nb/phy/dl) y la subida nueva son C++20")
 endif()
+set(NB_NUCLEO ON)
+list(APPEND NB_DEFINICIONES NB_NUCLEO)
+list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl)
+# Subida: -ffast-math solo aquí y solo al compilar; al enlazar cambiaría el redondeo de todo el eNB.
+add_library(nb_phy STATIC ${OAI}/../nb/phy/ul/nb_ul.cpp)
+set_target_properties(nb_phy PROPERTIES COMPILE_FLAGS
+  "-std=c++20 -O3 -march=haswell -ffast-math -fPIC -fvisibility=hidden -Wall -Wextra")
+# Bajada: sin -ffast-math ni contracción, o cambia algún bit de las tablas. Las mismas opciones que
+# tests/narrowcast/bajada.py
+add_library(nb_dl STATIC ${OAI}/../nb/phy/dl/nb_dl.cpp)
+set_target_properties(nb_dl PROPERTIES COMPILE_FLAGS
+  "-std=c++20 -O2 -ffp-contract=off -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
+set(NB_NUCLEO_LIBS nb_phy nb_dl stdc++)
 
 # ---------------------------------------------------------------- bibliotecas
 function(nb_biblioteca nombre)
@@ -313,24 +320,16 @@ nb_biblioteca(SCHED_LIB
   ${OAI}/openair1/SCHED/IF_Module_L1_primitives_NB_IoT.c
 )
 nb_biblioteca(PHY
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/npss_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/nsss_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/pilots_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_coding_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_modulation.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_modulation_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_demodulation.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_scrambling.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_scrambling_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/dci_tools.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/dci_tools_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/uci_tools.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/lte_mcs.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/lte_mcs_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/lte_Isc_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/npbch_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/SIB_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/dci_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/phich.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/pcfich.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/pucch.c
@@ -350,7 +349,6 @@ nb_biblioteca(PHY
   ${OAI}/openair1/PHY/MODULATION/beamforming.c
   ${OAI}/openair1/PHY/LTE_ESTIMATION/lte_sync_time.c
   ${OAI}/openair1/PHY/LTE_ESTIMATION/lte_ul_channel_estimation_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_REFSIG/lte_dl_cell_spec_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_REFSIG/lte_gold.c
   ${OAI}/openair1/PHY/LTE_REFSIG/lte_gold_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_REFSIG/lte_gold_mbsfn.c
@@ -359,7 +357,6 @@ nb_biblioteca(PHY
   ${OAI}/openair1/PHY/CODING/lte_segmentation.c
   ${OAI}/openair1/PHY/CODING/lte_segmentation_NB_IoT.c
   ${OAI}/openair1/PHY/CODING/ccoding_byte.c
-  ${OAI}/openair1/PHY/CODING/ccoding_byte_NB_IoT.c
   ${OAI}/openair1/PHY/CODING/ccoding_byte_lte.c
   ${OAI}/openair1/PHY/CODING/3gpplte_sse.c
   ${OAI}/openair1/PHY/CODING/crc_byte.c
@@ -368,7 +365,6 @@ nb_biblioteca(PHY
   ${OAI}/openair1/PHY/CODING/3gpplte_turbo_decoder_sse_16bit.c
   ${OAI}/openair1/PHY/CODING/3gpplte_turbo_decoder_avx2_16bit.c
   ${OAI}/openair1/PHY/CODING/lte_rate_matching.c
-  ${OAI}/openair1/PHY/CODING/lte_rate_matching_NB_IoT.c
   ${OAI}/openair1/PHY/CODING/viterbi.c
   ${OAI}/openair1/PHY/CODING/viterbi_lte.c
   ${OAI}/openair1/PHY/INIT/lte_init.c

@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9: fuera DCI_pdu. */
+/* Modificado para nextGeNBIot (2026-12): O9: fuera DCI_pdu; sin las tablas Gold de la bajada (nb/phy/dl). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -306,12 +306,7 @@ typedef struct PHY_VARS_eNB_s {
   LTE_eNB_UE_stats    *UE_stats_ptr[NUMBER_OF_UE_MAX];
 
 
-  /// cell-specific reference symbols
-  uint32_t         lte_gold_table[20][2][14];
-
-
-  /// cell-specific reference symbols
-  uint32_t         lte_gold_table_NB_IoT[20][2][14];
+  /* nextGeNBIot: las secuencias de NRS y CRS del eNB las guarda nb/phy/dl */
 
   /// UE-specific reference symbols (p=5), TM 7
   uint32_t         lte_gold_uespec_port5_table[NUMBER_OF_UE_MAX][20][38];

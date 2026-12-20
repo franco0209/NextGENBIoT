@@ -104,3 +104,25 @@ timeout 10 /tmp/sctp_loop
 Ambas familias pasaron dentro de un contenedor sin red externa. La prueba verifica la extracción del puerto en sockets reales. Queda pendiente una conexión S1 completa por IPv6.
 
 La regresión conjunta O13/O14 con el binario montado en el contenedor dio coincidencia bit a bit con O8 en 27 263 bloques de reposo, 27 260 de acceso, 27 260 de X300 simulada y 8 523 con desbordes. La recepción se recuperó dos veces. Ambos receptores recuperaron los 170 bloques limpios. En acceso se midieron 326 MiB y ninguna de las 71 876 subtramas superó 1 ms de reloj.
+
+## O15 — NSSS equivocada en uno de cada cuatro envíos con PCI 252–377
+
+**Estado: corregido con la bajada nueva (20-12-2026). No afecta a la celda de campo (PCI 0) ni a lo que emite el oráculo.** Base: [Medido] con `tests/narrowcast/bajada.py`.
+
+**Qué estaba mal.** `generate_sss_NB_IoT` elegía la tabla de la NSSS con un `switch` sobre q·4 + f, con q = ⌊PCI/126⌋ y f = (n_f/2) mod 4. El `case 11` (q = 2 y f = 3) no tenía `break` y caía en el 12. Con PCI 252–377, en las tramas con n_f mod 8 = 6 se mandaba la secuencia de q = 3 y f = 0. Un UE de esas celdas no encontraba la NSSS en uno de cada cuatro envíos: tardaba más en sincronizarse o veía otra celda.
+
+**Cómo se encontró.** Al comparar la bajada nueva con la de OAI en todas las celdas. De 4032 casos de NSSS (504 PCI y 8 tramas), los únicos distintos son los 252 de q = 2 y f = 3, todos ellos.
+
+**Qué se cambió.** La NSSS de `nb/phy/dl` se calcula con la fórmula de TS 36.211 10.2.7.2.1, con el producto de exponenciales de las tablas de OAI: los 266 112 valores de esas tablas salen iguales. La prueba admite esa diferencia y exige que aparezca en los 252 casos.
+
+## O16 — NPDCCH con más de 4 repeticiones: aleatorización sobre lo ya aleatorizado
+
+**Estado: encontrado, sin corregir (20-12-2026).** Base: [Leído].
+
+TS 36.211 10.2.5.4 vuelve a iniciar la secuencia cada 4 subtramas del NPDCCH y la aplica a los bits codificados. OAI la aplica encima de los bits ya aleatorizados, en el mismo búfer. Desde la quinta repetición, el UE recibe e ⊕ c₁ ⊕ c₂ en vez de e ⊕ c₂, y si las dos subtramas coinciden, e sin aleatorizar. El oráculo no lo ve: el acceso simulado usa R ≤ 4.
+
+Tampoco está bien el caso de dos DCI en la misma subtrama: las dos se codifican con el RNTI de la primera, en el mismo búfer, y se suman sobre los mismos elementos.
+
+La bajada nueva reproduce los dos defectos (`SIB_NB_IoT.c`, `generate_NPDCCH_NB_IoT`), porque la regla es no cambiar lo que se emite sin una comprobación. Para corregirlos hace falta el oráculo con R > 4 y que lo decodifique un UE (`npdsch_ue` de srsRAN o el SIM7000G).
+
+De paso: `dlsch_scrambling_Gen_NB_IoT` escribía hasta 32 bits más allá de `s_e` cuando el bloque ocupaba 10 subtramas de 320 bits (standalone). En la bajada nueva eso no ocurre.

@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT, y las tablas de la bajada de OAI (nb/phy/dl). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -52,7 +52,6 @@ extern NB_IoT_DL_FRAME_PARMS *nb_iot_frame_parms_g;
 //extern MAC_xface_NB_IoT *mac_xface_NB_IoT;
 
 
-extern short primary_synch_NB_IoT[264];
 /*
 extern short primary_synch1[144];
 extern short primary_synch2[144];
@@ -113,7 +112,6 @@ extern char eNB_functions[6][20];
 extern char eNB_timing[2][20];
 
 */
-extern int16_t unscrambling_lut_NB_IoT[65536*16];
 /*
 extern uint8_t scrambling_lut[65536*16];
 
