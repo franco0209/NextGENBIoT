@@ -1,0 +1,11 @@
+# Construcción
+/build/
+enb/cmake_targets/lte_build_oai/
+enb/cmake_targets/log/
+compile_commands.json
+
+# Capturas y oráculos grandes (pueden contener identificadores)
+*.iq
+*.raw
+*.pcap
+oraculo/

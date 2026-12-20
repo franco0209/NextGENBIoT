@@ -1,0 +1,6 @@
+.git
+oraculo
+build
+**/__pycache__
+*.iq
+*.pcap

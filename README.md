@@ -1,0 +1,47 @@
+# nextGeNBIot
+
+eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu actual, imagen liviana, configuración en un solo archivo y código limpio.
+
+**No parte de cero.** Parte del eNB que ya registró un módulo real: el fork de OpenAirInterface de Narrowcast-NB en el commit `8bb4c94`. Con él, el 16-12-2026, el SIM7000G se registró por radio física seis veces y entregó un datagrama UDP por CP-CIoT. La base es la rama `develop-nb-iot` de OAI, con O1–O7 y fix21 encima. Origen y licencia: [ORIGEN.md](ORIGEN.md).
+
+## Por qué un proyecto nuevo
+
+| Problema de la base actual | Qué hace nextGeNBIot |
+|---|---|
+| Solo compila en Ubuntu 16.04 | Pasar a Ubuntu 22.04, la misma base que Lain5G (E3) |
+| Imagen de ~5,3 GB con todo el entorno de compilación | Imagen en dos etapas: solo el binario y sus bibliotecas (E3) |
+| ~25 variables `OAI_NB_*` que activan arreglos, algunas leídas en rutas de tiempo real | Una configuración leída una vez, con los valores probados por defecto (E4) |
+| Árbol de OAI completo: simuladores, UE, otras tarjetas, documentos | Solo el eNB NB-IoT y el controlador USRP (E0 y E2) |
+| 9 de 23 sesiones del 16-12 cayeron por RX OVERFLOW con el X300 | Muestrear a 1,92 MS/s en standalone, 4 veces menos tráfico (E6, con validación en campo) |
+
+## Estado
+
+| Etapa | Estado |
+|---|---|
+| E0: importar `8bb4c94` y quitar documentación y datos sin uso | **Hecho**: 140 → 63 MB, sin cambiar código |
+| E1: construcción de referencia y oráculo DL | Herramientas listas y probadas sin OAI; falta ejecutarlas |
+| E2–E8 | Pendientes. Detalle y comprobaciones en el [plan](docs/plan.md) |
+
+Lo que funcionó, lo que falló y la configuración exacta de campo están en la [referencia](docs/referencia-campo.md). Es la vara con la que se mide cada cambio.
+
+## Estructura
+
+```
+enb/                       código del eNB (deriva de OAI; OAI Public License V1.0)
+config/enb.fix21.conf.tmpl configuración del eNB usada en campo el 16-12 (de Narrowcast-NB)
+docker/referencia/         construcción de referencia de 8bb4c94 (E1): la vara de medir
+tools/radio-falsa/         radio falsa que graba la huella de cada subtrama transmitida
+tools/comparar_dl.py       compara dos capturas bit a bit (oráculo DL)
+tools/lista_compilada.py   lista exacta de archivos y macros que compila la referencia (para E2)
+tools/e1-*.sh              ejecutan E1: construir la referencia y grabar el oráculo DL
+tests/                     pruebas de las herramientas (python3 tests/test_herramientas.py)
+docs/plan.md               etapas y cómo se comprueba cada una
+docs/referencia-campo.md   lo que funcionó y lo que no (16-12-2026)
+ORIGEN.md                  de dónde viene el código y qué se quitó
+```
+
+## Reglas
+
+- Cada cambio se compara sin radio con la referencia (banda base DL bit a bit, IQ de subida grabadas, registro con la radio falsa) antes de llevarlo al aire.
+- Las pruebas al aire solo con autorización vigente y según las reglas de emisión de Narrowcast-NB.
+- La licencia de `enb/` es la OAI Public License V1.0 (`enb/LICENSE`, `enb/NOTICE.txt`). Cada archivo modificado lo indica en su cabecera.
