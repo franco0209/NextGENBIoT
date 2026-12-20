@@ -1,4 +1,5 @@
 # Modified for Narrowcast-NB (2026): this file differs from OAI develop-nb-iot 677bbab. See git log.
+# Modified for nextGeNBIot (2026): ported to Python 3 (also runs on Python 3.5); same generated code.
 import re, os, sys, string
 import datetime
 import getopt
@@ -26,11 +27,11 @@ def printFail(string):
     sys.stderr.write(FAIL + string + ENDC + "\n")
 
 def printWarning(string):
-    print WARN + string + ENDC
+    print(WARN + string + ENDC)
 
 def printDebug(string):
     if verbosity > 0:
-        print string
+        print(string)
 
 def outputHeaderToFile(f, filename):
     now = datetime.datetime.now()
@@ -78,7 +79,7 @@ def lowerFirstCamelWord(word):
         return lowered
 
     for c in swapped:
-        if c in string.lowercase:
+        if c in string.ascii_lowercase:
             newstr += c
             idx    += 1
         else:
@@ -91,13 +92,13 @@ def lowerFirstCamelWord(word):
     return newstr
 
 def usage():
-    print "Python parser for asn1 v%s" % (version)
-    print "Usage: python asn1tostruct.py [options]"
-    print "Available options:"
-    print "-d        Enable script debug"
-    print "-f [file] Input file to parse"
-    print "-o [dir]  Output files to given directory"
-    print "-h        Print this help and return"
+    print("Python parser for asn1 v%s" % (version))
+    print("Usage: python3 asn1tostruct.py [options]")
+    print("Available options:")
+    print("-d        Enable script debug")
+    print("-f [file] Input file to parse")
+    print("-o [dir]  Output files to given directory")
+    print("-h        Print this help and return")
 
 try:
     opts, args = getopt.getopt(sys.argv[1:], "df:ho:", ["debug", "file", "help", "outdir"])
@@ -164,7 +165,7 @@ outputHeaderToFile(f, filename)
 f.write("#include \"%s_common.h\"\n\n" % (fileprefix))
 f.write("#ifndef %s_IES_DEFS_H_\n#define %s_IES_DEFS_H_\n\n" % (fileprefix.upper(), fileprefix.upper()))
 f.write("/* Define the version of script used to generate this file */\n")
-f.write("#define %s_SCRIPT_VERSION (%s)\n\n" % (fileprefix.upper(), re.sub('\.', '', version)))
+f.write("#define %s_SCRIPT_VERSION (%s)\n\n" % (fileprefix.upper(), re.sub(r'\.', '', version)))
 
 for key in iesDefs:
 
@@ -223,8 +224,7 @@ f.write("    %s_Criticality_t   criticality;\n" % (fileprefix_first_upper))
 f.write("    uint8_t            direction;\n")
 f.write("    union {\n")
 
-messageList = iesDefs.keys()
-messageList.sort()
+messageList = sorted(iesDefs.keys())
 for message in messageList:
     if message in ieofielist.values():
         continue
