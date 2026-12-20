@@ -121,8 +121,38 @@ La regresión conjunta O13/O14 con el binario montado en el contenedor dio coinc
 
 TS 36.211 10.2.5.4 vuelve a iniciar la secuencia cada 4 subtramas del NPDCCH y la aplica a los bits codificados. OAI la aplica encima de los bits ya aleatorizados, en el mismo búfer. Desde la quinta repetición, el UE recibe e ⊕ c₁ ⊕ c₂ en vez de e ⊕ c₂, y si las dos subtramas coinciden, e sin aleatorizar. El oráculo no lo ve: el acceso simulado usa R ≤ 4.
 
-Tampoco está bien el caso de dos DCI en la misma subtrama: las dos se codifican con el RNTI de la primera, en el mismo búfer, y se suman sobre los mismos elementos.
+El MAC siempre pide el hueco 0 del NPDCCH (`ncce_index = 0`, `output_handler_NB_IoT.c`). Por eso la máquina de estados nueva tiene un solo hueco: una DCI nueva sustituye a la que se esté repitiendo, como pasaba en OAI. El caso de dos DCI sumadas que describía antes esta sección no puede darse.
 
-La bajada nueva reproduce los dos defectos (`SIB_NB_IoT.c`, `generate_NPDCCH_NB_IoT`), porque la regla es no cambiar lo que se emite sin una comprobación. Para corregirlos hace falta el oráculo con R > 4 y que lo decodifique un UE (`npdsch_ue` de srsRAN o el SIM7000G).
+La bajada nueva reproduce el defecto (`nb/phy/dl/transmisor.hpp`), porque la regla es no cambiar lo que se emite sin una comprobación. Para corregirlo hace falta el oráculo con R > 4 y que lo decodifique un UE (`npdsch_ue` de srsRAN o el SIM7000G).
 
 De paso: `dlsch_scrambling_Gen_NB_IoT` escribía hasta 32 bits más allá de `s_e` cuando el bloque ocupaba 10 subtramas de 320 bits (standalone). En la bajada nueva eso no ocurre.
+
+## O17 — SIB1-NB sin codificar cuando su primera trama no es la 0 ni la 1
+
+**Estado: corregido con la máquina de estados nueva (20-12-2026). No afecta a la celda de campo (PCI 0).** Base: [Medido] con `tests/narrowcast/planificador.py` y `nb/pruebas/transmisor.cpp`.
+
+**Qué estaba mal.** TS 36.213 16.4.1.3 hace empezar cada repetición del SIB1-NB en la trama 0, 16, 32 o 48 según la PCI (4 repeticiones) o en la 0 o la 16 (8 repeticiones). `generate_SIB1` mandaba bien esas subtramas, pero solo codificaba el SIB1 si `trama % periodo` valía 0 o 1. Con 4 repeticiones y PCI mod 4 ≠ 0, o con 8 repeticiones y PCI impar, **nunca lo codificaba**: mandaba en su lugar el búfer de una codificación anterior, o ceros. Un UE de esas celdas no podía leer el SIB1 ni registrarse.
+
+**Cómo se encontró.** Al leer la máquina de estados para pasarla a `nb/phy/dl`. Lo confirmó el banco: en esas celdas la huella del SIB1 de OAI es la misma con cualquier tamaño y contenido del SIB1.
+
+**Qué se cambió.** El SIB1 se codifica en la primera trama de cada repetición (`transmisor.hpp`, `enviar_sib1`). Lo comprueba `nb/pruebas/transmisor.cpp`: en las 504 PCI, los 12 valores de schedulingInfoSIB1 y los dos modos, cada una de las 337 643 subtramas de SIB1 lleva su parte del bloque codificado en la primera trama de su repetición, y ninguna otra subtrama 4 lleva SIB1. Con la regla de OAI fallan 148 995.
+
+## O18 — NPDSCH con R > 4 y más de una subtrama: se corta tras 4 subtramas
+
+**Estado: encontrado, sin corregir (20-12-2026).** Base: [Leído].
+
+Con R > 4, `generate_NDLSCH_NB_IoT` debía pasar a la siguiente subtrama del bloque tras cada 4 repeticiones y volver a empezar al terminar el bloque. Pero la rama que termina la transmisión cubre también el caso de que aún queden subtramas, así que con N_SF > 1 todo acaba tras las 4 primeras. El MAC tiene reservadas N_SF · R subtramas que se quedan vacías, y el UE no puede decodificar. La máquina de estados nueva lo reproduce. El oráculo y el acceso simulado usan R ≤ 4. Se corrige con una comprobación del orden de TS 36.211 10.2.3 y un acceso con R > 4.
+
+## O19 — DCI con R = 0: el NPDCCH se repite para siempre
+
+**Estado: distinto en la bajada nueva (20-12-2026); el MAC no lo provoca.** Base: [Leído].
+
+`DCIrep_to_real_rep` da R = 0 para combinaciones que no existen, por ejemplo DCIRep = 3 con Rmax = 4. En OAI el contador, sin signo, daba la vuelta y el NPDCCH se mandaba en cada subtrama libre hasta la siguiente DCI. La bajada nueva no manda una DCI con R = 0.
+
+## O20 — Una DCI de RAR nueva cambia el RNTI del RAR que aún se está mandando
+
+**Estado: encontrado, reproducido en la bajada nueva (20-12-2026).** Base: [Medido] con `tests/narrowcast/planificador.py`.
+
+`generate_eNB_dlsch_params_NB_IoT` escribe el RNTI de cada DCI de RAR en la estructura del RAR, aunque haya otro en curso. Las aleatorizaciones siguientes de ese RAR, cada 4 repeticiones, usan el RNTI nuevo, así que el UE del primer RAR deja de poder decodificarlo. La bajada nueva lo reproduce con `nb_dl_npdsch_rnti` para seguir idéntica a OAI.
+
+**Otros dos defectos de la máquina de estados de OAI, corregidos de paso:** un SIB2/3 sin contenido que llegaba antes de su primera subtrama, o un MIB nulo en una trama múltiplo de 64, hacían que la capa física leyera un puntero nulo y el eNB se cayera. El propio código del MAC avisa de que puede mandar el SIB2/3 sin contenido. Ahora no se codifica lo que no hay.

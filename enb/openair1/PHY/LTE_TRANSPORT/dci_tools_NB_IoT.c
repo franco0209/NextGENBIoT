@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md); las DCI van a nb/phy/dl. */
 #include <stdlib.h> /* getenv: patch16 */
 /* Modified for Narrowcast-NB (2026-12): use the announced Rmax for the RAR DCI. */
 /*
@@ -38,6 +38,7 @@
 #include "PHY/LTE_TRANSPORT/dlsch_tbs_full_NB_IoT.h"
 
 #include "PHY/defs_NB_IoT.h"
+#include "nb_dl.h"
 
 // The table at 36.213 Table 16.4.1.3-1 map the Isf (DCI param) to the number of subframes (Nsf)
 int resource_to_subframe[8] = {1,2,3,4,5,6,8,10};
@@ -194,7 +195,7 @@ int generate_eNB_ulsch_params_from_dci_NB_IoT(PHY_VARS_eNB            *eNB,
      * ISF = ResAssign
      */
 
-    ndlcch->counter_repetition_number[ncce_index] = DCIrep_to_real_rep(DCIRep,4);//Rmax set to 4 at the moment, need to check the configuation for setting it
+    nb_dl_dci(rnti, DCI_flip, ndlcch->A[ncce_index], ndlcch->dci_repetitions[ncce_index]);   /* nextGeNBIot: a nb/phy/dl */
 
     LOG_I(PHY,"DCI packing for N0 done \n");
     return(0);
@@ -315,7 +316,7 @@ int generate_eNB_dlsch_params_from_dci_NB_IoT(PHY_VARS_eNB      *eNB,
 
     ndlcch->TBS[ncce_index]      = TBStable_NB_IoT[mcs][ResAssign];
     //ndlcch->subframe[ncce_index] = subframe;
-    ndlcch->counter_repetition_number[ncce_index] = DCIrep_to_real_rep(DCIRep,nbiot_ra_npdcch_rmax); //Rmax set to 4 at the moment, need to check the configuation for setting it
+    nb_dl_dci(rnti, DCI_flip, ndlcch->A[ncce_index], ndlcch->dci_repetitions[ncce_index]);   /* nextGeNBIot: a nb/phy/dl */
 
 
     LOG_I(PHY,"DCI packing for N1RAR done \n");
@@ -382,7 +383,7 @@ int generate_eNB_dlsch_params_from_dci_NB_IoT(PHY_VARS_eNB      *eNB,
       printf("%d ",DCI_flip[i]);
     printf("\n");
 
-    ndlcch->counter_repetition_number[ncce_index] = DCIrep_to_real_rep(DCIRep,nbiot_dcin1_rmax);          ////??????? should be repalce by the value in spec table 16.6-3, check also Rmax
+    nb_dl_dci(rnti, DCI_flip, ndlcch->A[ncce_index], ndlcch->dci_repetitions[ncce_index]);   /* nextGeNBIot: a nb/phy/dl */
     //}
     //ndlcch->frame[ncce_index]    = frame;
     //ndlcch->subframe[ncce_index] = subframe;

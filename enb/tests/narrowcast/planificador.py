@@ -4,7 +4,8 @@ Ejecutar desde el directorio de compilación del eNB. --grabar escribe las huell
 ejecutan a la vez; tarda alrededor de un minuto.
 
 Diferencia admitida: O17 (docs/correcciones.md). OAI no codificaba el SIB1 cuando su primera trama no es la 0 ni la 1
-(4 repeticiones con PCI mod 4 != 0, 8 repeticiones con PCI impar): en esas celdas la huella del SIB1 tiene que cambiar.
+(4 repeticiones con PCI mod 4 != 0, 8 repeticiones con PCI impar): en esas celdas, y en la siguiente del mismo proceso,
+la huella del SIB1 tiene que cambiar. La del resto, nunca.
 """
 from pathlib import Path
 import argparse
@@ -25,9 +26,15 @@ parser.add_argument("--grabar", action="store_true")
 args = parser.parse_args()
 
 
-def o17(pci, info):
+def o17_solo(pci, info):
     rep = (4, 8, 16)[info % 3]
     return (rep == 4 and pci % 4 != 0) or (rep == 8 and pci % 2 == 1)
+
+
+def o17(pci, info):
+    # También el schedulingInfoSIB1 siguiente: hasta su primera codificación se manda el SIB1 que quedaba, que con OAI
+    # era el de antes del anterior y ahora es el del anterior
+    return o17_solo(pci, info) or (info > 0 and o17_solo(pci, info - 1))
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -74,7 +81,7 @@ for l in lineas:
     pci, info = int(clave[0]), int(clave[4])
     if resto != e_resto or (sib1 != e_sib1) != o17(pci, info):
         mal += 1
-        if mal <= 10:
+        if mal <= int(os.environ.get("PLANIFICADOR_MAX", "10")):
             print("distinta", " ".join(clave), "SIB1" if sib1 != e_sib1 else "", "resto" if resto != e_resto else "")
     cambiadas += sib1 != e_sib1
 if mal or len(lineas) != len(esperadas):

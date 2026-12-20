@@ -73,6 +73,7 @@ int __wrap_main(int argc, char **argv)
   const int pci = atoi(argv[1]), modo = atoi(argv[2]), crs = atoi(argv[3]), rel = atoi(argv[4]);
   signal(SIGSEGV, caida);
   FILE *salida = fdopen(dup(1), "w");
+  FILE *traza = getenv("PLANIFICADOR_TRAZA") ? salida : NULL;   /* una línea por subtrama, para depurar */
   if (!freopen("/dev/null", "w", stdout)) return 2;   /* OAI escribe mucho con printf */
   logInit();
   set_comp_log(PHY, LOG_ERR, LOG_LOW, 1);
@@ -148,6 +149,7 @@ int __wrap_main(int argc, char **argv)
         /* OAI lee un SIB2/3 nulo si llega antes de su primera subtrama y se cae: el nulo, solo lejos del anterior */
         const int nulo = azar() % 10 == 0 && k - ultimo_sib23 > 60;
         handle_nfapi_dlsch_pdu_NB_IoT(eNB, &proc, &pdu, nulo ? NULL : sib23);
+        if (traza) fprintf(traza, "ev %d sib23 nulo=%d tbs=%d nsf=%d\n", k, nulo, pdu.ndlsch_pdu.ndlsch_pdu_rel13.length, pdu.ndlsch_pdu.ndlsch_pdu_rel13.number_of_subframes_for_resource_assignment);
         if (!nulo) ultimo_sib23 = k;
       }
       if (azar() % 40 == 0) {   /* una DCI: RAR, datos o subida */
@@ -168,6 +170,7 @@ int __wrap_main(int argc, char **argv)
           /* Rmax 16 para el RAR y los datos con rnti_type 0, 4 para los demás: R = 0 no lo manda el MAC (O19) */
           d->dci_subframe_repetition_number = azar() % (d->rnti_type == 2 ? 3 : 4);
           generate_eNB_dlsch_params_NB_IoT(eNB, &proc, &pdu);
+          if (traza) fprintf(traza, "ev %d dci clase=%d rnti=%d tipo=%d rep=%d\n", k, clase, d->rnti, d->rnti_type, d->dci_subframe_repetition_number);
           if (pendientes < 64) {   /* el NPDSCH llega unas subtramas después, como lo programa el MAC */
             pendiente_t *p = &cola[pendientes++];
             memset(p, 0, sizeof *p);
@@ -199,6 +202,7 @@ int __wrap_main(int argc, char **argv)
           d->new_data_indicator = azar() % 2;
           d->dci_subframe_repetition_number = azar() % 3;   /* Rmax 4 */
           generate_eNB_ulsch_params_NB_IoT(eNB, &proc, &ul);
+          if (traza) fprintf(traza, "ev %d dci0 rnti=%d rep=%d\n", k, d->rnti, d->dci_subframe_repetition_number);
         }
       }
       for (int i = 0; i < pendientes;) {
@@ -206,9 +210,16 @@ int __wrap_main(int argc, char **argv)
         if (p->cuando != k) { i++; continue; }
         const int es_rar = p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.rnti == eNB->ndlsch_RAR->rnti;
         if (es_rar || eNB->ndlsch[0]) handle_nfapi_dlsch_pdu_NB_IoT(eNB, &proc, &p->pdu, p->sdu);
+        if (traza) fprintf(traza, "ev %d npdsch rar=%d es_rar=%d rnti=%d rep=%d nsf=%d tbs=%d\n", k, p->rar, es_rar, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.rnti, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.repetition_number, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.number_of_subframes_for_resource_assignment, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.length);
         cola[i] = cola[--pendientes];
       }
       phy_procedures_eNB_TX(eNB, &proc, no_relay, NULL, 0, 0);
+      if (traza) {
+        uint64_t hs = 1469598103934665603ull;
+        sumar(&hs, &antenas[0][sf * 14 * n], 14 * n * sizeof(int32_t));
+        fprintf(traza, "sf %d %d %d %d %016llx %d\n", info, k, trama, sf, (unsigned long long)hs,
+                eNB->ulsch_NB_IoT[0]->harq_process->subcarrier_spacing);
+      }
       uint64_t *h = es_sib1(pci, info, trama, sf) ? &h_sib1 : &h_resto;
       sumar(h, &antenas[0][sf * 14 * n], 14 * n * sizeof(int32_t));
       sumar(&h_resto, &eNB->ulsch_NB_IoT[0]->harq_process->subcarrier_spacing, 1);

@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): las órdenes de bajada van a nb/phy/dl. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -32,6 +33,7 @@
 //#include "PHY/LTE_TRANSPORT/dlsch_tbs_full_NB_IoT.h"
 
 #include "openair2/PHY_INTERFACE/IF_Module_NB_IoT.h"
+#include "nb_dl.h"
 #include "../SCHED/IF_Module_L1_primitives_NB_IoT.h"
 //#include "../SCHED/defs.h"
 #include "../SCHED/defs_NB_IoT.h"
@@ -112,6 +114,7 @@ void handle_nfapi_dlsch_pdu_NB_IoT(PHY_VARS_eNB *eNB,
 		
         //LOG_I(PHY,"A NB-handle_nfapi_dlsch_pdu_NB_IoT SIB1\n");
         ndlsch_harq->TBS = TBStable_NB_IoT_SIB1[rel13->repetition_number];
+        nb_dl_sib1(sdu, ndlsch_harq->TBS, rel13->repetition_number);   /* nextGeNBIot: la bajada es nb/phy/dl */
 
 
 
@@ -153,15 +156,13 @@ void handle_nfapi_dlsch_pdu_NB_IoT(PHY_VARS_eNB *eNB,
 			ndlsch_harq23->TBS = rel13->length;
 			//LOG_I(PHY,"A content_sib23:%d\n",sdu);
 			ndlsch23->resource_assignment = rel13->number_of_subframes_for_resource_assignment;//value 2 or 8
-			ndlsch23->counter_repetition_number = rel13->number_of_subframes_for_resource_assignment;
-            ndlsch23->counter_current_sf_repetition   = 0;
-		    ndlsch23->pointer_to_subframe             = 0;
 			//SI information in reality have no feedback (so there is no retransmission from the HARQ view point since no sck and nack)
 	        //  ndlsch_harq->frame = frame;
 	        //  ndlsch_harq->subframe = subframe;
 
 			ndlsch23->nrs_antenna_ports = rel13->nrs_antenna_ports_assumed_by_the_ue;
 			ndlsch23->scrambling_sequence_intialization = rel13->scrambling_sequence_initialization_cinit;
+			nb_dl_sib23(sdu, rel13->length, rel13->number_of_subframes_for_resource_assignment);
 		}
 		else
 		{
@@ -170,6 +171,7 @@ void handle_nfapi_dlsch_pdu_NB_IoT(PHY_VARS_eNB *eNB,
 			//ndlsch_harq->pdu = NULL;
 			//LOG_I(PHY,"sib23=NULL\n");
 			ndlsch_harq23->pdu = NULL;
+			nb_dl_sib23(NULL, 0, 0);   /* sigue lo ya codificado, si lo hay */
 			
 
 		}
@@ -191,7 +193,6 @@ void handle_nfapi_dlsch_pdu_NB_IoT(PHY_VARS_eNB *eNB,
 	  {
 		  
 		  eNB->ndlsch_RAR->active 					= 1;
-		  eNB->ndlsch_RAR->active_msg2              = 1;       /// activated only when NPDSCH is transmitting msg2
 
 		  eNB->ndlsch_RAR->rnti 					= rel13->rnti;
 		  eNB->ndlsch_RAR->npdsch_start_symbol 		= rel13->start_symbol;  
@@ -203,12 +204,11 @@ void handle_nfapi_dlsch_pdu_NB_IoT(PHY_VARS_eNB *eNB,
 
   		  eNB->ndlsch_RAR->number_of_subframes_for_resource_assignment   = rel13->number_of_subframes_for_resource_assignment; // for NDLSCH //table 16.4.1.3-1 // TS 36.213
 
-		  eNB->ndlsch_RAR->counter_repetition_number       = Irep_to_Nrep_x[rel13->repetition_number];
-		  eNB->ndlsch_RAR->counter_current_sf_repetition   = 0;
-		  eNB->ndlsch_RAR->pointer_to_subframe             = 0;
 		  //printf("number of subframe : %d, Rep of subframe : %d\n",eNB->ndlsch_RAR->number_of_subframes_for_resource_assignment,eNB->ndlsch_RAR->counter_repetition_number);
 		  eNB->ndlsch_RAR->harq_process->TBS               = rel13->length;
-		  eNB->ndlsch_RAR->harq_process->pdu 		       = sdu;
+		  eNB->ndlsch_RAR->harq_process->pdu 		       = sdu;   /* también para el espaciado del Msg3 */
+		  nb_dl_npdsch(NB_DL_RAR, rel13->rnti, sdu, rel13->length, rel13->number_of_subframes_for_resource_assignment,
+		               Irep_to_Nrep_x[rel13->repetition_number]);
 	  }
 	  else
 	  { //this for ue data
@@ -237,12 +237,11 @@ void handle_nfapi_dlsch_pdu_NB_IoT(PHY_VARS_eNB *eNB,
 
   		  ndlsch->number_of_subframes_for_resource_assignment   = rel13->number_of_subframes_for_resource_assignment; // for NDLSCH //table 16.4.1.3-1 // TS 36.213
 
-		  ndlsch->counter_repetition_number       = Irep_to_Nrep_x[rel13->repetition_number];
-		  ndlsch->counter_current_sf_repetition   = 0;
-		  ndlsch->pointer_to_subframe             = 0;
           
           ndlsch_harq->TBS  = rel13->length;
 		  ndlsch_harq->pdu  = sdu;
+		  nb_dl_npdsch(NB_DL_DATOS, rel13->rnti, sdu, rel13->length, rel13->number_of_subframes_for_resource_assignment,
+		               Irep_to_Nrep_x[rel13->repetition_number]);
 	  }
 
   }

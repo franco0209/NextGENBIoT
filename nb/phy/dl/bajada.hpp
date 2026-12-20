@@ -86,10 +86,11 @@ class bajada {
     }
   }
 
-  // NPBCH (TS 36.212 6.4.1 y TS 36.211 10.2.4): el MIB se codifica cada 64 tramas en 1600 bits; cada trama manda 200
-  void npbch(prb &g, const uint8_t mib[5], int trama, bool rel13_5) {
+  // NPBCH (TS 36.212 6.4.1 y TS 36.211 10.2.4): el MIB se codifica cada 64 tramas en 1600 bits; cada trama manda 200.
+  // Sin MIB (nulo) se sigue mandando el último codificado
+  void npbch(prb &g, const uint8_t *mib, int trama, bool rel13_5) {
     const int t64 = trama % 64;
-    if (t64 == 0) {
+    if (t64 == 0 && mib) {
       std::array<uint8_t, 50> c;
       for (int i = 0; i < 34; i++) c[size_t(i)] = (mib[i / 8] >> (7 - i % 8)) & 1;
       const uint32_t r = crc16(std::span<const uint8_t>(c.data(), 34));     // máscara de una antena: 0

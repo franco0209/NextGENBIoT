@@ -98,7 +98,7 @@ void comparar(const void *nuevo, [[maybe_unused]] const void *ref, size_t n, [[m
 
 void configurar(int pci, int modo, int n_rb, int prb, int escala) {
   const auto &a = de(n_rb);
-  const nb_dl_celda_t c{pci, modo, AMP, n_rb, prb, a.fft, a.cp0, a.cp, escala};
+  const nb_dl_celda_t c{pci, modo, AMP, n_rb, prb, a.fft, a.cp0, a.cp, escala, 0, 0};
   if (nb_dl_configurar(&c)) { std::printf("configuración rechazada\n"); std::exit(1); }
 #ifndef SIN_OAI
   ref_configurar(pci, n_rb, prb);

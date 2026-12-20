@@ -1,5 +1,5 @@
 /* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT y de las tablas de la
- * bajada de OAI (nb/phy/dl). */
+ * bajada de OAI (nb/phy/dl), que se configura al iniciar el PHY. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -49,6 +49,7 @@
 #include "assertions.h"
 #include <math.h>
 #include "PHY/LTE_REFSIG/defs.h"
+#include "SCHED/defs_NB_IoT.h"
 
 extern uint16_t prach_root_sequence_map0_3[838];
 extern uint16_t prach_root_sequence_map4[138];
@@ -904,7 +905,8 @@ int phy_init_lte_eNB(PHY_VARS_eNB *eNB,
   LOG_D(PHY,"[MSC_NEW][FRAME 00000][PHY_eNB][MOD %02"PRIu8"][]\n", eNB->Mod_id);
 
   if (eNB->node_function != NGFI_RRU_IF4p5) {
-    /* nextGeNBIot: las secuencias de NRS y CRS las calcula nb/phy/dl al configurar la celda */
+    /* nextGeNBIot: la bajada (nb/phy/dl) se configura aquí, con la celda ya leída, y no en la primera subtrama */
+    nb_bajada_configurar(eNB);
     generate_pcfich_reg_mapping(fp);
     generate_phich_reg_mapping(fp);
 

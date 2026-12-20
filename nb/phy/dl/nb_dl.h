@@ -23,19 +23,47 @@ typedef struct {
   int n_rb, prb;      /* rejilla LTE: ancho de banda en PRB e índice del PRB ancla */
   int fft, cp0, cp;   /* muestras por símbolo y de los prefijos (primer símbolo de cada ranura y los demás) */
   int escala;         /* desplazamiento a la izquierda tras el giro, 0..5 (+6 dB por paso), con saturación */
+  int rel13_5;        /* aleatorización de Rel-13.5 en el NPBCH y en los SIB */
+  int crs_lte;        /* CRS de LTE del puerto 0 en el PRB ancla (solo in-band) */
 } nb_dl_celda_t;
 
-/* Prepara las tablas de la celda. Devuelve 0, o -1 si algún parámetro no vale. Llamar antes que lo demás */
+/* Prepara las tablas de la celda y vacía la máquina de estados. Devuelve 0, o -1 si algún parámetro no vale. Llamar
+ * antes que lo demás, al iniciar el PHY */
 int nb_dl_configurar(const nb_dl_celda_t *c);
+int nb_dl_configurada(void);
+
+/* ---- Máquina de estados (transmisor.hpp): las órdenes del MAC y una llamada por subtrama. Los punteros tienen que
+ * seguir valiendo mientras dure la transmisión: se leen al codificar, como en OAI. Un solo hilo. */
+enum { NB_DL_RAR = 0, NB_DL_DATOS = 1 };   /* los dos NPDSCH: RAR (Msg2) y datos del UE (Msg4 incluido) */
+#define NB_DL_HECHO_RAR 1
+
+/* SIB1-NB: tbs en bits; scheduling_info es schedulingInfoSIB1 del MIB (0..11) */
+void nb_dl_sib1(const uint8_t *pdu, int tbs, int scheduling_info);
+/* SIB2/3-NB: nsf subtramas (2 u 8). Con pdu nulo solo se olvida el contenido */
+void nb_dl_sib23(const uint8_t *pdu, int tbs, int nsf);
+/* DCI (N0, N1 o N1 de RAR) con agregación 2: bits de la DCI, el RNTI que enmascara el CRC y R repeticiones */
+void nb_dl_dci(uint16_t rnti, const uint8_t *pdu, int bits, int repeticiones);
+/* NPDSCH: nsf subtramas por bloque y repeticiones; empieza en la próxima subtrama libre */
+void nb_dl_npdsch(int canal, uint16_t rnti, const uint8_t *pdu, int tbs, int nsf, int repeticiones);
+void nb_dl_npdsch_cancelar(int canal);
+/* Cambia el RNTI con el que se aleatoriza el NPDSCH en curso. Como en OAI: una DCI de RAR nueva cambia el del RAR que
+ * aún se está mandando (O20) */
+void nb_dl_npdsch_rnti(int canal, uint16_t rnti);
+/* Arma la subtrama sf de la trama con lo que toque (NPSS, NSSS, NPBCH con el MIB que haya, SIB, NPDCCH, NPDSCH, NRS y
+ * CRS de LTE) y la coloca en la rejilla LTE de esa subtrama. Devuelve NB_DL_HECHO_RAR si el RAR estaba en curso y
+ * le tocaba la subtrama, o -1 sin configurar */
+int nb_dl_subtrama(int trama, int sf, const uint8_t *mib, int32_t *lte);
+
+/* ---- Piezas sueltas (las usa la máquina de estados; aquí, para las pruebas) */
 
 void nb_dl_npss(nb_dl_prb_t *g);                       /* subtrama 5 */
 void nb_dl_nsss(nb_dl_prb_t *g, int trama);            /* subtrama 9 de las tramas pares */
 void nb_dl_nrs(nb_dl_prb_t *g, int sf);                /* NRS del puerto 2000 en los símbolos 5, 6, 12 y 13 */
 void nb_dl_crs_lte(nb_dl_prb_t *g, int sf, int solo_simbolo0);   /* CRS de LTE del puerto 0, dentro del PRB ancla */
 
-/* MIB-NB: 34 bits en 5 bytes, el primero en el bit más significativo. Si trama % 64 == 0 codifica el MIB; manda el
- * bloque (trama % 64) / 8 del último codificado. rel13_5: aleatorización por símbolo de Rel-13.5 (TS 36.211 10.2.4.4) */
-void nb_dl_npbch(nb_dl_prb_t *g, const uint8_t mib[5], int trama, int rel13_5);
+/* MIB-NB: 34 bits en 5 bytes, el primero en el bit más significativo. Si trama % 64 == 0 (y mib no es nulo) codifica el
+ * MIB; manda el bloque (trama % 64) / 8 del último codificado. rel13_5: aleatorización por símbolo de Rel-13.5 */
+void nb_dl_npbch(nb_dl_prb_t *g, const uint8_t *mib, int trama, int rel13_5);
 
 /* NPDSCH: CRC24A, código convolucional y adaptación de tasa a n bits */
 void nb_dl_codificar_npdsch(const uint8_t *tb, int bytes, uint8_t *e, int n);

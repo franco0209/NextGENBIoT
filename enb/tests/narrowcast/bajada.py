@@ -41,7 +41,14 @@ with tempfile.TemporaryDirectory() as tmp:
     tmp.mkdir(parents=True, exist_ok=True)
     exe = tmp / "bajada"
     dl_o = tmp / "nb_dl.o"
-    subprocess.run(["g++", *OPCIONES_DL, "-c", str(dl / "nb_dl.cpp"), "-o", str(dl_o)], check=True)
+    # Desde la compilación del eNB, con las opciones con las que se enlaza en lte-softmodem
+    opciones = OPCIONES_DL
+    if Path("compile_commands.json").exists():
+        for c in json.loads(Path("compile_commands.json").read_text()):
+            if c["file"].endswith("/nb/phy/dl/nb_dl.cpp"):
+                opciones = [a for a in shlex.split(c["command"])[1:] if a.startswith(("-std", "-O", "-f", "-m", "-W", "-D"))]
+                print("opciones de nb_dl.cpp en el eNB:", " ".join(opciones))
+    subprocess.run(["g++", *opciones, "-c", str(dl / "nb_dl.cpp"), "-o", str(dl_o)], check=True)
     prueba_o = tmp / "bajada.o"
     subprocess.run(["g++", "-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror", "-I", str(dl),
                     *([] if con_oai else ["-DSIN_OAI"]), "-c", str(aqui / "bajada.cpp"), "-o", str(prueba_o)], check=True)
@@ -62,8 +69,13 @@ with tempfile.TemporaryDirectory() as tmp:
                        check=True)
     else:
         subprocess.run(["g++", str(prueba_o), str(dl_o), "-o", str(exe)], check=True)
+    # El SIB1 de la máquina de estados en todas las celdas (O17): sin OAI, contra la especificación
+    transmisor = tmp / "transmisor"
+    subprocess.run(["g++", *OPCIONES_DL, str(enb.parent / "nb" / "pruebas" / "transmisor.cpp"), str(dl_o), "-o",
+                    str(transmisor)], check=True)
     # Los grupos son independientes (cada uno con su semilla): se ejecutan a la vez
-    procesos = []
+    procesos = [("transmisor", subprocess.Popen([str(transmisor)], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                                text=True))]
     for grupo in GRUPOS:
         while sum(p.poll() is None for _, p in procesos) >= (os.cpu_count() or 1):
             time.sleep(0.05)
@@ -72,7 +84,8 @@ with tempfile.TemporaryDirectory() as tmp:
     lineas, fallos = [], []
     for grupo, p in procesos:
         out, err = p.communicate()
-        lineas += [l for l in out.splitlines() if l.startswith(("huella", " ", "DISTINTO", "NSSS", grupo))]
+        lineas += [l for l in out.splitlines() if l.startswith(("huella", " ", "DISTINTO", "NSSS", grupo, "distinta"))
+                   or "subtramas 4" in l]
         if p.returncode:
             fallos.append(grupo)
             print(err[-2000:])

@@ -42,43 +42,13 @@
 //#include "PHY/LTE_TRANSPORT/defs_NB_IoT.h"
 //#include <math.h>
 
-/* nextGeNBIot: bajada en nb/phy/dl (nb_dl.h). Estas funciones deciden qué se manda en cada subtrama y lo colocan en
- * la rejilla del PRB ancla */
+/* nextGeNBIot: la bajada está en nb/phy/dl (nb_dl.h); aquí, los bloques donde se guardan las órdenes del MAC */
 #include "nb_dl.h"
 
 NB_IoT_eNB_NDLSCH_t *new_eNB_dlsch_NB_IoT(uint8_t length, LTE_DL_FRAME_PARMS* frame_parms);
 NB_IoT_eNB_NPDCCH_t *new_eNB_dlcch_NB_IoT(LTE_DL_FRAME_PARMS* frame_parms);
 void free_eNB_dlsch_NB_IoT(NB_IoT_eNB_NDLSCH_t *dlsch);
 void free_eNB_dlcch_NB_IoT(NB_IoT_eNB_NPDCCH_t *dlcch);
-
-int generate_NDLSCH_NB_IoT(PHY_VARS_eNB               *eNB,
-                           NB_IoT_eNB_NDLSCH_t        *RAR,
-                           nb_dl_prb_t                *prb,
-                           LTE_DL_FRAME_PARMS         *frame_parms,
-                           uint32_t                   frame,
-                           uint32_t                   subframe,
-                           uint8_t                    release_v13_5_0);
-
-int generate_NPDCCH_NB_IoT(NB_IoT_eNB_NPDCCH_t    *DCI,
-                           nb_dl_prb_t            *prb,
-                           LTE_DL_FRAME_PARMS     *frame_parms,
-                           uint32_t               frame,
-                           uint32_t               subframe);
-
-int generate_SIB23(NB_IoT_eNB_NDLSCH_t    *SIB23,
-                   nb_dl_prb_t            *prb,
-                   LTE_DL_FRAME_PARMS     *frame_parms,
-                   uint32_t               frame,
-                   uint32_t               subframe,
-                   uint8_t                release_v13_5_0);
-
-int generate_SIB1(NB_IoT_eNB_NDLSCH_t     *sib1_struct,
-                   nb_dl_prb_t            *prb,
-                   LTE_DL_FRAME_PARMS     *frame_parms,
-                   uint32_t               frame,
-                   uint32_t               subframe,
-                   uint8_t                operation_mode,
-                   uint8_t                release_v13_5_0);
 
 // Functions below implement 36-211 and 36-212
 
