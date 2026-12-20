@@ -31,9 +31,6 @@ int slot_fep_ul(LTE_DL_FRAME_PARMS *frame_parms,
                 unsigned char eNB_id,
                 int no_prefix)
 {
-#ifdef DEBUG_FEP
-  char fname[40], vname[40];
-#endif
   unsigned char aa;
   unsigned char symbol = l+((7-frame_parms->Ncp)*(Ns&1)); ///symbol within sub-frame
   unsigned int nb_prefix_samples = (no_prefix ? 0 : frame_parms->nb_prefix_samples);
@@ -95,10 +92,6 @@ int slot_fep_ul(LTE_DL_FRAME_PARMS *frame_parms,
     return(-1);
   }
 
-#ifdef DEBUG_FEP
-  LOG_D(PHY,"slot_fep: Ns %d offset %d, symbol %d, nb_prefix_samples %d\n",Ns,slot_offset,symbol, nb_prefix_samples);
-#endif
-
   for (aa=0; aa<frame_parms->nb_antennas_rx; aa++) {
     rx_offset = slot_offset +nb_prefix_samples0;
     if (l==0) {
@@ -138,8 +131,5 @@ int slot_fep_ul(LTE_DL_FRAME_PARMS *frame_parms,
     }
   }
 
-#ifdef DEBUG_FEP
-  LOG_D(PHY,"slot_fep: done\n");
-#endif
   return(0);
 }

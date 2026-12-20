@@ -57,9 +57,6 @@
 static short jitter[8]  __attribute__ ((aligned(16))) = {1,0,0,1,0,1,1,0};
 static short jitterc[8] __attribute__ ((aligned(16))) = {0,1,1,0,1,0,0,1};
 
-#ifndef OFDMA_ULSCH
-#endif
-
 // int32_t ulsch_qpsk_llr_NB_IoT(NB_IoT_DL_FRAME_PARMS *frame_parms,
 //                               int32_t **rxdataF_comp,
 //                               int16_t *ulsch_llr,
@@ -395,11 +392,7 @@ void rotate_single_carrier_NB_IoT(PHY_VARS_eNB          *eNB,
 //////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////
 
-#if defined(__x86_64__) || defined(__i386__)
 __m128i avg128U;
-#elif defined(__arm__)
-int32x4_t avg128U;
-#endif
 
 
 //////////////////////////////////////////////////////////////////////////////////////

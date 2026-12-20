@@ -180,12 +180,6 @@ rlc_am_rx_update_vr_ms(
       if ((((rlc_am_rx_pdu_management_t*)(cursor_p->data))->all_segments_received == 0) ||
           (rlc_pP->vr_ms != pdu_info_cursor_p->sn)) {
 
-#if TRACE_RLC_AM_RX
-        LOG_D(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[UPDATE VR(MS)] UPDATED VR(MS) %04d -> %04d\n",
-              PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              rlc_pP->vr_ms, pdu_info_cursor_p->sn);
-#endif
-
         return;
       }
 
@@ -216,13 +210,6 @@ rlc_am_rx_update_vr_r(
           (rlc_pP->vr_r != pdu_info_cursor_p->sn)) {
         return;
       }
-
-#if TRACE_RLC_AM_RX
-      LOG_D(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[UPDATE VR(R)] UPDATED VR(R) %04d -> %04d\n",
-            PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP),
-            rlc_pP->vr_r,
-            (pdu_info_cursor_p->sn + 1) & RLC_AM_SN_MASK);
-#endif
 
       if (((rlc_am_rx_pdu_management_t*)(cursor_p->data))->pdu_info.rf == 1) {
         if (((rlc_am_rx_pdu_management_t*)(cursor_p->data))->pdu_info.lsf == 1) {
@@ -338,11 +325,6 @@ rlc_am_receive_process_data_pdu (
         rlc_pP->stat_rx_data_bytes_dropped   += tb_size_in_bytesP;
         LOG_D(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[PROCESS RX PDU]  PDU DISCARDED CAUSE=%d SN=%d\n",
               PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP),pdu_status,pdu_info_p->sn);
-#if RLC_STOP_ON_LOST_PDU
-        AssertFatal( 0 == 1,
-                     PROTOCOL_RLC_AM_CTXT_FMT" LOST PDU DETECTED\n",
-                     PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP));
-#endif
       } else {
         // 5.1.3.2.3
         // Actions when a RLC data PDU is placed in the reception buffer
@@ -375,12 +357,6 @@ rlc_am_receive_process_data_pdu (
         //             - start t-Reordering;
         //             - set VR(X) to VR(H).
 
-
-#if TRACE_RLC_AM_RX
-        LOG_D(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[PROCESS RX PDU]  RX LIST AFTER INSERTION:\n",
-              PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP));
-        rlc_am_rx_list_display(rlc_pP, "rlc_am_receive_process_data_pdu AFTER INSERTION ");
-#endif
 
         /* 1) Update vrH if sn >= vrH */
         if (RLC_AM_DIFF_SN(pdu_info_p->sn,rlc_pP->vr_r) >= RLC_AM_DIFF_SN(rlc_pP->vr_h,rlc_pP->vr_r))

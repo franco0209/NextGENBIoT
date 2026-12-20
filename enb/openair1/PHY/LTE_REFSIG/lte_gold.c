@@ -153,12 +153,3 @@ unsigned int lte_gold_generic(unsigned int *x1, unsigned int *x2, unsigned char 
 
 }
 
-#ifdef LTE_GOLD_MAIN
-main()
-{
-
-  lte_gold(423,0);
-
-}
-#endif
-

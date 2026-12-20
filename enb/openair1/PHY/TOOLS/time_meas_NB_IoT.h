@@ -36,7 +36,6 @@
 extern int opp_enabled_NB_IoT;
 
 double cpu_freq_GHz;
-#if defined(__x86_64__) || defined(__i386__)
 
 typedef struct {
 
@@ -49,18 +48,6 @@ typedef struct {
   int trials;
   int meas_flag;
 } time_stats_t_NB_IoT;
-#elif defined(__arm__)
-typedef struct {
-  uint32_t in;
-  uint32_t diff_now;
-  uint32_t diff;
-  uint32_t p_time; /*!< \brief absolute process duration */
-  uint32_t diff_square; /*!< \brief process duration square */
-  uint32_t max;
-  int trials;
-} time_stats_t_NB_IoT;
-
-#endif
 static inline void start_meas_NB_IoT(time_stats_t_NB_IoT *ts) __attribute__((always_inline));
 static inline void stop_meas_NB_IoT(time_stats_t_NB_IoT *ts) __attribute__((always_inline));
 
@@ -70,15 +57,6 @@ void print_meas(time_stats_t *ts, const char* name, time_stats_t * total_exec_ti
 double get_time_meas_us(time_stats_t *ts);
 double get_cpu_freq_GHz(void);
 */
-#if defined(__i386__)
-static inline unsigned long long rdtsc_oai_NB_IoT(void) __attribute__((always_inline));
-static inline unsigned long long rdtsc_oai_NB_IoT(void)
-{
-  unsigned long long int x;
-  __asm__ volatile (".byte 0x0f, 0x31" : "=A" (x));
-  return x;
-}
-#elif defined(__x86_64__)
 static inline unsigned long long rdtsc_oai_NB_IoT(void) __attribute__((always_inline));
 static inline unsigned long long rdtsc_oai_NB_IoT(void)
 {
@@ -86,16 +64,6 @@ static inline unsigned long long rdtsc_oai_NB_IoT(void)
   __asm__ volatile ("rdtsc" : "=a" (a), "=d" (d));
   return (d<<32) | a;
 }
-
-#elif defined(__arm__)
-static inline uint32_t rdtsc_oai_NB_IoT(void) __attribute__((always_inline));
-static inline uint32_t rdtsc_oai_NB_IoT(void)
-{
-  uint32_t r = 0;
-  asm volatile("mrc p15, 0, %0, c9, c13, 0" : "=r"(r) );
-  return r;
-}
-#endif
 
 
 static inline void start_meas_NB_IoT(time_stats_t_NB_IoT *ts)

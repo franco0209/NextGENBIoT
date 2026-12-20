@@ -37,9 +37,6 @@ static inline unsigned short threegpplte_interleaver(unsigned short f1,
 
   threegpplte_interleaver_output = (threegpplte_interleaver_output + threegpplte_interleaver_tmp + f1 - f2)%K;
 
-#ifdef DEBUG_TURBO_ENCODER
-  printf("Interleaver output %d\n",threegpplte_interleaver_output);
-#endif
   return(threegpplte_interleaver_output);
 }
 
@@ -55,9 +52,6 @@ static inline short threegpp_interleaver_parameters(unsigned short bytes_per_cod
   else if (bytes_per_codeword <= 768)
     return (123 + ((bytes_per_codeword-256)>>3));
   else {
-#ifdef DEBUG_TURBO_ENCODER
-    printf("Illegal codeword size !!!\n");
-#endif
     return(-1);
   }
 }

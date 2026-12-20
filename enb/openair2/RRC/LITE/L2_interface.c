@@ -41,16 +41,7 @@
 #include "pdcp.h"
 #include "msc.h"
 
-#ifdef PHY_EMUL
-#include "SIMULATION/simulation_defs.h"
-extern EMULATION_VARS *Emul_vars;
-extern eNB_MAC_INST *eNB_mac_inst;
-extern UE_MAC_INST *UE_mac_inst;
-#endif
-
-#if defined(ENABLE_ITTI)
 # include "intertask_interface.h"
-#endif
 
 //#define RRC_DATA_REQ_DEBUG
 #define DEBUG_RRC 1
@@ -98,7 +89,6 @@ mac_rrc_data_req(
                eNB_rrc_inst[Mod_idP].carrier[CC_id].SIB1,
                eNB_rrc_inst[Mod_idP].carrier[CC_id].sizeof_SIB1);
 
-#if defined(ENABLE_ITTI)
         {
           MessageDef *message_p;
           int sib1_size = eNB_rrc_inst[Mod_idP].carrier[CC_id].sizeof_SIB1;
@@ -120,7 +110,6 @@ mac_rrc_data_req(
 
           itti_send_msg_to_task (TASK_MAC_ENB, ENB_MODULE_ID_TO_INSTANCE(Mod_idP), message_p);
         }
-#endif
 
 #ifdef DEBUG_RRC
         LOG_T(RRC,"[eNB %d] Frame %d : BCCH request => SIB 1\n",Mod_idP,frameP);
@@ -139,7 +128,6 @@ mac_rrc_data_req(
                eNB_rrc_inst[Mod_idP].carrier[CC_id].SIB23,
                eNB_rrc_inst[Mod_idP].carrier[CC_id].sizeof_SIB23);
 
-#if defined(ENABLE_ITTI)
         {
           MessageDef *message_p;
           int sib23_size = eNB_rrc_inst[Mod_idP].carrier[CC_id].sizeof_SIB23;
@@ -161,7 +149,6 @@ mac_rrc_data_req(
 
           itti_send_msg_to_task (TASK_MAC_ENB, ENB_MODULE_ID_TO_INSTANCE(Mod_idP), message_p);
         }
-#endif
 
 #ifdef DEBUG_RRC
         LOG_T(RRC,"[eNB %d] Frame %d BCCH request => SIB 2-3\n",Mod_idP,frameP);
@@ -192,7 +179,6 @@ mac_rrc_data_req(
       if(Srb_info->Tx_buffer.payload_size>0) { //Fill buffer
         LOG_D(RRC,"[eNB %d] CCCH (%p) has %d bytes (dest: %p, src %p)\n",Mod_idP,Srb_info,Srb_info->Tx_buffer.payload_size,buffer_pP,Srb_info->Tx_buffer.Payload);
 
-#if defined(ENABLE_ITTI)
         {
           MessageDef *message_p;
           int ccch_size = Srb_info->Tx_buffer.payload_size;
@@ -212,7 +198,6 @@ mac_rrc_data_req(
 
           itti_send_msg_to_task (TASK_MAC_ENB, ENB_MODULE_ID_TO_INSTANCE(Mod_idP), message_p);
         }
-#endif
 
         memcpy(buffer_pP,Srb_info->Tx_buffer.Payload,Srb_info->Tx_buffer.payload_size);
         Sdu_size = Srb_info->Tx_buffer.payload_size;
@@ -221,8 +206,6 @@ mac_rrc_data_req(
 
       return (Sdu_size);
     }
-
-#if defined(Rel10) || defined(Rel14)
 
     if((Srb_id & RAB_OFFSET) == MCCH) {
       if(eNB_rrc_inst[Mod_idP].carrier[CC_id].MCCH_MESS[mbsfn_sync_area].Active==0) {
@@ -236,7 +219,6 @@ mac_rrc_data_req(
       }*/
 
 
-#if defined(ENABLE_ITTI)
       {
         MessageDef *message_p;
         int mcch_size = eNB_rrc_inst[Mod_idP].carrier[CC_id].sizeof_MCCH_MESSAGE[mbsfn_sync_area];
@@ -259,7 +241,6 @@ mac_rrc_data_req(
 
         itti_send_msg_to_task (TASK_MAC_ENB, ENB_MODULE_ID_TO_INSTANCE(Mod_idP), message_p);
       }
-#endif
 
       memcpy(&buffer_pP[0],
              eNB_rrc_inst[Mod_idP].carrier[CC_id].MCCH_MESSAGE[mbsfn_sync_area],
@@ -281,7 +262,6 @@ mac_rrc_data_req(
       //return(0);
     }
 
-#endif //Rel10 || Rel14
   } else {  //This is an UE
 
     LOG_D(RRC,"[UE %d] Frame %d Filling CCCH SRB_ID %d\n",Mod_idP,frameP,Srb_id);
@@ -290,7 +270,6 @@ mac_rrc_data_req(
 
     if( (UE_rrc_inst[Mod_idP].Srb0[eNB_index].Tx_buffer.payload_size > 0) ) {
 
-#if defined(ENABLE_ITTI)
       {
         MessageDef *message_p;
         int ccch_size = UE_rrc_inst[Mod_idP].Srb0[eNB_index].Tx_buffer.payload_size;
@@ -310,7 +289,6 @@ mac_rrc_data_req(
 
         itti_send_msg_to_task (TASK_MAC_UE, UE_MODULE_ID_TO_INSTANCE(Mod_idP), message_p);
       }
-#endif
 
       memcpy(&buffer_pP[0],&UE_rrc_inst[Mod_idP].Srb0[eNB_index].Tx_buffer.Payload[0],UE_rrc_inst[Mod_idP].Srb0[eNB_index].Tx_buffer.payload_size);
       uint8_t Ret_size=UE_rrc_inst[Mod_idP].Srb0[eNB_index].Tx_buffer.payload_size;
@@ -360,7 +338,6 @@ mac_rrc_data_ind(
     if(srb_idP == BCCH) {
       LOG_D(RRC,"[UE %d] Received SDU for BCCH on SRB %d from eNB %d\n",module_idP,srb_idP,eNB_indexP);
 
-#if defined(ENABLE_ITTI)
       {
         MessageDef *message_p;
         int msg_sdu_size = sizeof(RRC_MAC_BCCH_DATA_IND (message_p).sdu);
@@ -384,9 +361,6 @@ mac_rrc_data_ind(
 
         itti_send_msg_to_task (TASK_RRC_UE, ctxt.instance, message_p);
       }
-#else
-      decode_BCCH_DLSCH_Message(&ctxt,eNB_indexP,(uint8_t*)sduP,sdu_lenP, 0, 0);
-#endif
     }
 
     if(srb_idP == PCCH) {
@@ -397,7 +371,6 @@ mac_rrc_data_ind(
       if (sdu_lenP>0) {
         LOG_T(RRC,"[UE %d] Received SDU for CCCH on SRB %d from eNB %d\n",module_idP,srb_idP & RAB_OFFSET,eNB_indexP);
 
-#if defined(ENABLE_ITTI)
         {
           MessageDef *message_p;
           int msg_sdu_size = CCCH_SDU_SIZE;
@@ -419,22 +392,13 @@ mac_rrc_data_ind(
           RRC_MAC_CCCH_DATA_IND (message_p).rnti      = rntiP;
           itti_send_msg_to_task (TASK_RRC_UE, ctxt.instance, message_p);
         }
-#else
-        Srb_info = &UE_rrc_inst[module_idP].Srb0[eNB_indexP];
-        memcpy(Srb_info->Rx_buffer.Payload,sduP,sdu_lenP);
-        Srb_info->Rx_buffer.payload_size = sdu_lenP;
-        rrc_ue_decode_ccch(&ctxt, Srb_info, eNB_indexP);
-#endif
       }
     }
-
-#if defined(Rel10) || defined(Rel14)
 
     if ((srb_idP & RAB_OFFSET) == MCCH) {
       LOG_T(RRC,"[UE %d] Frame %d: Received SDU on MBSFN sync area %d for MCCH on SRB %d from eNB %d\n",
             module_idP,frameP, mbsfn_sync_areaP, srb_idP & RAB_OFFSET,eNB_indexP);
 
-#if defined(ENABLE_ITTI)
       {
         MessageDef *message_p;
         int msg_sdu_size = sizeof(RRC_MAC_MCCH_DATA_IND (message_p).sdu);
@@ -454,18 +418,12 @@ mac_rrc_data_ind(
         RRC_MAC_MCCH_DATA_IND (message_p).mbsfn_sync_area = mbsfn_sync_areaP;
         itti_send_msg_to_task (TASK_RRC_UE, ctxt.instance, message_p);
       }
-#else
-      decode_MCCH_Message(&ctxt, eNB_indexP, sduP, sdu_lenP, mbsfn_sync_areaP);
-#endif
     }
-
-#endif // Rel10 || Rel14
 
   } else { // This is an eNB
     Srb_info = &eNB_rrc_inst[module_idP].carrier[CC_id].Srb0;
     LOG_T(RRC,"[eNB %d] Received SDU for CCCH on SRB %d\n",module_idP,Srb_info->Srb_id);
 
-#if defined(ENABLE_ITTI)
     {
       MessageDef *message_p;
       int msg_sdu_size = sizeof(RRC_MAC_CCCH_DATA_IND (message_p).sdu);
@@ -487,16 +445,6 @@ mac_rrc_data_ind(
       memcpy (RRC_MAC_CCCH_DATA_IND (message_p).sdu, sduP, sdu_size);
       itti_send_msg_to_task (TASK_RRC_ENB, ctxt.instance, message_p);
     }
-#else
-
-    //    msg("\n******INST %d Srb_info %p, Srb_id=%d****\n\n",Mod_id,Srb_info,Srb_info->Srb_id);
-    if (sdu_lenP > 0) {
-      memcpy(Srb_info->Rx_buffer.Payload,sduP,sdu_lenP);
-      Srb_info->Rx_buffer.payload_size = sdu_lenP;
-      rrc_eNB_decode_ccch(&ctxt, Srb_info, CC_id);
-    }
-
-#endif
   }
 
   return(0);
@@ -528,7 +476,6 @@ rrc_data_req(
     muiP,
     sdu_sizeP);
 
-#if defined(ENABLE_ITTI)
   {
     //rlc_data_req(ctxt_pP, rb_idP, MBMS_FLAG_NO, rb_idP, muiP, confirmP, sdu_sizeP, buffer_pP);
 
@@ -562,17 +509,6 @@ rrc_data_req(
       message_p);
     return TRUE; // TODO should be changed to a CNF message later, currently RRC lite does not used the returned value anyway.
   }
-#else
-  return pdcp_data_req (
-           ctxt_pP,
-           SRB_FLAG_YES,
-           rb_idP,
-           muiP,
-           confirmP,
-           sdu_sizeP,
-           buffer_pP,
-           modeP);
-#endif
 }
 
 //------------------------------------------------------------------------------
@@ -610,7 +546,6 @@ rrc_data_ind(
   */
 
 
-#if defined(ENABLE_ITTI)
   {
     MessageDef *message_p;
     // Uses a new buffer to avoid issue with PDCP buffer content that could be changed by PDCP (asynchronous message handling).
@@ -630,31 +565,12 @@ rrc_data_ind(
 
     itti_send_msg_to_task (ctxt_pP->enb_flag ? TASK_RRC_ENB : TASK_RRC_UE, ctxt_pP->instance, message_p);
   }
-#else
-
-  if (ctxt_pP->enb_flag == ENB_FLAG_YES) {
-    rrc_eNB_decode_dcch(
-      ctxt_pP,
-      DCCH_index,
-      buffer_pP,
-      sdu_sizeP);
-  } else {
-//#warning "LG put 0 to arg4 that is eNB index"
-    rrc_ue_decode_dcch(
-      ctxt_pP,
-      DCCH_index,
-      buffer_pP,
-      0);
-  }
-
-#endif
 }
 
 //-------------------------------------------------------------------------------------------//
 void rrc_in_sync_ind(module_id_t Mod_idP, frame_t frameP, uint16_t eNB_index)
 {
   //-------------------------------------------------------------------------------------------//
-#if defined(ENABLE_ITTI)
   {
     MessageDef *message_p;
     //LOG_I(RRC,"sending a message to task_mac_ue\n");
@@ -664,14 +580,6 @@ void rrc_in_sync_ind(module_id_t Mod_idP, frame_t frameP, uint16_t eNB_index)
 
     itti_send_msg_to_task (TASK_RRC_UE, UE_MODULE_ID_TO_INSTANCE(Mod_idP), message_p);
   }
-#else
-  UE_rrc_inst[Mod_idP].Info[eNB_index].N310_cnt=0;
-
-  if (UE_rrc_inst[Mod_idP].Info[eNB_index].T310_active==1) {
-    UE_rrc_inst[Mod_idP].Info[eNB_index].N311_cnt++;
-  }
-
-#endif
 }
 
 

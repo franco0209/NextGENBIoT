@@ -31,9 +31,6 @@
 */
 #include "PHY/defs.h"
 #include "PHY/extern.h"
-#ifdef DEBUG_UCI_TOOLS
-#include "PHY/vars.h"
-#endif
 
 //#define DEBUG_UCI 1
 

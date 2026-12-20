@@ -29,7 +29,6 @@
  */
 
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
-#if defined(ENABLE_USE_MME)
 # include "defs.h"
 # include "extern.h"
 # include "RRC/L2_INTERFACE/openair_rrc_L2_interface.h"
@@ -41,19 +40,13 @@
 # include "rrc_eNB_S1AP.h"
 # include "enb_config.h"
 
-# if defined(ENABLE_ITTI)
 #   include "asn1_conversions.h"
 #   include "intertask_interface.h"
 #   include "pdcp.h"
 #   include "pdcp_primitives.h"
 #   include "s1ap_eNB.h"
-# else
-#   include "../../S1AP/s1ap_eNB.h"
-# endif
 
-#if defined(ENABLE_SECURITY)
 #   include "UTIL/OSA/osa_defs.h"
-#endif
 #include "msc.h"
 
 #include "UERadioAccessCapabilityInformation.h"
@@ -72,20 +65,11 @@ static const uint16_t S1AP_ENCRYPTION_EEA2_MASK = 0x4000;
 static const uint16_t S1AP_INTEGRITY_EIA1_MASK = 0x8000;
 static const uint16_t S1AP_INTEGRITY_EIA2_MASK = 0x4000;
 
-#if defined(Rel10) || defined(Rel14)
 # define INTEGRITY_ALGORITHM_NONE SecurityAlgorithmConfig__integrityProtAlgorithm_eia0_v920
-#else
-#ifdef EXMIMO_IOT
-# define INTEGRITY_ALGORITHM_NONE SecurityAlgorithmConfig__integrityProtAlgorithm_eia2
-#else
-# define INTEGRITY_ALGORITHM_NONE SecurityAlgorithmConfig__integrityProtAlgorithm_reserved
-#endif
-#endif
 
 
 
 
-# if defined(ENABLE_ITTI)
 //------------------------------------------------------------------------------
 struct rrc_ue_s1ap_ids_s*
 rrc_eNB_S1AP_get_ue_ids(
@@ -336,7 +320,6 @@ static void process_eNB_security_key (
 )
 //------------------------------------------------------------------------------
 {
-#if defined(ENABLE_SECURITY)
   char ascii_buffer[65];
   uint8_t i;
 
@@ -350,7 +333,6 @@ static void process_eNB_security_key (
   ascii_buffer[2 * i] = '\0';
 
   LOG_I (RRC, "[eNB %d][UE %x] Saved security key %s\n", ctxt_pP->module_id, ue_context_pP->ue_context.rnti, ascii_buffer);
-#endif
 }
 
 
@@ -363,8 +345,6 @@ rrc_pdcp_config_security(
 )
 //------------------------------------------------------------------------------
 {
-
-#if defined(ENABLE_SECURITY)
 
 
   SRB_ToAddModList_t*                 SRB_configList = ue_context_pP->ue_context.SRB_configList;
@@ -450,7 +430,6 @@ rrc_pdcp_config_security(
           DCCH);
   }
 
-#endif
 }
 
 //------------------------------------------------------------------------------
@@ -503,7 +482,6 @@ rrc_eNB_send_S1AP_INITIAL_CONTEXT_SETUP_RESP(
 
   itti_send_msg_to_task (TASK_S1AP, ctxt_pP->instance, msg_p);
 }
-# endif
 
 //------------------------------------------------------------------------------
 void
@@ -515,7 +493,6 @@ rrc_eNB_send_S1AP_UPLINK_NAS(
 //------------------------------------------------------------------------------
 {
 
-#if defined(ENABLE_ITTI)
   {
     ULInformationTransfer_NB_t *ulInformationTransfer = &ul_dcch_msg->message.choice.c1.choice.ulInformationTransfer_r13;
 
@@ -535,27 +512,6 @@ rrc_eNB_send_S1AP_UPLINK_NAS(
       itti_send_msg_to_task (TASK_S1AP, ctxt_pP->instance, msg_p);
     }
   }
-#else
-  {
-    ULInformationTransfer_NB_t *ulInformationTransfer;
-    ulInformationTransfer =
-    &ul_dcch_msg->message.choice.c1.choice.
-    ulInformationTransfer;
-
-    if (ulInformationTransfer->criticalExtensions.present ==
-    ULInformationTransfer_NB__criticalExtensions_PR_ulInformationTransfer_r13) {
-        ULInformationTransfer_NB_r13_IEs_t
-        *ulInformationTransferR13;
-        ulInformationTransferR13 =
-        &ulInformationTransfer->criticalExtensions.choice.
-        ulInformationTransfer_r13;
-
-          s1ap_eNB_new_data_request (mod_id, ue_index,
-          ulInformationTransferR13.buf,
-          ulInformationTransferR13.size);
-    }
-  }
-#endif
 }
 
 //------------------------------------------------------------------------------
@@ -614,7 +570,6 @@ rrc_eNB_send_S1AP_NAS_FIRST_REQ(
 )
 //------------------------------------------------------------------------------
 {
-#if defined(ENABLE_ITTI)
   {
     MessageDef*         message_p         = NULL;
     rrc_ue_s1ap_ids_t*  rrc_ue_s1ap_ids_p = NULL;
@@ -725,20 +680,8 @@ rrc_eNB_send_S1AP_NAS_FIRST_REQ(
     }
     itti_send_msg_to_task (TASK_S1AP, ctxt_pP->instance, message_p);
   }
-#else
-  {
-    s1ap_eNB_new_data_request (
-      ctxt_pP->module_id,
-      ue_context_pP,
-      rrcConnectionSetupComplete->dedicatedInfoNAS.
-      buf,
-      rrcConnectionSetupComplete->dedicatedInfoNAS.
-      size);
-  }
-#endif
 }
 
-# if defined(ENABLE_ITTI)
 //------------------------------------------------------------------------------
 int
 rrc_eNB_process_S1AP_DOWNLINK_NAS(
@@ -836,16 +779,6 @@ rrc_eNB_process_S1AP_DOWNLINK_NAS(
                S1AP_DOWNLINK_NAS (msg_p).nas_pdu.length,
                S1AP_DOWNLINK_NAS (msg_p).nas_pdu.buffer);
 
-#ifdef RRC_MSG_PRINT
-    int i=0;
-    LOG_F(RRC,"[MSG] RRC DL Information Transfer\n");
-
-    for (i = 0; i < length; i++) {
-      LOG_F(RRC,"%02x ", ((uint8_t*)buffer)[i]);
-    }
-
-    LOG_F(RRC,"\n");
-#endif
     /* 
      * switch UL or DL NAS message without RRC piggybacked to SRB2 if active. 
      */
@@ -973,14 +906,6 @@ int rrc_eNB_process_S1AP_INITIAL_CONTEXT_SETUP_REQ(MessageDef *msg_p, const char
     {
       uint8_t send_security_mode_command = TRUE;
 
-#ifndef EXMIMO_IOT
-
-      if ((ue_context_p->ue_context.ciphering_algorithm == SecurityAlgorithmConfig__cipheringAlgorithm_eea0)
-          && (ue_context_p->ue_context.integrity_algorithm == INTEGRITY_ALGORITHM_NONE)) {
-        send_security_mode_command = FALSE;
-      }
-
-#endif
       rrc_pdcp_config_security(
         &ctxt,
         ue_context_p,
@@ -1439,5 +1364,3 @@ int rrc_eNB_send_S1AP_E_RAB_SETUP_RESP(const protocol_ctxt_t* const ctxt_pP,
   return 0;
 }
 
-# endif /* defined(ENABLE_ITTI) */
-#endif /* defined(ENABLE_USE_MME) */

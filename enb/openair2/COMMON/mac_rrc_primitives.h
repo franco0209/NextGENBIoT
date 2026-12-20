@@ -24,19 +24,15 @@
 
 
 
-#ifndef OPENAIR2_IN
 #include "LAYER2/RLC/rlc.h"
-#endif
 #include "COMMON/platform_types.h"
 #include "COMMON/platform_constants.h"
 
 #include "RadioResourceConfigCommonSIB.h"
 #include "RadioResourceConfigDedicated.h"
 #include "MeasGapConfig.h"
-#if defined(Rel10) || defined(Rel14)
 #include "MBSFN-AreaInfoList-r9.h"
 #include "MBSFN-SubframeConfigList.h"
-#endif
 //#include "rrm_config_structs.h"
 //#include "platform_types.h"
 /** @defgroup _mac_rrc_primitives_ MAC Layer Primitives for Communications with RRC
@@ -330,20 +326,14 @@ typedef struct {
 
 
 
-#ifndef OPENAIR2_IN
-
-#ifndef CELLULAR
 //#include "L3_rrc_defs.h"
-#endif
 
 typedef struct {  //RRC_INTERFACE_FUNCTIONS
   unsigned int Frame_index;
   unsigned short UE_index[NB_MODULES_MAX][NB_SIG_CNX_UE];
   uint8_t  eNB_id[NB_MODULES_MAX][NB_CNX_UE];
-#ifndef CELLULAR
   //  L2_ID UE_id[NB_MODULES_MAX][NB_CNX_CH];
   uint8_t UE_id[NB_MODULES_MAX][NB_CNX_CH][5];
-#endif
   void (*openair_rrc_top_init)(void);
   char (*openair_rrc_eNB_init)(uint8_t );
   char (*openair_rrc_UE_init)(uint8_t, uint8_t);
@@ -382,13 +372,11 @@ typedef struct {
                             TDD_Config_t *tdd_Config,
                             uint8_t *SIwindowsize,
                             uint16_t *SIperiod
-#if defined(Rel10) || defined(Rel14)
                             ,
                             MBMS_flag_t MBMS_Flag,
                             struct MBSFN_SubframeConfigList *mbsfn_SubframeConfigList,
                             MBSFN_AreaInfoList_r9_t *mbsfn_AreaInfoList,
                             struct PMCH_InfoList_r9 *pmch_InfoList
-#endif
                            );
   unsigned int (*mac_rlc_data_req)(module_id_t, unsigned int, const unsigned int,char*);
   void (*mac_rlc_data_ind)(module_id_t, logical_chan_id_t, char*, tb_size_t, num_tb_t, crc_t* );
@@ -400,9 +388,6 @@ typedef struct {
   void (*mrbch_phy_sync_failure) (uint8_t Mod_id, frame_t frame, uint8_t Free_ch_index);
   void (*dl_phy_sync_success) (uint8_t Mod_id, frame_t frame, uint8_t eNB_index);
 } MAC_RLC_XFACE;
-
-
-#endif
 
 
 

@@ -42,21 +42,8 @@
 
 //#include <complex.h>
 #include "assertions.h"
-#ifdef MEX
-# define msg mexPrintf
-#else
-# ifdef OPENAIR2
-#   if ENABLE_RAL
-#     include "collection/hashtable/hashtable.h"
-#     include "COMMON/ral_messages_types.h"
-#     include "UTIL/queue.h"
-#   endif
 #   include "log.h"
 #   define msg(aRGS...) LOG_D(PHY, ##aRGS)
-# else
-#   define msg printf
-# endif
-#endif
 //use msg in the real-time thread context
 #define msg_nrt printf
 //use msg_nrt in the non real-time context (for initialization, ...)
@@ -150,11 +137,7 @@ static inline void* malloc16_clear( size_t size )
 
 #include "defs_common.h"
 
-#ifdef OCP_FRAMEWORK
-#include <enums.h>
-#else
 typedef enum {normal_txrx_NB_IoT=0,rx_calib_ue_NB_IoT=1,rx_calib_ue_med_NB_IoT=2,rx_calib_ue_byp_NB_IoT=3,debug_prach_NB_IoT=4,no_L2_connect_NB_IoT=5,calib_prach_tx_NB_IoT=6,rx_dump_frame_NB_IoT=7,loop_through_memory_NB_IoT=8} runmode_NB_IoT_t;
-#endif
 
 /*
 enum transmission_access_mode {
@@ -694,11 +677,6 @@ typedef struct PHY_VARS_eNB_NB_IoT_s {
   time_stats_t_NB_IoT                       ulsch_tc_ext_stats;
   time_stats_t_NB_IoT                       ulsch_tc_intl1_stats;
   time_stats_t_NB_IoT                       ulsch_tc_intl2_stats;
-
-  #ifdef LOCALIZATION
-  /// time state for localization
-  time_stats_t_NB_IoT                       localization_stats;
-  #endif
 
   int32_t                                   pucch1_stats_cnt[NUMBER_OF_UE_MAX_NB_IoT][10];
   int32_t                                   pucch1_stats[NUMBER_OF_UE_MAX_NB_IoT][10*1024];

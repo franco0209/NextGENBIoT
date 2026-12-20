@@ -40,8 +40,6 @@
 #include "msc.h"
 #include "pdcp_primitives.h"
 
-#if defined(ENABLE_SECURITY)
-
 static
 uint32_t pdcp_get_next_count_tx(pdcp_t *const pdcp_pP, const srb_flag_t srb_flagP, const uint16_t pdcp_sn);
 static
@@ -144,4 +142,3 @@ pdcp_apply_security(
 }
 
 
-#endif /* ENABLE_SECURITY */

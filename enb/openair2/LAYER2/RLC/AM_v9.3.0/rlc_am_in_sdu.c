@@ -127,20 +127,12 @@ rlc_am_pdu_sdu_data_cnf(
 
         if ((rlc_pP->input_sdus[sdu_index].nb_pdus_ack == rlc_pP->input_sdus[sdu_index].nb_pdus) &&
             (rlc_pP->input_sdus[sdu_index].sdu_remaining_size == 0)) {
-  #if TEST_RLC_AM
-          rlc_am_v9_3_0_test_data_conf (
-            rlc_pP->module_id,
-            rlc_pP->rb_id,
-            rlc_pP->input_sdus[sdu_index].mui,
-            RLC_SDU_CONFIRM_YES);
-  #else
           rlc_data_conf(
             ctxt_pP,
             rlc_pP->rb_id,
             rlc_pP->input_sdus[sdu_index].mui,
             RLC_SDU_CONFIRM_YES,
             rlc_pP->is_data_plane);
-  #endif
           rlc_am_free_in_sdu(ctxt_pP, rlc_pP, sdu_index);
         }
       }

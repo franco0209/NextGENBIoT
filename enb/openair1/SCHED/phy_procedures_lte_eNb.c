@@ -48,10 +48,6 @@
 #include "PHY/LTE_TRANSPORT/if5_tools.h"
 #include "openair1/SCHED/defs_NB_IoT.h"
 
-#ifdef EMOS
-#include "SCHED/phy_procedures_emos.h"
-#endif
-
 ////// NB-IoT testing /////////////
 #include "PHY/CODING/extern.h"
 #include "PHY/LTE_ESTIMATION/defs_NB_IoT.h"
@@ -72,17 +68,8 @@
 
 #include <time.h>
 
-#if defined(ENABLE_ITTI)
 #   include "intertask_interface.h"
-#endif
 
-
-#if defined(FLEXRAN_AGENT_SB_IF)
-//Agent-related headers
-#include "ENB_APP/flexran_agent_extern.h"
-#include "ENB_APP/CONTROL_MODULES/MAC/flexran_agent_mac.h"
-#include "LAYER2/MAC/flexran_agent_mac_proto.h"
-#endif
 
 //#define DIAG_PHY
 
@@ -112,20 +99,6 @@ int harq_pid_updated[NUMBER_OF_UE_MAX][8] = {{0}};
 int harq_pid_round[NUMBER_OF_UE_MAX][8] = {{0}};
 
 //DCI_ALLOC_t dci_alloc[8];
-
-#ifdef EMOS
-fifo_dump_emos_eNB emos_dump_eNB;
-#endif
-
-#if defined(SMBV) 
-extern const char smbv_fname[];
-extern unsigned short config_frames[4];
-extern uint8_t smbv_frame_cnt;
-#endif
-
-#ifdef DIAG_PHY
-extern int rx_sig_fifo;
-#endif
 
 int mac_phy_remove_ue(module_id_t Mod_idP,rnti_t rntiP) {
   uint8_t i;
@@ -229,12 +202,6 @@ int16_t get_target_pucch_rx_power(const module_id_t module_idP, const uint8_t CC
 {
   return PHY_vars_eNB_g[module_idP][CC_id]->frame_parms.ul_power_control_config_common.p0_NominalPUCCH;
 }
-
-#ifdef EMOS
-#endif
-
-#ifdef EMOS
-#endif
 
 
 #define AMP_OVER_SQRT2 ((AMP*ONE_OVER_SQRT2_Q15)>>15)
@@ -584,5 +551,3 @@ void fill_rx_indication_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc,uint8_t d
 
 #undef DEBUG_PHY_PROC
 
-#if defined(Rel10) || defined(Rel14)
-#endif

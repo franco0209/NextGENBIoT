@@ -39,33 +39,17 @@
 #include "log.h"
 #include "NPRACH-Parameters-NB-r13.h"
 #include "PCCH-Config-NB-r13.h"
-#if defined(OAI_EMU)
-# include "OCG.h"
-# include "OCG_extern.h"
-#endif
 
-#if defined(ENABLE_ITTI)
 # include "intertask_interface.h"
 # include "timer.h"
-# if defined(ENABLE_USE_MME)
 #   include "s1ap_eNB.h"
 #   include "sctp_eNB_task.h"
 #   include "gtpv1u_eNB_task.h"
-# endif
-
-#if defined(FLEXRAN_AGENT_SB_IF)
-#   include "flexran_agent.h"
-#endif
 
 extern unsigned char NB_eNB_INST;
-#endif
-
-#if defined(ENABLE_ITTI)
 
 /*------------------------------------------------------------------------------*/
-# if defined(ENABLE_USE_MME)
 #   define ENB_REGISTER_RETRY_DELAY 10
-# endif
 
 /*------------------------------------------------------------------------------*/
 static void configure_phy(module_id_t enb_id, const Enb_properties_array_t* enb_properties)
@@ -156,9 +140,6 @@ static void configure_rrc(uint32_t enb_id, const Enb_properties_array_t *enb_pro
     RRC_CONFIGURATION_REQ (msg_p).pucch_delta_shift[CC_id]                        = enb_properties->properties[enb_id]->pucch_delta_shift[CC_id];
     RRC_CONFIGURATION_REQ (msg_p).pucch_nRB_CQI[CC_id]                            = enb_properties->properties[enb_id]->pucch_nRB_CQI[CC_id];
     RRC_CONFIGURATION_REQ (msg_p).pucch_nCS_AN[CC_id]                             = enb_properties->properties[enb_id]->pucch_nCS_AN[CC_id];
-#if !defined(Rel10) && !defined(Rel14)
-    RRC_CONFIGURATION_REQ (msg_p).pucch_n1_AN[CC_id]                              = enb_properties->properties[enb_id]->pucch_n1_AN[CC_id];
-#endif
 
     // SRS Config
     RRC_CONFIGURATION_REQ (msg_p).srs_enable[CC_id]                               = enb_properties->properties[enb_id]->srs_enable[CC_id];
@@ -256,7 +237,6 @@ static void configure_rrc(uint32_t enb_id, const Enb_properties_array_t *enb_pro
 }
 
 /*------------------------------------------------------------------------------*/
-# if defined(ENABLE_USE_MME)
 static uint32_t eNB_app_register(uint32_t enb_id_start, uint32_t enb_id_end, const Enb_properties_array_t *enb_properties)
 {
   uint32_t         enb_id;
@@ -266,15 +246,7 @@ static uint32_t eNB_app_register(uint32_t enb_id_start, uint32_t enb_id_end, con
   char            *str                  = NULL;
   struct in_addr   addr;
 
-#   if defined(OAI_EMU)
-
-#   endif
-
   for (enb_id = enb_id_start; (enb_id < enb_id_end) ; enb_id++) {
-#   if defined(OAI_EMU)
-
-    if (oai_emulation.info.cli_start_enb[enb_id] == 1)
-#   endif
     {
       s1ap_register_enb_req_t *s1ap_register_eNB;
 
@@ -328,22 +300,17 @@ static uint32_t eNB_app_register(uint32_t enb_id_start, uint32_t enb_id_end, con
 
   return register_enb_pending;
 }
-# endif
-#endif
 
 /*------------------------------------------------------------------------------*/
 void *eNB_app_task(void *args_p)
 {
   const Enb_properties_array_t   *enb_properties_p  = NULL;
-#if defined(ENABLE_ITTI)
   uint32_t                        enb_nb = 1; /* Default number of eNB is 1 */
   uint32_t                        enb_id_start = 0;
   uint32_t                        enb_id_end = enb_id_start + enb_nb;
-# if defined(ENABLE_USE_MME)
   uint32_t                        register_enb_pending;
   uint32_t                        registered_enb;
   long                            enb_register_retry_timer_id;
-# endif
   uint32_t                        enb_id;
   MessageDef                     *msg_p           = NULL;
   const char                     *msg_name        = NULL;
@@ -354,18 +321,6 @@ void *eNB_app_task(void *args_p)
   (void)instance;
 
   itti_mark_task_ready (TASK_ENB_APP);
-
-  # if defined(ENABLE_ITTI)
-#   if defined(OAI_EMU)
-  enb_nb =        oai_emulation.info.nb_enb_local;
-  enb_id_start =  oai_emulation.info.first_enb_local;
-  enb_id_end =    oai_emulation.info.first_enb_local + enb_nb;
-
-  AssertFatal (enb_id_end <= NUMBER_OF_eNB_MAX,
-               "Last eNB index is greater or equal to maximum eNB index (%d/%d)!",
-               enb_id_end, NUMBER_OF_eNB_MAX);
-#   endif
-  # endif
 
   enb_properties_p = enb_config_get();
 
@@ -378,23 +333,9 @@ void *eNB_app_task(void *args_p)
     configure_rrc(enb_id, enb_properties_p);
   }
 
-#if defined (FLEXRAN_AGENT_SB_IF)
-  
-  for (enb_id = enb_id_start; (enb_id < enb_id_end) ; enb_id++) {
-    printf("\n start enb agent %d\n", enb_id);
-    flexran_agent_start(enb_id, enb_properties_p);
-  }
-#endif 
-
-# if defined(ENABLE_USE_MME)
   /* Try to register each eNB */
   registered_enb = 0;
   register_enb_pending = eNB_app_register (enb_id_start, enb_id_end, enb_properties_p);
-# else
-  /* Start L2L1 task */
-  msg_p = itti_alloc_new_message(TASK_ENB_APP, INITIALIZE_MESSAGE);
-  itti_send_msg_to_task(TASK_L2L1, INSTANCE_DEFAULT, msg_p);
-# endif
 
   do {
     // Wait for a message
@@ -411,8 +352,6 @@ void *eNB_app_task(void *args_p)
     case MESSAGE_TEST:
       LOG_I(ENB_APP, "Received %s\n", ITTI_MSG_NAME(msg_p));
       break;
-
-# if defined(ENABLE_USE_MME)
 
     case S1AP_REGISTER_ENB_CNF:
       LOG_I(ENB_APP, "[eNB %d] Received %s: associated MME %d\n", instance, msg_name,
@@ -435,16 +374,6 @@ void *eNB_app_task(void *args_p)
           msg_init_p = itti_alloc_new_message (TASK_ENB_APP, INITIALIZE_MESSAGE);
           itti_send_msg_to_task (TASK_L2L1, INSTANCE_DEFAULT, msg_init_p);
 
-#   if defined(OAI_EMU)
-
-          /* Also inform all NAS UE tasks */
-          for (instance = NB_eNB_INST + oai_emulation.info.first_ue_local;
-               instance < (NB_eNB_INST + oai_emulation.info.first_ue_local + oai_emulation.info.nb_ue_local); instance ++) {
-            msg_init_p = itti_alloc_new_message (TASK_ENB_APP, INITIALIZE_MESSAGE);
-            itti_send_msg_to_task (TASK_NAS_UE, instance, msg_init_p);
-          }
-
-#   endif
         } else {
           uint32_t not_associated = enb_nb - registered_enb;
 
@@ -483,7 +412,6 @@ void *eNB_app_task(void *args_p)
       }
 
       break;
-# endif
 
     default:
       LOG_E(ENB_APP, "Received unexpected message %s\n", msg_name);
@@ -493,8 +421,6 @@ void *eNB_app_task(void *args_p)
     result = itti_free (ITTI_MSG_ORIGIN_ID(msg_p), msg_p);
     AssertFatal (result == EXIT_SUCCESS, "Failed to free memory (%d)!\n", result);
   } while (1);
-
-#endif
 
   /* for no gcc warnings */
   (void)enb_properties_p;

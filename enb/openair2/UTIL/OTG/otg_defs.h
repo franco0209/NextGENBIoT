@@ -34,12 +34,8 @@
 # define __OTG_DEFS_H__
 
 /* \brief To define the NUMBER_OF_eNB_MAX and NUMBER_OF_UE_MAX */
-#if STANDALONE==1
-	#include "openairinterface5g_limits.h"
-#else
 	// impl_defs_top.h includes openairinterface5g_limits.h
 	#include "PHY/impl_defs_top.h"
-#endif
 
 #include "otg_config.h"
 

@@ -43,25 +43,7 @@ extern eNB_RRC_INST_NB_IoT *eNB_rrc_inst_NB_IoT;
 extern UE_RRC_INST *UE_rrc_inst;
 extern eNB_RRC_INST *eNB_rrc_inst;
 //extern RRC_XFACE *Rrc_xface;
-#ifndef USER_MODE
-//extern MAC_RLC_XFACE *Mac_rlc_xface;
-extern int S_rrc;
-//extern int R_rrc;
-#else
 #include "LAYER2/MAC/extern.h"
-#ifndef NO_RRM
-extern sock_rrm_t S_rrc;
-#endif
-#endif
-
-#ifndef NO_RRM
-#ifndef USER_MODE
-extern char *Header_buf;
-extern char *Data;
-extern unsigned short Header_read_idx,Data_read_idx,Header_size;
-#endif
-extern unsigned short Data_to_read;
-#endif //NO_RRM
 
 extern uint8_t DRB2LCHAN[8];
 
@@ -69,17 +51,11 @@ extern LogicalChannelConfig_t SRB1_logicalChannelConfig_defaultValue;
 extern LogicalChannelConfig_t SRB2_logicalChannelConfig_defaultValue;
 
 
-#ifndef PHY_EMUL
-#ifndef PHYSIM
-//#define NB_INST 1
-#else
 extern unsigned char NB_INST;
-#endif
 extern unsigned char NB_eNB_INST;
 extern unsigned char NB_UE_INST;
 extern unsigned short NODE_ID[1];
 extern void* bigphys_malloc(int);
-#endif
 
 
 //CONSTANTS

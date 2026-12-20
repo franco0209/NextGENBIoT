@@ -20,25 +20,16 @@
  *      contact@openairinterface.org
  */
 
-#if defined(ENABLE_ITTI)
 # include "intertask_interface.h"
 # include "create_tasks.h"
 # include "log.h"
 
-# ifdef OPENAIR2
-#   if defined(ENABLE_USE_MME)
 #     include "sctp_eNB_task.h"
 #     include "s1ap_eNB.h"
 #     include "nas_ue_task.h"
 #     include "udp_eNB_task.h"
 #     include "gtpv1u_eNB_task.h"
-#   endif
-#   if ENABLE_RAL
-#     include "lteRALue.h"
-#     include "lteRALenb.h"
-#   endif
 #   include "RRC/LITE/defs.h"
-# endif
 # include "enb_app.h"
 
 int create_tasks(uint32_t enb_nb, uint32_t ue_nb)
@@ -58,9 +49,7 @@ int create_tasks(uint32_t enb_nb, uint32_t ue_nb)
   }
 
 
-# ifdef OPENAIR2
   {
-#   if defined(ENABLE_USE_MME)
     {
       if (enb_nb > 0) {
         if (itti_create_task (TASK_SCTP, sctp_eNB_task, NULL) < 0) {
@@ -85,7 +74,6 @@ int create_tasks(uint32_t enb_nb, uint32_t ue_nb)
       }
 
     }
-#   endif
 
     if (enb_nb > 0) {
       if (itti_create_task (TASK_RRC_ENB, rrc_enb_task, NULL) < 0) {
@@ -93,21 +81,11 @@ int create_tasks(uint32_t enb_nb, uint32_t ue_nb)
         return -1;
       }
 
-#   if ENABLE_RAL
-
-      if (itti_create_task (TASK_RAL_ENB, eRAL_task, NULL) < 0) {
-        LOG_E(RAL_ENB, "Create task for RAL eNB failed\n");
-        return -1;
-      }
-
-#   endif
     }
   }
-# endif // openair2: NN: should be openair3
 
 
   itti_wait_ready(0);
 
   return 0;
 }
-#endif

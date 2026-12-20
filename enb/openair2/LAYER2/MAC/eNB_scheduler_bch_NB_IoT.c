@@ -89,21 +89,6 @@ void schedule_sibs(eNB_MAC_INST_NB_IoT *mac_inst, uint32_t sibs_order, int start
 	LOG_D(MAC,"[debug][sibs%d] subframe: %d, check %d", sibs_order, i, num_subframe);
 	LOG_D(MAC,"[%d][%d][%d] [%d][%d]\n", i, start_subframe1, mac_inst->rrc_config.si_window_length, sibs_order, si_repetition_pattern[mac_inst->rrc_config.sibs_NB_IoT_sched[sibs_order].si_repetition_pattern]);
 	//system("pause");
-	#if 0	//disable new feature
-		//	avoid to occupied others searching space. TODO: css, uss connect with configuration module
-		//	start start+rmax
-		//	i i+9
-		int continue_flag=0;
-		for(l=0; l<num_flags; ++l){
-			if((extend_space[l]>>extend_alpha_offset[l] <= i%extend_space[l] && ((extend_space[l]>>extend_alpha_offset[l])+rmax) >= i%extend_space[l]) ||
-			   (extend_space[l]>>extend_alpha_offset[l] <= (i+9)%extend_space[l] && ((extend_space[l]>>extend_alpha_offset[l])+rmax) >= (i+9)%extend_space[l])){
-			   		continue_flag = 1;
-			   		
-			   }
-		}
-		if(continue_flag == 1)
-			continue;
-	#endif	
 		pt[k] = (available_resource_DL_t *)check_sibs_resource(mac_inst, i, i+9, num_subframe, &residual_subframe, &last_subframe, &first_subframe[k]);
 		
 		num_subframe = residual_subframe;

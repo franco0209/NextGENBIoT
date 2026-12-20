@@ -5,33 +5,6 @@
 
 
 /****************************************************************************/
-#if (defined _WIN32 && defined _MSC_VER)
-
-/* TRD : 64 bit and 32 bit Windows (user-mode or kernel) on any CPU with the Microsoft C compiler
-
-         _WIN32    indicates 64-bit or 32-bit Windows
-         _MSC_VER  indicates Microsoft C compiler
-*/
-
-static LFDS611_INLINE lfds611_atom_t lfds611_abstraction_cas( volatile lfds611_atom_t *destination, lfds611_atom_t exchange, lfds611_atom_t compare )
-{
-  lfds611_atom_t
-  rv;
-
-  assert( destination != NULL );
-  // TRD : exchange can be any value in its range
-  // TRD : compare can be any value in its range
-
-  LFDS611_BARRIER_COMPILER_FULL;
-
-  rv = (lfds611_atom_t) _InterlockedCompareExchangePointer( (void * volatile *) destination, (void *) exchange, (void *) compare );
-
-  LFDS611_BARRIER_COMPILER_FULL;
-
-  return( rv );
-}
-
-#endif
 
 
 

@@ -40,14 +40,6 @@ rlc_tm_send_sdu (
   const sdu_size_t        length_in_bitsP)
 {
   int             length_in_bytes;
-#if DEBUG_RLC_TM_DISPLAY_ASCII_DATA
-  int             index;
-#endif
-#if DEBUG_RLC_TM_REASSEMBLY
-  LOG_D(RLC, PROTOCOL_RLC_TM_CTXT_FMT"[SEND_SDU] %d bits\n",
-        PROTOCOL_RLC_TM_CTXT_ARGS(ctxt_pP, rlc_pP),
-        length_in_bitsP);
-#endif
   length_in_bytes = (length_in_bitsP + 7) >> 3;
 
   if (rlc_pP->output_sdu_in_construction == NULL) {
@@ -55,16 +47,6 @@ rlc_tm_send_sdu (
   }
 
   if ((rlc_pP->output_sdu_in_construction)) {
-#if DEBUG_RLC_TM_DISPLAY_ASCII_DATA
-    LOG_D(RLC, PROTOCOL_RLC_TM_CTXT_FMT"[SEND_SDU] DATA :",
-          PROTOCOL_RLC_TM_CTXT_ARGS(ctxt_pP, rlc_pP));
-
-    for (index = 0; index < length_in_bytes; index++) {
-      msg ("%c", srcP[index]);
-    }
-
-    msg ("\n");
-#endif
 
     memcpy (&rlc_pP->output_sdu_in_construction->data[rlc_pP->output_sdu_size_to_write], srcP, length_in_bytes);
 
@@ -215,16 +197,6 @@ rlc_tm_data_req (
   mem_block_t *const sdu_pP)
 {
   rlc_tm_entity_t *rlc_p = (rlc_tm_entity_t *) rlc_pP;
-
-#if DEBUG_RLC_TM_DATA_REQUEST
-  LOG_D (RLC, PROTOCOL_RLC_TM_CTXT_FMT" RLC_TM_DATA_REQ size %d Bytes, BO %ld , NB SDU %d current_sdu_index=%d next_sdu_index=%d\n",
-         PROTOCOL_RLC_TM_CTXT_ARGS(ctxt_pP, rlc_p),
-         ((struct rlc_um_data_req *) (sdu_pP->data))->data_size,
-         rlc_p->buffer_occupancy,
-         rlc_p->nb_sdu,
-         rlc_p->current_sdu_index,
-         rlc_p->next_sdu_index);
-#endif
 
   // not in 3GPP specification but the buffer may be full if not correctly configured
   if (rlc_p->input_sdus[rlc_p->next_sdu_index] == NULL) {

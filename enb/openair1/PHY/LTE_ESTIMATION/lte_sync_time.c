@@ -32,12 +32,10 @@
 #include "SCHED/extern.h"
 #include <math.h>
 
-#ifdef OPENAIR2
 #include "LAYER2/MAC/defs.h"
 #include "LAYER2/MAC/extern.h"
 #include "RRC/LITE/extern.h"
 #include "PHY_INTERFACE/extern.h"
-#endif
 //#define DEBUG_PHY
 
 int* sync_corr_ue0 = NULL;
@@ -427,9 +425,3 @@ int lte_sync_time_eNB(int32_t **rxdata, ///rx data in time domain
 
 }
 
-#ifdef PHY_ABSTRACTION
-#include "SIMULATION/TOOLS/defs.h"
-#include "SIMULATION/RF/defs.h"
-//extern channel_desc_t *UE2eNB[NUMBER_OF_UE_MAX][NUMBER_OF_eNB_MAX];
-
-#endif

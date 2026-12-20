@@ -9,89 +9,6 @@
 /***** lfds611_abstraction *****/
 
 /***** defines *****/
-#if (defined _WIN64 && defined _MSC_VER && !defined WIN_KERNEL_BUILD)
-// TRD : 64-bit Windows user-mode with the Microsoft C compiler, any CPU
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <windows.h>
-#include <intrin.h>
-typedef unsigned __int64                 lfds611_atom_t;
-#define LFDS611_INLINE                   __forceinline
-#define LFDS611_ALIGN(alignment)         __declspec( align(alignment) )
-#define LFDS611_ALIGN_SINGLE_POINTER     8
-#define LFDS611_ALIGN_DOUBLE_POINTER     16
-#define LFDS611_BARRIER_COMPILER_LOAD    _ReadBarrier()
-#define LFDS611_BARRIER_COMPILER_STORE   _WriteBarrier()
-#define LFDS611_BARRIER_COMPILER_FULL    _ReadWriteBarrier()
-#define LFDS611_BARRIER_PROCESSOR_LOAD   _mm_lfence()
-#define LFDS611_BARRIER_PROCESSOR_STORE  _mm_sfence()
-#define LFDS611_BARRIER_PROCESSOR_FULL   _mm_mfence()
-#endif
-
-#if (!defined _WIN64 && defined _WIN32 && defined _MSC_VER && !defined WIN_KERNEL_BUILD)
-// TRD : 32-bit Windows user-mode with the Microsoft C compiler, any CPU
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <windows.h>
-#include <intrin.h>
-typedef unsigned long int                lfds611_atom_t;
-#define LFDS611_INLINE                   __forceinline
-#define LFDS611_ALIGN(alignment)         __declspec( align(alignment) )
-#define LFDS611_ALIGN_SINGLE_POINTER     4
-#define LFDS611_ALIGN_DOUBLE_POINTER     8
-#define LFDS611_BARRIER_COMPILER_LOAD    _ReadBarrier()
-#define LFDS611_BARRIER_COMPILER_STORE   _WriteBarrier()
-#define LFDS611_BARRIER_COMPILER_FULL    _ReadWriteBarrier()
-#define LFDS611_BARRIER_PROCESSOR_LOAD   _mm_lfence()
-#define LFDS611_BARRIER_PROCESSOR_STORE  _mm_sfence()
-#define LFDS611_BARRIER_PROCESSOR_FULL   _mm_mfence()
-
-// TRD : this define is documented but missing in Microsoft Platform SDK v7.0
-#define _InterlockedCompareExchangePointer(destination, exchange, compare) _InterlockedCompareExchange((volatile long *) destination, (long) exchange, (long) compare)
-#endif
-
-#if (defined _WIN64 && defined _MSC_VER && defined WIN_KERNEL_BUILD)
-// TRD : 64-bit Windows kernel with the Microsoft C compiler, any CPU
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <wdm.h>
-typedef unsigned __int64                 lfds611_atom_t;
-#define LFDS611_INLINE                   __forceinline
-#define LFDS611_ALIGN(alignment)         __declspec( align(alignment) )
-#define LFDS611_ALIGN_SINGLE_POINTER     8
-#define LFDS611_ALIGN_DOUBLE_POINTER     16
-#define LFDS611_BARRIER_COMPILER_LOAD    _ReadBarrier()
-#define LFDS611_BARRIER_COMPILER_STORE   _WriteBarrier()
-#define LFDS611_BARRIER_COMPILER_FULL    _ReadWriteBarrier()
-#define LFDS611_BARRIER_PROCESSOR_LOAD   _mm_lfence()
-#define LFDS611_BARRIER_PROCESSOR_STORE  _mm_sfence()
-#define LFDS611_BARRIER_PROCESSOR_FULL   _mm_mfence()
-#endif
-
-#if (!defined _WIN64 && defined _WIN32 && defined _MSC_VER && defined WIN_KERNEL_BUILD)
-// TRD : 32-bit Windows kernel with the Microsoft C compiler, any CPU
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <wdm.h>
-typedef unsigned long int                lfds611_atom_t;
-#define LFDS611_INLINE                   __forceinline
-#define LFDS611_ALIGN(alignment)         __declspec( align(alignment) )
-#define LFDS611_ALIGN_SINGLE_POINTER     4
-#define LFDS611_ALIGN_DOUBLE_POINTER     8
-#define LFDS611_BARRIER_COMPILER_LOAD    _ReadBarrier()
-#define LFDS611_BARRIER_COMPILER_STORE   _WriteBarrier()
-#define LFDS611_BARRIER_COMPILER_FULL    _ReadWriteBarrier()
-#define LFDS611_BARRIER_PROCESSOR_LOAD   _mm_lfence()
-#define LFDS611_BARRIER_PROCESSOR_STORE  _mm_sfence()
-#define LFDS611_BARRIER_PROCESSOR_FULL   _mm_mfence()
-
-// TRD : this define is documented but missing in Microsoft Platform SDK v7.0
-#define _InterlockedCompareExchangePointer(destination, exchange, compare) _InterlockedCompareExchange((volatile long *) destination, (long) exchange, (long) compare)
-#endif
 
 #if (defined __unix__ && defined __x86_64__ && __GNUC__)
 // TRD : any UNIX with GCC on x64
@@ -103,42 +20,6 @@ typedef unsigned long long int           lfds611_atom_t;
 #define LFDS611_ALIGN(alignment)         __attribute__( (aligned(alignment)) )
 #define LFDS611_ALIGN_SINGLE_POINTER     8
 #define LFDS611_ALIGN_DOUBLE_POINTER     16
-#define LFDS611_BARRIER_COMPILER_LOAD    __asm__ __volatile__ ( "" : : : "memory" )
-#define LFDS611_BARRIER_COMPILER_STORE   __asm__ __volatile__ ( "" : : : "memory" )
-#define LFDS611_BARRIER_COMPILER_FULL    __asm__ __volatile__ ( "" : : : "memory" )
-#define LFDS611_BARRIER_PROCESSOR_LOAD   __sync_synchronize()
-#define LFDS611_BARRIER_PROCESSOR_STORE  __sync_synchronize()
-#define LFDS611_BARRIER_PROCESSOR_FULL   __sync_synchronize()
-#endif
-
-#if (defined __unix__ && defined __i386__ && __GNUC__)
-// TRD : any UNIX with GCC on x86
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
-typedef unsigned long int                lfds611_atom_t;
-#define LFDS611_INLINE                   inline
-#define LFDS611_ALIGN(alignment)         __attribute__( (aligned(alignment)) )
-#define LFDS611_ALIGN_SINGLE_POINTER     4
-#define LFDS611_ALIGN_DOUBLE_POINTER     8
-#define LFDS611_BARRIER_COMPILER_LOAD    __asm__ __volatile__ ( "" : : : "memory" )
-#define LFDS611_BARRIER_COMPILER_STORE   __asm__ __volatile__ ( "" : : : "memory" )
-#define LFDS611_BARRIER_COMPILER_FULL    __asm__ __volatile__ ( "" : : : "memory" )
-#define LFDS611_BARRIER_PROCESSOR_LOAD   __sync_synchronize()
-#define LFDS611_BARRIER_PROCESSOR_STORE  __sync_synchronize()
-#define LFDS611_BARRIER_PROCESSOR_FULL   __sync_synchronize()
-#endif
-
-#if (defined __unix__ && defined __arm__ && __GNUC__)
-// TRD : any UNIX with GCC on ARM
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
-typedef unsigned long int                lfds611_atom_t;
-#define LFDS611_INLINE                   inline
-#define LFDS611_ALIGN(alignment)         __attribute__( (aligned(alignment)) )
-#define LFDS611_ALIGN_SINGLE_POINTER     4
-#define LFDS611_ALIGN_DOUBLE_POINTER     8
 #define LFDS611_BARRIER_COMPILER_LOAD    __asm__ __volatile__ ( "" : : : "memory" )
 #define LFDS611_BARRIER_COMPILER_STORE   __asm__ __volatile__ ( "" : : : "memory" )
 #define LFDS611_BARRIER_COMPILER_FULL    __asm__ __volatile__ ( "" : : : "memory" )

@@ -142,17 +142,8 @@ sctp_handle_new_association_req(
 
   /* Create new socket with IPv6 affinity */
 //#warning "SCTP may Force IPv4 only, here"
-#ifdef NO_VIRTUAL_MACHINE
-
-  // in init chunk appears a list of host addresses, IPv4 and IPv4 in an arbitrary (unsorted) order
-  // SCTP hearbeats starts with first ipv4 addresses then stop triyng with other ipv4 addresses
-  // if it encounters an IPv6 address in list, so we can force the building of IPv4 addresses only
-  // with AF_INET (the working IPv4 address can be the last in the list...)
-  if ((sd = socket(AF_INET6, SOCK_STREAM, IPPROTO_SCTP)) < 0) {
-#else
 
   if ((sd = socket(AF_INET, SOCK_STREAM, IPPROTO_SCTP)) < 0) {
-#endif
     SCTP_ERROR("Socket creation failed: %s\n", strerror(errno));
     return;
   }
@@ -204,19 +195,6 @@ sctp_handle_new_association_req(
 
       if (s > 0 ) {
         if (((struct sockaddr_in*)ifa->ifa_addr)->sin_addr.s_addr == in.s_addr) {
-#if 0
-          memset(&ifr, 0, sizeof(ifr));
-          snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s",ifa->ifa_name);
-
-          if (setsockopt(sd, SOL_SOCKET, SO_BINDTODEVICE, (void *)&ifr, sizeof(ifr)) < 0) {
-            SCTP_ERROR("Setsockopt SOL_SOCKET failed: %s\n",
-                       strerror(errno));
-          } else {
-            SCTP_DEBUG("Setsockopt SOL_SOCKET socket bound to : %s\n",
-                       ifa->ifa_name);
-          }
-
-#else
           struct sockaddr_in locaddr;
           memset(&locaddr, 0, sizeof locaddr); /* nextGeNBIot O10: sin_zero iba sin inicializar al nucleo */
           locaddr.sin_family = AF_INET;
@@ -231,7 +209,6 @@ sctp_handle_new_association_req(
                        inet_ntoa(locaddr.sin_addr));
           }
 
-#endif
           break;
 
         }

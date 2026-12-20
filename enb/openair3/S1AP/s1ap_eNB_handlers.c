@@ -127,13 +127,11 @@ s1ap_message_decoded_callback messages_callback[][3] = {
   { 0, 0, 0 }, /* eNBConfigurationTransfer */
   { 0, 0, 0 }, /* MMEConfigurationTransfer */
   { 0, 0, 0 }, /* CellTrafficTrace */
-#if defined(UPDATE_RELEASE_9)
   { 0, 0, 0 }, /* Kill */
   { 0, 0, 0 }, /* DownlinkUEAssociatedLPPaTransport  */
   { 0, 0, 0 }, /* UplinkUEAssociatedLPPaTransport */
   { 0, 0, 0 }, /* DownlinkNonUEAssociatedLPPaTransport */
   { 0, 0, 0 }, /* UplinkNonUEAssociatedLPPaTransport */
-#endif
 };
 
 static const char *s1ap_direction2String[] = {
@@ -369,60 +367,6 @@ int s1ap_eNB_handle_s1_setup_response(uint32_t               assoc_id,
   mme_desc_p->state = S1AP_ENB_STATE_CONNECTED;
   mme_desc_p->s1ap_eNB_instance->s1ap_mme_associated_nb ++;
   s1ap_handle_s1_setup_message(mme_desc_p, 0);
-
-#if 0
-  /* We call back our self
-   * -> generate a dummy initial UE message
-   */
-  {
-    s1ap_nas_first_req_t s1ap_nas_first_req;
-
-    memset(&s1ap_nas_first_req, 0, sizeof(s1ap_nas_first_req_t));
-
-    s1ap_nas_first_req.rnti = 0xC03A;
-    s1ap_nas_first_req.establishment_cause = RRC_CAUSE_MO_DATA;
-    s1ap_nas_first_req.ue_identity.presenceMask = UE_IDENTITIES_gummei;
-
-    s1ap_nas_first_req.ue_identity.gummei.mcc = 208;
-    s1ap_nas_first_req.ue_identity.gummei.mnc = 34;
-    s1ap_nas_first_req.ue_identity.gummei.mme_code = 0;
-    s1ap_nas_first_req.ue_identity.gummei.mme_group_id = 0;
-
-    /* NAS Attach request with IMSI */
-    static uint8_t nas_attach_req_imsi[] = {
-      0x07, 0x41,
-      /* EPS Mobile identity = IMSI */
-      0x71, 0x08, 0x29, 0x80, 0x43, 0x21, 0x43, 0x65, 0x87,
-      0xF9,
-      /* End of EPS Mobile Identity */
-      0x02, 0xE0, 0xE0, 0x00, 0x20, 0x02, 0x03,
-      0xD0, 0x11, 0x27, 0x1A, 0x80, 0x80, 0x21, 0x10, 0x01, 0x00, 0x00,
-      0x10, 0x81, 0x06, 0x00, 0x00, 0x00, 0x00, 0x83, 0x06, 0x00, 0x00,
-      0x00, 0x00, 0x00, 0x0D, 0x00, 0x00, 0x0A, 0x00, 0x52, 0x12, 0xF2,
-      0x01, 0x27, 0x11,
-    };
-
-    /* NAS Attach request with GUTI */
-    static uint8_t nas_attach_req_guti[] = {
-      0x07, 0x41,
-      /* EPS Mobile identity = IMSI */
-      0x71, 0x0B, 0xF6, 0x12, 0xF2, 0x01, 0x80, 0x00, 0x01, 0xE0, 0x00,
-      0xDA, 0x1F,
-      /* End of EPS Mobile Identity */
-      0x02, 0xE0, 0xE0, 0x00, 0x20, 0x02, 0x03,
-      0xD0, 0x11, 0x27, 0x1A, 0x80, 0x80, 0x21, 0x10, 0x01, 0x00, 0x00,
-      0x10, 0x81, 0x06, 0x00, 0x00, 0x00, 0x00, 0x83, 0x06, 0x00, 0x00,
-      0x00, 0x00, 0x00, 0x0D, 0x00, 0x00, 0x0A, 0x00, 0x52, 0x12, 0xF2,
-      0x01, 0x27, 0x11,
-    };
-
-    s1ap_nas_first_req.nas_pdu.buffer = nas_attach_req_guti;
-    s1ap_nas_first_req.nas_pdu.length = sizeof(nas_attach_req_guti);
-
-    s1ap_eNB_handle_nas_first_req(mme_desc_p->s1ap_eNB_instance->instance,
-                                  &s1ap_nas_first_req);
-  }
-#endif
 
   return 0;
 }

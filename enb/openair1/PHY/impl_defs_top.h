@@ -124,10 +124,6 @@
 #define FIRST_CARRIER_OFFSET (HALF_NUMBER_OF_USEFUL_CARRIERS+NUMBER_OF_ZERO_CARRIERS)
 #define NUMBER_OF_OFDM_SYMBOLS_PER_SLOT (NUMBER_OF_SYMBOLS_PER_FRAME/LTE_SLOTS_PER_FRAME)
 
-#ifdef EMOS
-#define EMOS_SCH_INDEX 1
-#endif //EMOS
-
 #define EXTENSION_TYPE (PHY_config->PHY_framing.Extension_type)
 
 #define NUMBER_OF_OFDM_CARRIERS_BYTES   NUMBER_OF_OFDM_CARRIERS*4
@@ -179,15 +175,9 @@
 
 #define NB_ANTENNA_PORTS_ENB  6                                         // total number of eNB antenna ports
 
-#ifdef EXMIMO
-#define TARGET_RX_POWER 55    // Target digital power for the AGC
-#define TARGET_RX_POWER_MAX 55    // Maximum digital power, such that signal does not saturate (value found by simulation)
-#define TARGET_RX_POWER_MIN 50    // Minimum digital power, anything below will be discarded (value found by simulation)
-#else
 #define TARGET_RX_POWER 50    // Target digital power for the AGC
 #define TARGET_RX_POWER_MAX 65    // Maximum digital power, such that signal does not saturate (value found by simulation)
 #define TARGET_RX_POWER_MIN 35    // Minimum digital power, anything below will be discarded (value found by simulation)
-#endif
 
 //the min and max gains have to match the calibrated gain table
 //#define MAX_RF_GAIN 160
@@ -231,22 +221,14 @@
 #define QAM64_TM5_n3 3575
 
 
-#ifdef BIT8_RXMUX
-#define PERROR_SHIFT 0
-#else
 #define PERROR_SHIFT 10
-#endif
 
 #define BIT8_TX_SHIFT 2
 #define BIT8_TX_SHIFT_DB 12
 
 //#define CHBCH_RSSI_MIN -75
 
-#ifdef BIT8_TX
-#define AMP 128
-#else
 #define AMP 512//1024 //4096
-#endif
 
 #define AMP_OVER_SQRT2 ((AMP*ONE_OVER_SQRT2_Q15)>>15)
 #define AMP_OVER_2 (AMP>>1)

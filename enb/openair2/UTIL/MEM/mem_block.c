@@ -54,9 +54,6 @@ static pthread_mutex_t mtex = PTHREAD_MUTEX_INITIALIZER;
 //#define DEBUG_MEM_MNGT_ALLOC_SIZE
 //#define DEBUG_MEM_MNGT_ALLOC
 //-----------------------------------------------------------------------------
-#if defined(USER_MODE) && defined(DEBUG_MEM_MNGT_ALLOC)
-uint32_t             counters[14] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-#endif
 //-----------------------------------------------------------------------------
 /*
  * initialize all ures
@@ -186,23 +183,8 @@ free_mem_block (mem_block_t * leP, const char* caller)
   if (pthread_mutex_lock(&mtex)) abort();
 #endif
 
-#ifdef DEBUG_MEM_MNGT_FREE
-  msg ("[MEM_MNGT][FREE] free_mem_block() %p pool: %d\n", leP, leP->pool_id);
-#endif
-#ifdef DEBUG_MEM_MNGT_ALLOC
-  check_free_mem_block (leP);
-#endif
-
   if (leP->pool_id <= MEM_MNGT_POOL_ID_COPY) {
     list_add_tail_eurecom (leP, &mem_block_var.mem_lists[leP->pool_id]);
-#ifdef DEBUG_MEM_MNGT_ALLOC
-    counters[leP->pool_id] -= 1;
-    msg ("[%s][MEM_MNGT][INFO] after pool[%2d] freed: counters = {%2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d}\n",
-        caller, leP->pool_id,
-        counters[0],counters[1],counters[2],counters[3],counters[4],
-        counters[5],counters[6],counters[7],counters[8],counters[9],
-        counters[10],counters[11]);
-#endif
     leP = NULL;                 // this prevent from freeing the block twice
   } else {
     msg ("[MEM_MNGT][FREE] ERROR free_mem_block() unknown pool_id : %d\n", leP->pool_id);
@@ -245,18 +227,6 @@ get_free_mem_block (uint32_t sizeP, const char* caller)
   // if no block is available pick one in an other pool
   do {
     if ((le = list_remove_head (&mem_block_var.mem_lists[pool_selected]))) {
-#ifdef DEBUG_MEM_MNGT_ALLOC
-      counters[pool_selected] += 1;
-      msg ("[%s][MEM_MNGT][INFO] after pool[%2d] allocated: counters = {%2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d}\n",
-          caller,
-          pool_selected,
-          counters[0],counters[1],counters[2],counters[3],counters[4],
-          counters[5],counters[6],counters[7],counters[8],counters[9],
-          counters[10],counters[11]);
-#endif
-#ifdef DEBUG_MEM_MNGT_ALLOC_SIZE
-      msg ("[MEM_MNGT][INFO] ALLOC MEM_BLOCK SIZE %d bytes pool %d (%p)\n", sizeP, pool_selected,le);
-#endif
 
       AssertFatal(le->pool_id == pool_selected, "Unexpected pool ID!");
 
@@ -267,13 +237,6 @@ get_free_mem_block (uint32_t sizeP, const char* caller)
       return le;
     }
 
-#ifdef DEBUG_MEM_MNGT_ALLOC
-    msg ("[MEM_MNGT][ERROR][MINOR] memory pool %d is empty trying next pool alloc count = %d\n", pool_selected, counters[pool_selected]);
-#ifdef USER_MODE
-    //    display_mem_load ();
-    //    check_mem_area ((void *)&mem_block_var);
-#endif
-#endif
   } while (pool_selected++ < 12);
 
   LOG_E(PHY, "[MEM_MNGT][ERROR][FATAL] failed allocating MEM_BLOCK size %d byes (pool_selected=%d size=%d)\n", sizeP, pool_selected, size);
@@ -299,16 +262,6 @@ get_free_copy_mem_block (void)
 #endif
 
   if ((le = list_remove_head (&mem_block_var.mem_lists[MEM_MNGT_POOL_ID_COPY]))) {
-#ifdef DEBUG_MEM_MNGT_ALLOC_SIZE
-    msg ("[MEM_MNGT][INFO] ALLOC COPY MEM BLOCK (%p)\n",le);
-#endif
-#ifdef DEBUG_MEM_MNGT_ALLOC
-      counters[MEM_MNGT_POOL_ID_COPY] += 1;
-      msg ("[MEM_MNGT][INFO] pool counters = {%2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d}\n",
-          counters[0],counters[1],counters[2],counters[3],counters[4],
-          counters[5],counters[6],counters[7],counters[8],counters[9],
-          counters[10],counters[11]);
-#endif
     return le;
   } else {
     msg ("[MEM_MNGT][ERROR] POOL COPY IS EMPTY\n");

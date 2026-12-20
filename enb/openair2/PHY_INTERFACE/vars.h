@@ -25,11 +25,6 @@
 //#include "SIMULATION/PHY_EMULATION/spec_defs.h"
 #include "defs.h"
 
-#ifdef PHY_EMUL
-#include "SIMULATION/PHY_EMULATION/DEVICE_DRIVER/defs.h"
-#include "SIMULATION/simulation_defs.h"
-#endif
-
 
 unsigned int mac_debug;
 
@@ -42,8 +37,4 @@ unsigned int mac_registered;
 
 
 #endif
-
-#ifndef USER_MODE
-EXPORT_SYMBOL(mac_xface);
-#endif //PHY_EMUL
 

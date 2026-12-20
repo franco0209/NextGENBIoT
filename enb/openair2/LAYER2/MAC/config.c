@@ -42,12 +42,10 @@
 #include "extern.h"
 #include "UTIL/LOG/log.h"
 #include "UTIL/LOG/vcd_signal_dumper.h"
-#if defined(Rel10) || defined(Rel14)
 #include "MBSFN-AreaInfoList-r9.h"
 #include "MBSFN-AreaInfo-r9.h"
 #include "MBSFN-SubframeConfigList.h"
 #include "PMCH-InfoList-r9.h"
-#endif
 
 /* sec 5.9, 36.321: MAC Reset Procedure */
 void ue_mac_reset(module_id_t module_idP,uint8_t eNB_index)
@@ -93,10 +91,8 @@ rrc_mac_config_req(
   uint8_t                          eNB_index,
                        RadioResourceConfigCommonSIB_t  *radioResourceConfigCommon,
                        struct PhysicalConfigDedicated  *physicalConfigDedicated,
-#if defined(Rel10) || defined(Rel14)
                        SCellToAddMod_r10_t *sCellToAddMod_r10,
                        //struct PhysicalConfigDedicatedSCell_r10 *physicalConfigDedicatedSCell_r10,
-#endif
                        MeasObjectToAddMod_t           **measObj,
                        MAC_MainConfig_t                *mac_MainConfig,
                        long                             logicalChannelIdentity,
@@ -110,15 +106,9 @@ rrc_mac_config_req(
                        long                            *ul_Bandwidth,
                        AdditionalSpectrumEmission_t    *additionalSpectrumEmission,
                        struct MBSFN_SubframeConfigList *mbsfn_SubframeConfigList
-#if defined(Rel10) || defined(Rel14)
                        ,uint8_t                              MBMS_Flag,
                        MBSFN_AreaInfoList_r9_t         *mbsfn_AreaInfoList,
                        PMCH_InfoList_r9_t              *pmch_InfoList
-#endif
-#ifdef CBA
-                       ,uint8_t                              num_active_cba_groups,
-                       uint16_t                              cba_rnti
-#endif
                       )
 {
 
@@ -234,8 +224,6 @@ rrc_mac_config_req(
       }
       }
 
-#if defined(Rel10) || defined(Rel14)
-
       if (mac_MainConfig->ext1 && mac_MainConfig->ext1->sr_ProhibitTimer_r9) {
         UE_mac_inst[Mod_idP].scheduling_info.sr_ProhibitTimer  = (uint16_t) *mac_MainConfig->ext1->sr_ProhibitTimer_r9;
       } else {
@@ -257,7 +245,6 @@ rrc_mac_config_req(
         UE_mac_inst[Mod_idP].scheduling_info.extendedBSR_Sizes_r10 = (uint16_t)0;
         UE_mac_inst[Mod_idP].scheduling_info.extendedPHR_r10 = (uint16_t)0;
       }
-#endif
       UE_mac_inst[Mod_idP].scheduling_info.periodicBSR_SF  = MAC_UE_BSR_TIMER_NOT_RUNNING;
       UE_mac_inst[Mod_idP].scheduling_info.retxBSR_SF     = MAC_UE_BSR_TIMER_NOT_RUNNING;
 
@@ -310,8 +297,6 @@ rrc_mac_config_req(
     }
   }
 
-#if defined(Rel10) || defined(Rel14)
-
   if (sCellToAddMod_r10 != NULL) {
 
     if (eNB_flagP==1) {
@@ -326,8 +311,6 @@ rrc_mac_config_req(
       UE_mac_inst[Mod_idP].physicalConfigDedicatedSCell_r10 = sCellToAddMod_r10->radioResourceConfigDedicatedSCell_r10->physicalConfigDedicatedSCell_r10; // using SCell index 0
     }
   }
-
-#endif
 
   if (eNB_flagP == 0) {
     if (measObj!= NULL) {
@@ -451,9 +434,7 @@ rrc_mac_config_req(
               eNB_mac_inst[Mod_idP].common_channels[0].mbsfn_SubframeConfig[i]->subframeAllocation.choice.oneFrame.buf[0]);
       }
 
-#if defined(Rel10) || defined(Rel14)
       eNB_mac_inst[Mod_idP].common_channels[0].MBMS_flag = MBMS_Flag;
-#endif
     } else { // UE
       LOG_I(MAC,"[UE %d][CONFIG] Received %d subframe allocation pattern for MBSFN\n", Mod_idP, mbsfn_SubframeConfigList->list.count);
       UE_mac_inst[Mod_idP].num_sf_allocation_pattern= mbsfn_SubframeConfigList->list.count;
@@ -466,8 +447,6 @@ rrc_mac_config_req(
       }
     }
   }
-
-#if defined(Rel10) || defined(Rel14)
 
   if (mbsfn_AreaInfoList != NULL) {
     if (eNB_flagP == 1) {
@@ -530,84 +509,7 @@ rrc_mac_config_req(
     }
   }
 
-#endif
-#ifdef CBA
-
-  if (eNB_flagP == 0) {
-    if (cba_rnti) {
-      UE_mac_inst[Mod_idP].cba_rnti[num_active_cba_groups-1] = cba_rnti;
-      LOG_D(MAC,"[UE %d] configure CBA group %d RNTI %x for eNB %d (total active cba group %d)\n",
-            Mod_idP,Mod_idP%num_active_cba_groups, cba_rnti,eNB_index,num_active_cba_groups);
-      mac_xface->phy_config_cba_rnti(Mod_idP,CC_idP,eNB_flagP,eNB_index,cba_rnti,num_active_cba_groups-1, num_active_cba_groups);
-    }
-  } else {
-    if (cba_rnti) {
-      LOG_D(MAC,"[eNB %d] configure CBA RNTI for UE  %d (total active cba groups %d)\n",
-            Mod_idP, UE_id, num_active_cba_groups);
-      eNB_mac_inst[Mod_idP].common_channels[CC_idP].num_active_cba_groups=num_active_cba_groups;
-
-      for (i=0; i < num_active_cba_groups; i ++) {
-        if (eNB_mac_inst[Mod_idP].common_channels[CC_idP].cba_rnti[i] != cba_rnti + i) {
-          eNB_mac_inst[Mod_idP].common_channels[CC_idP].cba_rnti[i] = cba_rnti + i;
-        }
-
-        //only configure UE ids up to num_active_cba_groups
-        //we use them as candidates for the transmission of dci format0)
-        if (UE_id%num_active_cba_groups == i) {
-          mac_xface->phy_config_cba_rnti(Mod_idP,CC_idP,eNB_flagP,UE_id,cba_rnti + i,i,num_active_cba_groups );
-          LOG_D(MAC,"[eNB %d] configure CBA groups %d with RNTI %x for UE  %d (total active cba groups %d)\n",
-                Mod_idP, i, eNB_mac_inst[Mod_idP].common_channels[CC_idP].cba_rnti[i],UE_id, num_active_cba_groups);
-        }
-      }
-    }
-  }
-
-#endif
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_RRC_MAC_CONFIG, VCD_FUNCTION_OUT);
 
   return(0);
 }
-#ifdef LOCALIZATION
-//------------------------------------------------------------------------------
-double
-rrc_get_estimated_ue_distance(
-  const protocol_ctxt_t* const ctxt_pP,
-  const int         CC_idP,
-  const uint8_t     loc_typeP
-)
-//------------------------------------------------------------------------------
-{
-  // localization types:
-  // 0: power based
-  // 1: time based
-  LTE_eNB_UE_stats     *eNB_UE_stats     = NULL;
-  UE_list_t*            UE_list = &eNB_mac_inst[ctxt_pP->module_id].UE_list;
-  int                   pCCid;
-  int                   UE_id;
-
-  if(ctxt_pP->rnti == NOT_A_RNTI) {
-    return -1;
-  }
-
-  UE_id = find_UE_id(ctxt_pP->module_id,ctxt_pP->rnti);
-  pCCid = UE_PCCID(ctxt_pP->module_id,UE_id);
-  eNB_UE_stats = mac_xface->get_eNB_UE_stats(ctxt_pP->module_id,pCCid,ctxt_pP->rnti);
-
-  switch (loc_typeP) {
-  case 0:
-    return eNB_UE_stats->distance.power_based;
-    break;
-
-  case 1:
-    return eNB_UE_stats->distance.time_based;
-    break;
-
-  default:
-    return  eNB_UE_stats->distance.power_based;
-  }
-
-  //    LOG_D(LOCALIZE, "DEBUG ME, dist = %d\n", &eNB_mac_inst[ctxt_pP->module_id].UE_list.UE_template[CC_idP][UE_id].distance.power_based);
-
-}
-
-#endif

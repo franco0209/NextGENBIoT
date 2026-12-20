@@ -55,14 +55,10 @@
 #    include "SRB-ToAddModList.h"
 #    include "DRB-ToReleaseList.h"
 
-#if defined(Rel10) || defined(Rel14)
 #include "PMCH-InfoList-r9.h"
-#endif
 
-#ifdef CMAKER
 typedef uint64_t hash_key_t;
 #define HASHTABLE_NOT_A_KEY_VALUE ((uint64_t)-1)
-#endif
 //-----------------------------------------------------------------------------
 #    ifdef RLC_MAC_C
 #        define private_rlc_mac(x) x
@@ -72,13 +68,8 @@ typedef uint64_t hash_key_t;
 #        define public_rlc_mac(x) extern x
 #    endif
 
-#    ifdef RLC_MPLS_C
-#        define private_rlc_mpls(x) x
-#        define public_rlc_mpls(x) x
-#    else
 #        define private_rlc_mpls(x)
 #        define public_rlc_mpls(x) extern x
-#    endif
 
 #    ifdef RLC_RRC_C
 #        define private_rlc_rrc(x) x
@@ -251,16 +242,6 @@ typedef struct rlc_mbms_id_s {
   mbms_session_id_t       session_id;
 } rlc_mbms_id_t;
 
-#if !defined(Rel10) && !defined(Rel14)
-#    if !defined(maxServiceCount)
-//unused arrays rlc_mbms_array_ue rlc_mbms_array_eNB
-#        define maxServiceCount 1
-#    endif
-#    if !defined(maxSessionPerPMCH)
-//unused arrays rlc_mbms_array_ue rlc_mbms_array_eNB
-#        define maxSessionPerPMCH 1
-#    endif
-#endif
 //public_rlc(rlc_mbms_t           rlc_mbms_array_ue[NUMBER_OF_UE_MAX][maxServiceCount][maxSessionPerPMCH];)   // some constants from openair2/RRC/LITE/MESSAGES/asn1_constants.h
 //public_rlc(rlc_mbms_t           rlc_mbms_array_eNB[NUMBER_OF_eNB_MAX][maxServiceCount][maxSessionPerPMCH];) // some constants from openair2/RRC/LITE/MESSAGES/asn1_constants.h
 public_rlc(rlc_mbms_id_t        rlc_mbms_lcid2service_session_id_ue[NUMBER_OF_UE_MAX][RLC_MAX_MBMS_LC];)    // some constants from openair2/RRC/LITE/MESSAGES/asn1_constants.h
@@ -336,7 +317,6 @@ private_rlc_mac(struct mac_data_ind   mac_rlc_deserialize_tb (char*, tb_size_t, 
 //-----------------------------------------------------------------------------
 //   PUBLIC INTERFACE WITH RRC
 //-----------------------------------------------------------------------------
-#if defined(Rel10) || defined(Rel14)
 /*! \fn rlc_op_status_t rrc_rlc_config_asn1_req (const protocol_ctxt_t* const ctxtP, const srb_flag_t srb_flagP, const SRB_ToAddMod_t* const srb2addmod, const DRB_ToAddModList_t* const drb2add_listP, const DRB_ToReleaseList_t*  const drb2release_listP, const PMCH_InfoList_r9_t * const pmch_info_listP)
 * \brief  Function for RRC to configure a Radio Bearer.
 * \param[in]  ctxtP              Running context.
@@ -352,21 +332,6 @@ public_rlc_rrc( rlc_op_status_t rrc_rlc_config_asn1_req (
                   const DRB_ToAddModList_t* const ,
                   const DRB_ToReleaseList_t* const ,
                   const PMCH_InfoList_r9_t * const pmch_info_listP);)
-#else
-/*! \fn rlc_op_status_t rrc_rlc_config_asn1_req (const protocol_ctxt_t* const ctxtP, const SRB_ToAddModList_t* const srb2add_listP, const DRB_ToAddModList_t* const drb2add_listP, const DRB_ToReleaseList_t* const drb2release_listP)
-* \brief  Function for RRC to configure a Radio Bearer.
-* \param[in]  ctxtP              Running context.
-* \param[in]  srb2add_listP      SRB configuration list to be created.
-* \param[in]  drb2add_listP      DRB configuration list to be created.
-* \param[in]  drb2release_listP  DRB configuration list to be released.
-* \return     A status about the processing, OK or error code.
-*/
-public_rlc_rrc( rlc_op_status_t rrc_rlc_config_asn1_req (
-                  const protocol_ctxt_t* const,
-                  const SRB_ToAddModList_t* const ,
-                  const DRB_ToAddModList_t* const ,
-                  const DRB_ToReleaseList_t* const );)
-#endif
 
 
 /*! \fn void rb_free_rlc_union (void *rlcu_pP)
@@ -689,9 +654,6 @@ public_rlc(rlc_op_status_t rlc_stat_req     (
 public_rlc(int rlc_module_init(void);)
 
 /** @} */
-#ifndef USER_MODE
-#define assert(x) ((x)?msg("rlc assertion fails\n"):0)
-#endif
 
 
 #define RLC_FG_COLOR_BLACK            "\e[0;30m"

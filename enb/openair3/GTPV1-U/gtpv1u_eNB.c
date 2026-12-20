@@ -260,9 +260,6 @@ NwGtpv1uRcT gtpv1u_eNB_send_udp_msg(
   message_p = itti_alloc_new_message(TASK_GTPV1_U, UDP_DATA_REQ);
 
   if (message_p) {
-#if defined(LOG_GTPU) && LOG_GTPU > 0
-    LOG_D(GTPU, "Sending UDP_DATA_REQ length %u offset %u", buffer_len, buffer_offset);
-#endif
     udp_data_req_p = &message_p->ittiMsg.udp_data_req;
     udp_data_req_p->peer_address  = peerIpAddr;
     udp_data_req_p->peer_port     = peerPort;
@@ -317,14 +314,6 @@ NwGtpv1uRcT gtpv1u_eNB_process_stack_req(
     hash_rc = hashtable_get(gtpv1u_data_g.teid_mapping, teid, (void**)&gtpv1u_teid_data_p);
 
     if (hash_rc == HASH_TABLE_OK) {
-#if defined(LOG_GTPU) && LOG_GTPU > 0
-      LOG_D(GTPU, "Received T-PDU from gtpv1u stack teid  %u size %d -> enb module id %u ue module id %u rab id %u\n",
-            teid,
-            buffer_len,
-            gtpv1u_teid_data_p->enb_id,
-            gtpv1u_teid_data_p->ue_id,
-            gtpv1u_teid_data_p->eps_bearer_id);
-#endif
 
 //#warning "LG eps bearer mapping to DRB id to do (offset -4)"
       PROTOCOL_CTXT_SET_BY_MODULE_ID(&ctxt, gtpv1u_teid_data_p->enb_id, ENB_FLAG_YES,  gtpv1u_teid_data_p->ue_id, 0, 0,gtpv1u_teid_data_p->enb_id);

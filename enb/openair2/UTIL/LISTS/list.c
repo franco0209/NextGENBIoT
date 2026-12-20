@@ -268,7 +268,6 @@ list_display (list_t * listP)
     //msg ("[SDU_MNGT][WARNING] display_cnt_list() : list is NULL\n");
   }
 }
-#ifndef LINUX_LIST
 /*! \fn void push_front(struct list* z, double val)
 * \brief this function pushes front new values in a predefined list.
 * \param z is the predefined list
@@ -361,66 +360,6 @@ int compare (const void * a, const void * b)
 
   return ( x > y );
 }
-#else
-// push an element to the head of the list
-void push_front(struct list* z, double val)
-{
-  struct entry* p = (struct entry*) malloc(sizeof(struct entry));
-  p->val = val;
-
-  LIST_INSERT_HEAD(&z->head, p, entries);
-  z->size++;
-
-  return;
-
-}
-
-
-// initialization
-void initialize(struct list* z)
-{
-  LIST_INIT(&z->head);
-  z->size = 0;
-
-  return;
-}
-
-// delete
-void del(struct list* z)
-{
-  while (z->head.lh_first != NULL) {
-    free(z->head.lh_first);
-    LIST_REMOVE(z->head.lh_first, entries);
-  }
-
-  z->size = 0;
-
-  return;
-}
-
-// convert the list to a table
-void totable(double* table, struct list* v)
-{
-  int i = 0;
-
-  struct entry* x;
-
-  for (x = v->head.lh_first; x != NULL; x = x->entries.le_next) {
-    table[i] = x->val;
-    i++;
-  }
-
-  return;
-}
-
-int compare (const void * a, const void * b)
-{
-  double x = *(double*)a;
-  double y = *(double*)b;
-
-  return ( x > y );
-}
-#endif
 
 /*! \fn int32_t calculate_median(struct list *loc_list)
 * \brief calculate the median of a list

@@ -41,32 +41,13 @@
 
 #include "PHY/sse_intrin.h"
 
-#ifndef TEST_DEBUG
 #include "PHY/defs.h"
 #include "PHY/CODING/defs.h"
 #include "PHY/CODING/lte_interleaver_inline.h"
 #include "extern_3GPPinterleaver.h"
-#else
-
-#include "defs.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#endif
-
-#ifdef MEX
-#include "mex.h"
-#endif
 
 
 //#define DEBUG_LOGMAP
-
-#ifdef DEBUG_LOGMAP
-#define print_shorts(s,x) fprintf(fdavx2,"%s %d,%d,%d,%d,%d,%d,%d,%d\n",s,(x)[0],(x)[1],(x)[2],(x)[3],(x)[4],(x)[5],(x)[6],(x)[7]);fprintf(fdavx2b,"%s %d,%d,%d,%d,%d,%d,%d,%d\n",s,(x)[8],(x)[9],(x)[10],(x)[11],(x)[12],(x)[13],(x)[14],(x)[15])
-FILE *fdavx2,*fdavx2b;
-#else
-
-#endif
 
 
 #define print_bytes(s,x) printf("%s %d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",s,(x)[0],(x)[1],(x)[2],(x)[3],(x)[4],(x)[5],(x)[6],(x)[7],(x)[8],(x)[9],(x)[10],(x)[11],(x)[12],(x)[13],(x)[14],(x)[15],(x)[16],(x)[17],(x)[18],(x)[19],(x)[20],(x)[21],(x)[22],(x)[23],(x)[24],(x)[25],(x)[26],(x)[27],(x)[28],(x)[29],(x)[30],(x)[31])
@@ -96,18 +77,10 @@ void init_td16avx2()
   for (ind=0; ind<188; ind++) {
     n = f1f2mat[ind].nb_bits;
     base_interleaver=il_tb+f1f2mat[ind].beg_index;
-#ifdef MEX
-    // This is needed for the Mex implementation to make the memory persistent
-    pi2tab16[ind] = mxMalloc((n+8)*sizeof(int));
-    pi5tab16[ind] = mxMalloc((n+8)*sizeof(int));
-    pi4tab16[ind] = mxMalloc((n+8)*sizeof(int));
-    pi6tab16[ind] = mxMalloc((n+8)*sizeof(int));
-#else
     pi2tab16avx2[ind] = malloc((n+8)*sizeof(int));
     pi5tab16avx2[ind] = malloc((n+8)*sizeof(int));
     pi4tab16avx2[ind] = malloc((n+8)*sizeof(int));
     pi6tab16avx2[ind] = malloc((n+8)*sizeof(int));
-#endif
 
     //    fprintf(fdavx2,"Interleaver index %d\n",ind);
     for (i=i2=0; i2<8; i2++) {

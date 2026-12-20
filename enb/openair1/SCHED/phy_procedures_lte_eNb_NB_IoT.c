@@ -74,9 +74,7 @@
 
 #include <time.h>
 
-#if defined(ENABLE_ITTI)
 #   include "intertask_interface.h"
-#endif
 
 /*
 

@@ -55,27 +55,17 @@ ccodedot11_encode (unsigned int numbytes,
 
   //  printf("In ccodedot11_encode (%d,%p,%p,%d)\n",numbytes,inPtr,outPtr,puncturing);
 
-#ifdef DEBUG_CCODE
-  unsigned int  dummy;
-#endif //DEBUG_CCODE
   int bit_index;
 
   /* The input bit is shifted in position 8 of the state.
      Shiftbit will take values between 1 and 8 */
   state = 0;
 
-#ifdef DEBUG_CCODE
-  dummy = 0;
-#endif //DEBUG_CCODE
-
   /* Do not increment inPtr until we read the next octet */
   bit_index=0;
 
   while (numbytes-- > 0) {
     c = *inPtr++;
-#ifdef DEBUG_CCODE
-    printf("** %d **\n",c);
-#endif //DEBUG_CCODE
 
     switch (puncturing) {
     case 0:  //rate 1/2
@@ -91,11 +81,6 @@ ccodedot11_encode (unsigned int numbytes,
 
         *outPtr++ = out  & 1;
         *outPtr++ = (out>>1)&1;
-
-#ifdef DEBUG_CCODE
-        printf("%d: %d -> %d (%d)\n",dummy,state,out,ccodedot11_table[state]);
-        dummy+=2;
-#endif //DEBUG_CCODE      
 
       }
 
@@ -118,11 +103,6 @@ ccodedot11_encode (unsigned int numbytes,
         if (bit_index!=1)
           *outPtr++ = (out>>1)&1;
 
-#ifdef DEBUG_CCODE
-        printf("%d: %d -> %d (%d)\n",dummy,state,out,ccodedot11_table[state]);
-        dummy+=2;
-#endif //DEBUG_CCODE      
-
         bit_index=(bit_index==2)?0:(bit_index+1);
       }
 
@@ -143,11 +123,6 @@ ccodedot11_encode (unsigned int numbytes,
 
         if (bit_index==0)
           *outPtr++ = (out>>1)&1;
-
-#ifdef DEBUG_CCODE
-        printf("%d: %d -> %d (%d)\n",dummy,state,out,ccodedot11_table[state]);
-        dummy+=2;
-#endif //DEBUG_CCODE      
 
         bit_index=(bit_index==0)?1:0;
 
@@ -247,31 +222,5 @@ void ccodedot11_init_inv(void)
   Test program
 
 ******************************************************************/
-
-#ifdef DEBUG_CCODE
-#include <stdio.h>
-
-main()
-{
-  unsigned char test[] = "0Thebigredfox";
-  unsigned char output[512], *inPtr, *outPtr;
-  unsigned int i;
-
-  test[0] = 128;
-  test[1] = 0;
-
-
-  ccodedot11_init();
-
-  inPtr = test;
-  outPtr = output;
-
-  ccodedot11_encode(16, inPtr, outPtr,0);
-
-  for (i = 0; i < 32; i++) printf("%x ", output[i]);
-
-  printf("\n");
-}
-#endif
 
 /** @}*/

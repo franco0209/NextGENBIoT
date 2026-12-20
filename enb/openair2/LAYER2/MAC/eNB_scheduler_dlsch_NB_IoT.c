@@ -107,7 +107,6 @@ uint32_t search_space_end_sf, h_temp, f_temp, sf_temp;
 	LOG_I(MAC,"[%04d][DLSchedulerUSS] Max TBS %d MCS index %d TBS index %d\n", mac_inst->current_subframe, TBS, I_mcs, I_tbs);
 	/*set UE data information*/
 	/*New transmission*/
-#if 1
 	if(UE_info->HARQ_round==0)
 	{
 		// Note: The flag Receive from RLC will set to 1 when there is a downlink data to be scheduled, and returned to 0 when the scheduling is done
@@ -237,7 +236,6 @@ uint32_t search_space_end_sf, h_temp, f_temp, sf_temp;
 			return -1;
 		}
 	}
-#endif
 
 
   	search_space_end_sf=cal_num_dlsf(mac_inst, hyperSF_start, frame_start, subframe_start, &h_temp, &f_temp, &sf_temp, UE_info->R_max);
@@ -591,7 +589,6 @@ void generate_scheduling_result_DL(uint32_t NPDCCH_sf_end, uint32_t NPDCCH_sf_st
 	/*HARQ scheduling result*/
 	// be the first node of UL
 	// be the first node of UL
-#if 1
 	tmp1 = NULL;
 	tmp = NULL;
 	if(schedule_result_list_UL == NULL)
@@ -632,7 +629,6 @@ void generate_scheduling_result_DL(uint32_t NPDCCH_sf_end, uint32_t NPDCCH_sf_st
 			}
 		}
 	}
-#endif
 }
 
 void maintain_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, sched_temp_DL_NB_IoT_t *NPDCCH_info, sched_temp_DL_NB_IoT_t *NPDSCH_info)

@@ -120,10 +120,6 @@ int timer_handle_signal(siginfo_t *info)
     return -1;
   }
 
-#if defined(ENB_AGENT_SB_IF)
-
-#endif 
-
   return 0;
 }
 

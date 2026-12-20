@@ -65,10 +65,6 @@
 
 ///////////////////////////////////////END/////////////////////////////////////////////////
 
-#ifdef SMBV
-#include "PHY/TOOLS/smbv.h"
-unsigned short config_frames[4] = {2,9,11,13};
-#endif
 #include "UTIL/LOG/log_extern.h"
 #include "UTIL/OTG/otg_tx.h"
 #include "UTIL/OTG/otg_externs.h"
@@ -78,18 +74,11 @@ unsigned short config_frames[4] = {2,9,11,13};
 #include "enb_config.h"
 //#include "PHY/TOOLS/time_meas.h"
 
-#ifndef OPENAIR2
-#include "UTIL/OTG/otg_vars.h"
-#endif
-
-#if defined(ENABLE_ITTI)
 #include "intertask_interface_init.h"
 #include "create_tasks.h"
-#endif
 
 #include "system.h"
 
-#ifdef XFORMS
 #include "PHY/TOOLS/lte_phy_scope.h"
 #include "stats.h"
 // current status is that every UE has a DL scope for a SINGLE eNB (eNB_id=0)
@@ -100,7 +89,6 @@ FD_stats_form                  *form_stats=NULL,*form_stats_l2=NULL;
 char title[255];
 unsigned char                   scope_enb_num_ue = 2;
 static pthread_t                forms_thread; //xforms
-#endif //XFORMS
 
 pthread_cond_t sync_cond;
 pthread_mutex_t sync_mutex;
@@ -109,10 +97,8 @@ int sync_var=-1; //!< protected by mutex \ref sync_mutex.
 uint16_t runtime_phy_rx[29][6]; // SISO [MCS 0-28][RBs 0-5 : 6, 15, 25, 50, 75, 100]
 uint16_t runtime_phy_tx[29][6]; // SISO [MCS 0-28][RBs 0-5 : 6, 15, 25, 50, 75, 100]
 
-#if defined(ENABLE_ITTI)
 volatile int             start_eNB = 0;
 volatile int             start_UE = 0;
-#endif
 volatile int             oai_exit = 0;
 
 static clock_source_t clock_source = internal;
@@ -128,9 +114,7 @@ int32_t                  uplink_frequency_offset[MAX_NUM_CCs][4];
 
 
 static char                    *conf_config_file_name = NULL;
-#if defined(ENABLE_ITTI)
 static char                    *itti_dump_file = NULL;
-#endif
 
 int UE_scan = 1;
 int UE_scan_carrier = 0;
@@ -139,15 +123,9 @@ runmode_t mode = normal_txrx;
 FILE *input_fd=NULL;
 
 
-#if MAX_NUM_CCs == 1
 rx_gain_t                rx_gain_mode[MAX_NUM_CCs][4] = {{max_gain,max_gain,max_gain,max_gain}};
 double tx_gain[MAX_NUM_CCs][4] = {{20,0,0,0}};
 double rx_gain[MAX_NUM_CCs][4] = {{110,0,0,0}};
-#else
-rx_gain_t                rx_gain_mode[MAX_NUM_CCs][4] = {{max_gain,max_gain,max_gain,max_gain},{max_gain,max_gain,max_gain,max_gain}};
-double tx_gain[MAX_NUM_CCs][4] = {{20,0,0,0},{20,0,0,0}};
-double rx_gain[MAX_NUM_CCs][4] = {{110,0,0,0},{20,0,0,0}};
-#endif
 
 double rx_gain_off = 0.0;
 
@@ -170,12 +148,8 @@ char channels[128] = "0";
 
 int                      rx_input_level_dBm;
 static int                      online_log_messages=0;
-#ifdef XFORMS
 extern int                      otg_enabled;
 static char                     do_forms=0;
-#else
-int                             otg_enabled;
-#endif
 //int                             number_of_cards =   1;
 
 static LTE_DL_FRAME_PARMS      *frame_parms[MAX_NUM_CCs];
@@ -218,16 +192,12 @@ int16_t           rrc_log_verbosity  = LOG_MED;
 int16_t           opt_log_level      = LOG_INFO;
 int16_t           opt_log_verbosity  = LOG_MED;
 
-# if defined(ENABLE_USE_MME)
 int16_t           gtpu_log_level     = LOG_DEBUG;
 int16_t           gtpu_log_verbosity = LOG_MED;
 int16_t           udp_log_level      = LOG_DEBUG;
 int16_t           udp_log_verbosity  = LOG_MED;
-#endif
-#if defined (ENABLE_SECURITY)
 int16_t           osa_log_level      = LOG_INFO;
 int16_t           osa_log_verbosity  = LOG_MED;
-#endif
 
 char *rrh_UE_ip = "127.0.0.1";
 int rrh_UE_port = 51000;
@@ -259,25 +229,6 @@ struct timespec max_diff_time = { .tv_sec = 0, .tv_nsec = 0 };
 /*------------------------------------------------------------------------*/
 
 
-#if !defined(ENABLE_ITTI)
-void signal_handler(int sig) {
-    void *array[10];
-    size_t size;
-
-    if (sig==SIGSEGV) {
-        // get void*'s for all entries on the stack
-        size = backtrace(array, 10);
-
-        // print out all the frames to stderr
-        fprintf(stderr, "Error: signal %d:\n", sig);
-        backtrace_symbols_fd(array, size, 2);
-        exit(-1);
-    } else {
-        printf("trying to exit gracefully...\n");
-        oai_exit = 1;
-    }
-}
-#endif
 #define KNRM  "\x1B[0m"
 #define KRED  "\x1B[31m"
 #define KGRN  "\x1B[32m"
@@ -328,11 +279,6 @@ void help (void) {
   printf("  -V Enable VCD (generated file will be located atopenair_dump_eNB.vcd, read it with target/RT/USER/eNB.gtkw\n");
   printf("  -x Set the transmission mode, valid options: 1 \n");
   printf("  -E Apply three-quarter of sampling frequency, 23.04 Msps to reduce the data rate on USB/PCIe transfers (only valid for 20 MHz)\n");
-#if T_TRACER
-    printf("  --T_port [port]    use given port\n");
-    printf("  --T_nowait         don't wait for tracer, start immediately\n");
-    printf("  --T_dont_fork      to ease debugging with gdb\n");
-#endif
     printf(RESET);
     fflush(stdout);
 }
@@ -356,15 +302,11 @@ void exit_fun(const char* s) {
                 PHY_vars_eNB_g[0][CC_id]->ifdevice.trx_end_func(&PHY_vars_eNB_g[0][CC_id]->ifdevice);
     }
 
-#if defined(ENABLE_ITTI)
     sleep(1); //allow lte-softmodem threads to exit first
     itti_terminate_tasks (TASK_UNKNOWN);
-#endif
 
 }
 
-
-#ifdef XFORMS
 
 void reset_stats(FL_OBJECT *button, long arg) {
     int i,j,k;
@@ -398,9 +340,6 @@ void reset_stats(FL_OBJECT *button, long arg) {
 
 static void *scope_thread(void *arg) {
     char stats_buffer[16384];
-# ifdef ENABLE_XFORMS_WRITE_STATS
-    FILE *UE_stats, *eNB_stats;
-# endif
     int len = 0;
     struct sched_param sched_param;
     int UE_id, CC_id;
@@ -410,12 +349,6 @@ static void *scope_thread(void *arg) {
     sched_setscheduler(0, SCHED_FIFO,&sched_param);
 
     printf("Scope thread has priority %d\n",sched_param.sched_priority);
-
-# ifdef ENABLE_XFORMS_WRITE_STATS
-
-    eNB_stats = fopen("eNB_stats.txt", "w");
-
-#endif
 
     while (!oai_exit) {
         if (PHY_vars_eNB_g[0][0]->mac_enabled==1) {
@@ -453,21 +386,9 @@ static void *scope_thread(void *arg) {
 
     //  printf("%s",stats_buffer);
 
-# ifdef ENABLE_XFORMS_WRITE_STATS
-
-    if (eNB_stats) {
-            rewind (eNB_stats);
-            fwrite (stats_buffer, 1, len, eNB_stats);
-            fclose (eNB_stats);
-        }
-
-# endif
-
     pthread_exit((void*)arg);
 }
-#endif
 
-#if defined(ENABLE_ITTI)
 void *l2l1_task(void *arg) {
     MessageDef *message_p = NULL;
     int         result;
@@ -540,16 +461,13 @@ void *l2l1_task(void *arg) {
 
     return NULL;
 }
-#endif
 
 static void get_options (int argc, char **argv) {
     int c;
     //  char                          line[1000];
     //  int                           l;
     int k,i;//,j,k;
-#if defined(OAI_USRP) || defined(CPRIGW)
     int clock_src;
-#endif
     int CC_id;
 
 
@@ -584,11 +502,6 @@ static void get_options (int argc, char **argv) {
         LONG_OPTION_THREADODDSUBFRAME,
         LONG_OPTION_THREADEVENSUBFRAME,
         LONG_OPTION_DEMOD_SHIFT,
-#if T_TRACER
-        LONG_OPTION_T_PORT,
-        LONG_OPTION_T_NOWAIT,
-        LONG_OPTION_T_DONT_FORK,
-#endif
 
     };
 
@@ -620,11 +533,6 @@ static void get_options (int argc, char **argv) {
         {"threadOddSubframe",  required_argument, NULL, LONG_OPTION_THREADODDSUBFRAME},
         {"threadEvenSubframe",  required_argument, NULL, LONG_OPTION_THREADEVENSUBFRAME},
         {"dlsch-demod-shift", required_argument,  NULL, LONG_OPTION_DEMOD_SHIFT},
-#if T_TRACER
-        {"T_port",                 required_argument, 0, LONG_OPTION_T_PORT},
-        {"T_nowait",               no_argument,       0, LONG_OPTION_T_NOWAIT},
-        {"T_dont_fork",            no_argument,       0, LONG_OPTION_T_DONT_FORK},
-#endif
     {NULL, 0, NULL, 0}
   };
 
@@ -755,26 +663,6 @@ static void get_options (int argc, char **argv) {
         dlsch_demod_shift = atof(optarg);
         break;
     }
-#if T_TRACER
-        case LONG_OPTION_T_PORT: {
-            extern int T_port;
-            if (optarg == NULL) abort();  /* should not happen */
-            T_port = atoi(optarg);
-            break;
-        }
-
-        case LONG_OPTION_T_NOWAIT: {
-            extern int T_wait;
-            T_wait = 0;
-            break;
-        }
-
-        case LONG_OPTION_T_DONT_FORK: {
-            extern int T_dont_fork;
-            T_dont_fork = 1;
-            break;
-        }
-#endif
 
         case 'A':
             timing_advance = atoi (optarg);
@@ -798,10 +686,8 @@ static void get_options (int argc, char **argv) {
             break;
 
         case 'd':
-#ifdef XFORMS
             do_forms=1;
             printf("Running with XFORMS!\n");
-#endif
             break;
 
         case 'E':
@@ -809,11 +695,7 @@ static void get_options (int argc, char **argv) {
             break;
 
         case 'K':
-#if defined(ENABLE_ITTI)
             itti_dump_file = strdup(optarg);
-#else
-            printf("-K option is disabled when ENABLE_ITTI is not defined\n");
-#endif
             break;
 
         case 'O':
@@ -916,7 +798,6 @@ static void get_options (int argc, char **argv) {
             break;
 
         case 's':
-#if defined(OAI_USRP) || defined(CPRIGW)
 
             clock_src = atoi(optarg);
 
@@ -928,9 +809,6 @@ static void get_options (int argc, char **argv) {
                 //strncpy(uhd_ref, ref, strlen(ref)+1);
             }
 
-#else
-            printf("Note: -s not defined for ExpressMIMO2\n");
-#endif
             break;
 
         case 'S':
@@ -1129,16 +1007,12 @@ frame_parms[CC_id]->nb_antennas_tx_NB_IoT      =  enb_properties->properties[i]-
             pdcp_log_verbosity             = enb_properties->properties[i]->pdcp_log_verbosity;
             rrc_log_level                  = enb_properties->properties[i]->rrc_log_level;
             rrc_log_verbosity              = enb_properties->properties[i]->rrc_log_verbosity;
-# if defined(ENABLE_USE_MME)
             gtpu_log_level                 = enb_properties->properties[i]->gtpu_log_level;
             gtpu_log_verbosity             = enb_properties->properties[i]->gtpu_log_verbosity;
             udp_log_level                  = enb_properties->properties[i]->udp_log_level;
             udp_log_verbosity              = enb_properties->properties[i]->udp_log_verbosity;
-#endif
-#if defined (ENABLE_SECURITY)
             osa_log_level                  = enb_properties->properties[i]->osa_log_level;
             osa_log_verbosity              = enb_properties->properties[i]->osa_log_verbosity;
-#endif
 
             // adjust the log
             for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
@@ -1161,12 +1035,6 @@ frame_parms[CC_id]->nb_antennas_tx_NB_IoT      =  enb_properties->properties[i]-
 
     } 
 }
-
-#if T_TRACER
-int T_wait = 1;       /* by default we wait for the tracer */
-int T_port = 2021;    /* default port to listen to to wait for the tracer */
-int T_dont_fork = 0;  /* default is to fork, see 'T_init' to understand */
-#endif
 
 void set_default_frame_parms(LTE_DL_FRAME_PARMS *frame_parms[MAX_NUM_CCs]);
 void set_default_frame_parms(LTE_DL_FRAME_PARMS *frame_parms[MAX_NUM_CCs]) {
@@ -1360,24 +1228,15 @@ openair0_cfg[card].num_rb_dl=frame_parms[0]->N_RB_DL;
 
 int main( int argc, char **argv ) {
     int i,j,k,aa,re;
-#if defined (XFORMS)
     void *status;
-#endif
 
     int CC_id;
     uint8_t  abstraction_flag=0;
     uint8_t beta_ACK=0,beta_RI=0,beta_CQI=2;
 
-#if defined (XFORMS)
     int ret;
-#endif
 
     start_background_system();
-
-#ifdef DEBUG_CONSOLE
-    setvbuf(stdout, NULL, _IONBF, 0);
-    setvbuf(stderr, NULL, _IONBF, 0);
-#endif
 
     PHY_VARS_UE *UE[MAX_NUM_CCs];
 
@@ -1399,10 +1258,6 @@ int main( int argc, char **argv ) {
     // get options and fill parameters from configuration file
     get_options (argc, argv); //Command-line options, enb_properties
 
-#if T_TRACER
-    T_init(T_port, T_wait, T_dont_fork);
-#endif
-
     // initialize the log (see log.h for details)
     set_glog(glog_level, glog_verbosity);
 
@@ -1419,22 +1274,12 @@ int main( int argc, char **argv ) {
         set_comp_log(RLC,     rlc_log_level,   rlc_log_verbosity, 1);
         set_comp_log(PDCP,    pdcp_log_level,  pdcp_log_verbosity, 1);
         set_comp_log(RRC,     rrc_log_level,  rrc_log_verbosity, 1);
-#if defined(ENABLE_ITTI)
         set_comp_log(EMU,     LOG_INFO,   LOG_MED, 1);
-# if defined(ENABLE_USE_MME)
         set_comp_log(UDP_,    udp_log_level,   udp_log_verbosity, 1);
         set_comp_log(GTPU,    gtpu_log_level,   gtpu_log_verbosity, 1);
         set_comp_log(S1AP,    LOG_DEBUG,   LOG_HIGH, 1);
         set_comp_log(SCTP,    LOG_INFO,   LOG_HIGH, 1);
-# endif
-#if defined(ENABLE_SECURITY)
         set_comp_log(OSA,    osa_log_level,   osa_log_verbosity, 1);
-#endif
-#endif
-#ifdef LOCALIZATION
-        set_comp_log(LOCALIZE, LOG_DEBUG, LOG_LOW, 1);
-        set_component_filelog(LOCALIZE);
-#endif
         set_comp_log(ENB_APP, LOG_INFO, LOG_HIGH, 1);
         set_comp_log(OTG,     LOG_INFO,   LOG_HIGH, 1);
 
@@ -1452,15 +1297,12 @@ int main( int argc, char **argv ) {
     }
     cpuf=get_cpu_freq_GHz();
 
-#if defined(ENABLE_ITTI)
-
     log_set_instance_type (LOG_INSTANCE_ENB);
 
     itti_init(TASK_MAX, THREAD_MAX, MESSAGES_ID_MAX, tasks_info, messages_info, messages_definition_xml, itti_dump_file);
 
     // initialize mscgen log after ITTI
     MSC_INIT(MSC_E_UTRAN, THREAD_MAX+TASK_MAX);
-#endif
 
     if (opt_type != OPT_NONE) {
         radio_type_t radio_type;
@@ -1473,19 +1315,6 @@ int main( int argc, char **argv ) {
         if (init_opt(in_path, in_ip, NULL, radio_type) == -1)
             LOG_E(OPT,"failed to run OPT \n");
     }
-
-#ifdef PDCP_USE_NETLINK
-    netlink_init();
-#if defined(PDCP_USE_NETLINK_QUEUES)
-    pdcp_netlink_init();
-#endif
-#endif
-
-#if !defined(ENABLE_ITTI)
-    // to make a graceful exit when ctrl-c is pressed
-    signal(SIGSEGV, signal_handler);
-    signal(SIGINT, signal_handler);
-#endif
 
 
     check_clock();
@@ -1544,9 +1373,7 @@ for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
              PHY_vars_eNB_NB_IoT_g[0][CC_id] = init_lte_eNB_NB_IoT(frame_parms_NB_IoT[CC_id],0,frame_parms_NB_IoT[CC_id]->Nid_cell,node_function_NB_IoT[CC_id],abstraction_flag);
 
             //this is a complementary function for just initialize manage NB_ioT stuff inside the PHY_Vars
-#ifdef NB_IOT
             //init_lte_eNB_NB(PHY_vars_eNB_g[0][CC_id],frame_parms_NB_IoT[CC_id], 0, frame_parms_NB_IoT[CC_id]->Nid_cell,node_function[CC_id],abstraction_flag);
-#endif
 
             PHY_vars_eNB_g[0][CC_id]->ue_dl_rb_alloc=0x1fff;
             PHY_vars_eNB_g[0][CC_id]->target_ue_dl_mcs=target_dl_mcs;
@@ -1646,25 +1473,12 @@ for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
 
     init_openair0();
 
-#ifndef DEADLINE_SCHEDULER
-
     /* Currently we set affinity for UHD to CPU 0 for eNB/UE and only if number of CPUS >2 */
 
     cpu_set_t cpuset;
     int s;
     char cpu_affinity[1024];
     CPU_ZERO(&cpuset);
-#ifdef CPU_AFFINITY
-    if (get_nprocs() > 2) {
-        CPU_SET(0, &cpuset);
-        s = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
-        if (s != 0) {
-            perror( "pthread_setaffinity_np");
-            exit_fun("Error setting processor affinity");
-        }
-        LOG_I(HW, "Setting the affinity of main function to CPU 0, for device library to use CPU 0 only!\n");
-    }
-#endif
 
     /* Check the actual affinity mask assigned to the thread */
     s = pthread_getaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
@@ -1681,7 +1495,6 @@ for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
         }
     }
     LOG_I(HW, "CPU Affinity of main() function is... %s\n", cpu_affinity);
-#endif
 
     openair0_cfg[0].log_level = glog_level;
 
@@ -1713,8 +1526,6 @@ int eMBMS_active=0;
 
     }
 
-#if defined(ENABLE_ITTI)
-
     if ( 
 	((node_function[0]<NGFI_RAU_IF4p5)&&(phy_test==0)))
         // don't create if node doesn't connect to RRC/S1/GTP
@@ -1724,7 +1535,6 @@ int eMBMS_active=0;
         }
 
     printf("ITTI tasks created\n");
-#endif
 
     if (phy_test==0) {
         if (node_function[0]>NGFI_RRU_IF4p5)
@@ -1736,7 +1546,6 @@ mlockall(MCL_CURRENT | MCL_FUTURE);
     pthread_cond_init(&sync_cond,NULL);
     pthread_mutex_init(&sync_mutex, NULL);
 
-#ifdef XFORMS
     int UE_id;
 
     if (do_forms==1) {
@@ -1771,18 +1580,14 @@ mlockall(MCL_CURRENT | MCL_FUTURE);
         printf("Scope thread created, ret=%d\n",ret);
     }
 
-#endif
-
     rt_sleep_ns(10*100000000ULL);
 
 // start the main thread
     {
 
-#ifdef NB_IOT
         //printf("Initializing IF Module in PHY layer\n");
         //register function
         //IF_Module_init_L1();
-#endif
 
         printf("Initializing eNB threads\n");
         init_eNB(node_function,node_timing,1,eth_params,single_thread_flag,wait_for_sync);
@@ -1822,19 +1627,11 @@ printf("Setting eNB buffer to all-RX\n");
     printf("TYPE <CTRL-C> TO TERMINATE\n");
     //getchar();
 
-#if defined(ENABLE_ITTI)
     printf("Entering ITTI signals handler\n");
     itti_wait_tasks_end();
     oai_exit=1;
-#else
-
-    while (oai_exit==0)
-        rt_sleep_ns(100000000ULL);
-
-#endif
 
     // stop threads
-#ifdef XFORMS
     printf("waiting for XFORMS thread\n");
 
     if (do_forms==1) {
@@ -1852,8 +1649,6 @@ printf("Setting eNB buffer to all-RX\n");
                 }
             }
     }
-
-#endif
 
     printf("stopping MODEM threads\n");
 

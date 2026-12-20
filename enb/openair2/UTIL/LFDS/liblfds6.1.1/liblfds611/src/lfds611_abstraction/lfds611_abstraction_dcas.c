@@ -5,68 +5,12 @@
 
 
 /****************************************************************************/
-#if (defined _WIN64 && defined _MSC_VER)
-
-/* TRD : 64 bit Windows (user-mode or kernel) on any CPU with the Microsoft C compiler
-
-         _WIN64    indicates 64 bit Windows
-         _MSC_VER  indicates Microsoft C compiler
-*/
-
-static LFDS611_INLINE unsigned char lfds611_abstraction_dcas( volatile lfds611_atom_t *destination, lfds611_atom_t *exchange, lfds611_atom_t *compare )
-{
-  unsigned char
-  cas_result;
-
-  assert( destination != NULL );
-  assert( exchange != NULL );
-  assert( compare != NULL );
-
-  LFDS611_BARRIER_COMPILER_FULL;
-
-  cas_result = _InterlockedCompareExchange128( (volatile __int64 *) destination, (__int64) *(exchange+1), (__int64) *exchange, (__int64 *) compare );
-
-  LFDS611_BARRIER_COMPILER_FULL;
-
-  return( cas_result ) ;
-}
-
-#endif
 
 
 
 
 
 /****************************************************************************/
-#if (!defined _WIN64 && defined _WIN32 && defined _MSC_VER)
-
-/* TRD : 32 bit Windows (user-mode or kernel) on any CPU with the Microsoft C compiler
-
-         (!defined _WIN64 && defined _WIN32)  indicates 32 bit Windows
-         _MSC_VER                             indicates Microsoft C compiler
-*/
-
-static LFDS611_INLINE unsigned char lfds611_abstraction_dcas( volatile lfds611_atom_t *destination, lfds611_atom_t *exchange, lfds611_atom_t *compare )
-{
-  __int64
-  original_compare;
-
-  assert( destination != NULL );
-  assert( exchange != NULL );
-  assert( compare != NULL );
-
-  *(__int64 *) &original_compare = *(__int64 *) compare;
-
-  LFDS611_BARRIER_COMPILER_FULL;
-
-  *(__int64 *) compare = _InterlockedCompareExchange64( (volatile __int64 *) destination, *(__int64 *) exchange, *(__int64 *) compare );
-
-  LFDS611_BARRIER_COMPILER_FULL;
-
-  return( (unsigned char) (*(__int64 *) compare == *(__int64 *) &original_compare) );
-}
-
-#endif
 
 
 

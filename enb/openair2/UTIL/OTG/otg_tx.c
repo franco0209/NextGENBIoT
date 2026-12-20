@@ -465,17 +465,6 @@ int check_data_transmit(
   else if ((g_otg->application_type[src_instance][dst_instance][app] >0) || (g_otg->idt_dist[src_instance][dst_instance][app][PE_STATE] > 0)) {
     state = get_application_state(src_instance, dst_instance, app, ctime);
 
-#ifdef STANDALONE
-
-    //pre-config for the standalone
-    if (ctime<otg_info->ptime[src_instance][dst_instance][app]) //it happends when the emulation was finished
-      otg_info->ptime[src_instance][dst_instance][app]=ctime;
-
-    if (ctime==0)
-      otg_info->idt[src_instance][dst_instance][app]=0; //for the standalone mode: the emulation is run several times, we need to initialise the idt to 0 when ctime=0
-
-    //end pre-config
-#endif
     //LOG_D(OTG,"MY_STATE %d \n", state);
 
     if (state!=OFF_STATE) {
@@ -764,10 +753,6 @@ void init_predef_traffic(
           g_otg->size_dist[i][j][k][PE_STATE] = FIXED;
           g_otg->size_min[i][j][k][PE_STATE] =  0;
           g_otg->size_max[i][j][k][PE_STATE] = 0;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case  SCBR :
@@ -781,10 +766,6 @@ void init_predef_traffic(
           g_otg->size_max[i][j][k][PE_STATE] =  128;
           LOG_I(OTG,"OTG_CONFIG SCBR, src = %d, dst = %d, traffic id %d, idt %d dist type for size = %d\n", i, j, k,
                 g_otg->idt_min[i][j][k][PE_STATE], g_otg->size_min[i][j][k][PE_STATE]);
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case MCBR :
@@ -797,10 +778,6 @@ void init_predef_traffic(
           g_otg->size_min[i][j][k][PE_STATE] =  768;
           g_otg->size_max[i][j][k][PE_STATE] =  768;
           LOG_I(OTG,"OTG_CONFIG MCBR, src = %d, dst = %d,  traffic id %d, dist type for size = %d\n", i, j,k , g_otg->size_dist[i][j][k][PE_STATE]);
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case BCBR :
@@ -813,10 +790,6 @@ void init_predef_traffic(
           g_otg->size_min[i][j][k][PE_STATE] =  1400;// main param in this mode
           g_otg->size_max[i][j][k][PE_STATE] =  1400;
           LOG_I(OTG,"OTG_CONFIG BCBR, src = %d, dst = %d, dist type for size = %d\n", i, j, g_otg->size_dist[i][j][k][PE_STATE]);
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case AUTO_PILOT :
@@ -833,10 +806,6 @@ void init_predef_traffic(
           g_otg->size_max[i][j][k][PE_STATE] =  800;
           g_otg->size_std_dev[i][j][k][PE_STATE] = 0;
           g_otg->size_lambda[i][j][k][PE_STATE] = 0;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case BICYCLE_RACE :
@@ -854,10 +823,6 @@ void init_predef_traffic(
           g_otg->size_std_dev[i][j][k][PE_STATE] = 0;
           g_otg->size_lambda[i][j][k][PE_STATE] = 0;
 
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
           /* case OPENARENA :
@@ -895,10 +860,6 @@ void init_predef_traffic(
           g_otg->size_std_dev[i][j][k][PE_STATE] = 5;
           g_otg->size_lambda[i][j][k][PE_STATE] = 0;
 
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case M2M_TRAFFIC : /* example of M2M traffic  */
@@ -925,10 +886,6 @@ void init_predef_traffic(
           g_otg->holding_time_off_pe[i][j][k]=13;
           g_otg->holding_time_pe_off[i][j][k]=30;
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
 
         case AUTO_PILOT_L :
           /* Measurements from:
@@ -966,10 +923,6 @@ void init_predef_traffic(
           g_otg->holding_time_off_ed[i][j][k]=10;
           g_otg->holding_time_pe_off[i][j][k]=1000;
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j]= 303;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case AUTO_PILOT_M :
@@ -1008,10 +961,6 @@ void init_predef_traffic(
           g_otg->holding_time_off_ed[i][j][k]=10;
           g_otg->holding_time_pe_off[i][j][k]=1000;
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 303;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case AUTO_PILOT_H :
@@ -1050,10 +999,6 @@ void init_predef_traffic(
           g_otg->holding_time_off_ed[i][j][k]=10;
           g_otg->holding_time_pe_off[i][j][k]=1000;
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 303;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case AUTO_PILOT_E :
@@ -1093,10 +1038,6 @@ void init_predef_traffic(
           g_otg->holding_time_off_ed[i][j][k]=10;
           g_otg->holding_time_pe_off[i][j][k]=1000;
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 303;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case VIRTUAL_GAME_L :
@@ -1115,10 +1056,6 @@ void init_predef_traffic(
             g_otg->holding_time_off_pu[j][i][k]=500;
 
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j][k] = 302;
-          g_otg->flow_duration[i][j][k] = 1000;
-#endif
           break;
 
         case VIRTUAL_GAME_M :
@@ -1138,10 +1075,6 @@ void init_predef_traffic(
             g_otg->holding_time_off_pu[j][i][k]=150;
 
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case VIRTUAL_GAME_H :
@@ -1159,10 +1092,6 @@ void init_predef_traffic(
             g_otg->holding_time_off_pu[j][i][k]=100;
 
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case VIRTUAL_GAME_F :
@@ -1182,10 +1111,6 @@ void init_predef_traffic(
             g_otg->holding_time_off_pu[j][i][k]=70;
 
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case ALARM_HUMIDITY :
@@ -1203,10 +1128,6 @@ void init_predef_traffic(
           g_otg->holding_time_off_pu[i][j][k]=1680000;    /* 28 minutes*/
           g_otg->holding_time_off_ed[i][j][k]=32400000;   /* 9 hours*/
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 303;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case ALARM_SMOKE :
@@ -1224,10 +1145,6 @@ void init_predef_traffic(
           g_otg->holding_time_off_pu[i][j][k]=60000;    /* 1 minute*/
           g_otg->holding_time_off_ed[i][j][k]=43200000;   /* 12 hours*/
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 303;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case ALARM_TEMPERATURE :
@@ -1245,10 +1162,6 @@ void init_predef_traffic(
           g_otg->holding_time_off_pu[i][j][k]=1680000;    /* 28 minute*/
           g_otg->holding_time_off_ed[i][j][k]=18000000;   /* 5 hours*/
           g_otg->m2m[i][j][k]=1;
-#ifdef STANDALONE
-          g_otg->dst_port[i][j]= 303;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case OPENARENA_DL :
@@ -1273,10 +1186,6 @@ void init_predef_traffic(
             g_otg->size_max[i][j][k][PE_STATE] =  42;
           }
 
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case OPENARENA_DL_TARMA :
@@ -1434,10 +1343,6 @@ void init_predef_traffic(
           g_otg->size_min[i][j][k][SIMPLE_TALK] =  160;
           g_otg->size_max[i][j][k][SIMPLE_TALK] =  160;
 
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case VOIP_G729 :  /*http://www.computerweekly.com/feature/VoIP-bandwidth-fundamentals */
@@ -1452,10 +1357,6 @@ void init_predef_traffic(
           g_otg->size_min[i][j][k][SIMPLE_TALK] =  30;
           g_otg->size_max[i][j][k][SIMPLE_TALK] =  30;
 
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
           break;
 
         case IQSIM_MANGO : /*Realistic measurements: Eurecom with iQsim Gateway*/
@@ -1478,11 +1379,6 @@ void init_predef_traffic(
 
           g_otg->m2m[i][j][k]=1;
 
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
-
           break;
 
         case IQSIM_NEWSTEO :  /*Realistic measurements: Eurecom with iQsim Gateway*/
@@ -1504,11 +1400,6 @@ void init_predef_traffic(
           }
 
           g_otg->m2m[i][j][k]=1;
-
-#ifdef STANDALONE
-          g_otg->dst_port[i][j] = 302;
-          g_otg->flow_duration[i][j] = 1000;
-#endif
 
           break;
 	  

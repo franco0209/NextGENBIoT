@@ -138,15 +138,6 @@ void add_UL_Resource_node(available_resource_UL_t **head, uint32_t *end_subframe
     }
     
 ////////////////////////CALVIN TIMING DIAGRAM GENERATOR///////////////////////////
-#ifdef TIMING_GENERATOR
-    uint32_t ii, jj;
-    for(ii=*end_subframe+(nprach_list+ce_level)->nprach_StartTime; ii<new_node->start_subframe; ++ii){
-        if(ii >= sim_end_time) break;
-        for(jj=0; jj<(nprach_list+ce_level)->nprach_NumSubcarriers; ++jj){
-            ul_scheduled(ii, 0, (nprach_list+ce_level)->nprach_SubcarrierOffset + jj, _NPRACH, 0, (char *)0);
-        }
-    }
-#endif
 ////////////////////////CALVIN TIMING DIAGRAM GENERATOR///////////////////////////
 
     *end_subframe += (nprach_list+ce_level)->nprach_Periodicity;
@@ -862,7 +853,6 @@ void init_dl_list(eNB_MAC_INST_NB_IoT *mac_inst){
     //schedule_sibs(mac_inst, 0, 0);    //  TODO, check init
 }
 
-#if 1
 //  extend subframe align to si-period
 void extend_available_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, int max_subframe){
 
@@ -906,61 +896,6 @@ void extend_available_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, int max_subfram
         mac_inst->schedule_subframe_DL = max_subframe;
     }
 }
-#endif
-#if 0
-//  extend subframe align to si-period
-void extend_available_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, int max_subframe){ //  assume max_subframe is found.
-    
-
-    available_resource_DL_t *new_node;
-    //int temp;
-    uint32_t i, i_div_si_window;
-    //uint32_t si_period_div_window;
-    //pt = available_resource_DL;
-    
-    LOG_D(MAC,"[extend DL] max_subframe: %d, current schedule subframe: %d\n", max_subframe, mac_inst->schedule_subframe_DL);
-    print_available_resource_DL(mac_inst);
-    
-    if(max_subframe > mac_inst->schedule_subframe_DL){
-        //  align to si-period
-
-        max_subframe = ((max_subframe%mac_inst->rrc_config.si_window_length)==0)? max_subframe : (((max_subframe/mac_inst->rrc_config.si_window_length)+1)*mac_inst->rrc_config.si_window_length);
-        
-        if(mac_inst->schedule_subframe_DL == available_resource_DL_last->end_subframe){
-            LOG_D(MAC,"[extend DL] last node is align to schedule_sf_dl\n");
-
-            available_resource_DL_last->end_subframe = max_subframe;
-        }else{
-            
-            LOG_D(MAC,"[extend DL] add new node !\n");
-            new_node = (available_resource_DL_t *)calloc(1, sizeof(available_resource_DL_t));
-
-            available_resource_DL_last->next = new_node;
-            new_node->start_subframe = mac_inst->schedule_subframe_DL+1;
-            new_node->end_subframe = max_subframe;
-            new_node->next = (available_resource_DL_t *)0;
-            available_resource_DL_last = new_node;
-        }
-        
-        LOG_D(MAC,"sf_dl:%d max:%d siw:%d\n",mac_inst->schedule_subframe_DL,max_subframe,mac_inst->rrc_config.si_window_length);
-
-        //  do schedule sibs after extend.
-        for(i=mac_inst->schedule_subframe_DL;i<max_subframe;i+=mac_inst->rrc_config.si_window_length){
-            
-            i_div_si_window = (i / mac_inst->rrc_config.si_window_length)%256;
-                LOG_D(MAC,"[sibs out:%d] schedule_DL:%d i_div_si_window:%d\n", mac_inst->sibs_table[i_div_si_window], i, i_div_si_window);
-            if(-1 != mac_inst->sibs_table[i_div_si_window]){
-                LOG_D(MAC,"[sibs%d] %d\n", mac_inst->sibs_table[i_div_si_window], i);
-                schedule_sibs(mac_inst, mac_inst->sibs_table[i_div_si_window], i);
-            }
-        }
-
-        mac_inst->schedule_subframe_DL = max_subframe;
-    }
-    
-    return ;
-}
-#endif
 /* Quita de una lista de recursos de subida el primer tramo si ya paso, o lo recorta hasta la subtrama actual.
  * nextGeNBIot O11: una sola funcion para las cinco listas; antes, si caducaba el ultimo tramo, se escribia en NULL. */
 static void avanzar_recurso_UL(available_resource_UL_t **cabeza, uint32_t actual)

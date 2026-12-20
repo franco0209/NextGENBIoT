@@ -46,8 +46,6 @@ void PHY_ofdm_mod(int *input,
                   Extension_t etype
                  );
 
-#ifdef OPENAIR_LTE
-
 /*!
 \brief This function implements the OFDM front end processor on reception (FEP)
 \param phy_vars_ue Pointer to PHY variables
@@ -120,6 +118,5 @@ int estimate_DLCSI_from_ULCSI(int32_t **calib_dl_ch_estimates, int32_t **ul_ch_e
 int compute_BF_weights(int32_t **beam_weights, int32_t **calib_dl_ch_estimates, PRECODE_TYPE_t precode_type, int nb_ant, int nb_freq);
 
 
-#endif
 /** @}*/
 #endif

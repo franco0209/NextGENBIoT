@@ -29,11 +29,6 @@
 * \warning
 */
 
-#ifdef MAIN
-#include <stdio.h>
-#include <stdlib.h>
-#include <math.h>
-#endif
 // #include "defs.h"
 #include "PHY/LTE_REFSIG/defs_NB_IoT.h"
 #include "PHY/defs_NB_IoT.h"
@@ -303,12 +298,3 @@ void generate_ul_ref_sigs_rx_NB_IoT(void)
 //   }
 // }
 
-#ifdef MAIN
-main()
-{
-
-  //generate_ul_ref_sigs();
-  generate_ul_ref_sigs_rx();
-  free_ul_ref_sigs();
-}
-#endif

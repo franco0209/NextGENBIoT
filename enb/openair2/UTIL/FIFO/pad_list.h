@@ -32,13 +32,8 @@
 
 #include "types.h"
 //-----------------------------------------------------------------------------
-#    ifdef list_C
-#        define private_list(x) x
-#        define public_list(x) x
-#    else
 #        define private_list(x)
 #        define public_list(x) extern x
-#    endif
 #    ifdef LIST2_C
 #        define private_list2(x) x
 #        define public_list2(x) x

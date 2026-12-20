@@ -73,10 +73,6 @@ struct mac_data_ind mac_rlc_deserialize_tb (
 
       memcpy(((struct mac_tb_ind *) (tb_p->data))->data_ptr, &buffer_pP[tbs_size], tb_sizeP);
 
-#ifdef DEBUG_MAC_INTERFACE
-      LOG_T(RLC, "[MAC-RLC] DUMP RX PDU(%d bytes):\n", tb_sizeP);
-      rlc_util_print_hex_octets(RLC, ((struct mac_tb_ind *) (tb_p->data))->data_ptr, tb_sizeP);
-#endif
       nb_tb_read = nb_tb_read + 1;
       tbs_size   = tbs_size   + tb_sizeP;
       list_add_tail_eurecom(tb_p, &data_ind.data);
@@ -105,10 +101,6 @@ tbs_size_t mac_rlc_serialize_tb (char* buffer_pP, list_t transport_blocksP)
 
     if (tb_p != NULL) {
       tb_size = ((struct mac_tb_req *) (tb_p->data))->tb_size;
-#ifdef DEBUG_MAC_INTERFACE
-      LOG_T(RLC, "[MAC-RLC] DUMP TX PDU(%d bytes):\n", tb_size);
-      rlc_util_print_hex_octets(RLC, ((struct mac_tb_req *) (tb_p->data))->data_ptr, tb_size);
-#endif
       memcpy(&buffer_pP[tbs_size], &((struct mac_tb_req *) (tb_p->data))->data_ptr[0], tb_size);
       tbs_size = tbs_size + tb_size;
       free_mem_block(tb_p, __func__);
@@ -143,27 +135,12 @@ tbs_size_t mac_rlc_data_req(
   PROTOCOL_CTXT_SET_BY_MODULE_ID(&ctxt, module_idP, enb_flagP, rntiP, frameP, 0,eNB_index);
 
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_MAC_RLC_DATA_REQ,VCD_FUNCTION_IN);
-#ifdef DEBUG_MAC_INTERFACE
-  LOG_D(RLC, PROTOCOL_CTXT_FMT" MAC_RLC_DATA_REQ channel %d (%d) MAX RB %d, Num_tb %d\n",
-        PROTOCOL_CTXT_ARGS((&ctxt)),
-        channel_idP,
-        RLC_MAX_LC,
-        NB_RB_MAX);
-
-#endif // DEBUG_MAC_INTERFACE
 
   if (MBMS_flagP) {
     AssertFatal (channel_idP < RLC_MAX_MBMS_LC,        "channel id is too high (%u/%d)!\n",     channel_idP, RLC_MAX_MBMS_LC);
   } else {
     AssertFatal (channel_idP < NB_RB_MAX,        "channel id is too high (%u/%d)!\n",     channel_idP, NB_RB_MAX);
   }
-
-#ifdef OAI_EMU
-  CHECK_CTXT_ARGS(&ctxt);
-  //printf("MBMS_flagP %d, MBMS_FLAG_NO %d \n",MBMS_flagP, MBMS_FLAG_NO);
-  //  AssertFatal (MBMS_flagP == MBMS_FLAG_NO ," MBMS FLAG SHOULD NOT BE SET IN mac_rlc_data_req in UE\n");
-
-#endif
 
   if (MBMS_flagP) {
     if (enb_flagP) {
@@ -214,11 +191,6 @@ tbs_size_t mac_rlc_data_req(
     ;
   }
 
-#if T_TRACER
-  if (enb_flagP)
-    T(T_ENB_RLC_MAC_DL, T_INT(module_idP), T_INT(rntiP), T_INT(channel_idP), T_INT(ret_tb_size));
-#endif
-
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_MAC_RLC_DATA_REQ,VCD_FUNCTION_OUT);
   return ret_tb_size;
 }
@@ -249,35 +221,6 @@ void mac_rlc_data_ind     (
   PROTOCOL_CTXT_SET_BY_MODULE_ID(&ctxt, module_idP, enb_flagP, rntiP, frameP, 0, eNB_index);
 
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_MAC_RLC_DATA_IND,VCD_FUNCTION_IN);
-#ifdef DEBUG_MAC_INTERFACE
-
-  if (num_tbP) {
-    LOG_D(RLC, PROTOCOL_CTXT_FMT" MAC_RLC_DATA_IND on channel %d (%d), rb max %d, Num_tb %d\n",
-          PROTOCOL_CTXT_ARGS(&ctxt),
-          channel_idP,
-          RLC_MAX_LC,
-          NB_RB_MAX,
-          num_tbP);
-  }
-
-#endif // DEBUG_MAC_INTERFACE
-#ifdef OAI_EMU
-
-  if (MBMS_flagP)
-    AssertFatal (channel_idP < RLC_MAX_MBMS_LC,  "channel id is too high (%u/%d)!\n",
-                 channel_idP, RLC_MAX_MBMS_LC);
-  else
-    AssertFatal (channel_idP < NB_RB_MAX,        "channel id is too high (%u/%d)!\n",
-                 channel_idP, NB_RB_MAX);
-
-  CHECK_CTXT_ARGS(&ctxt);
-
-#endif
-
-#if T_TRACER
-  if (enb_flagP)
-    T(T_ENB_RLC_MAC_UL, T_INT(module_idP), T_INT(rntiP), T_INT(channel_idP), T_INT(tb_sizeP));
-#endif
 
   if (MBMS_flagP) {
     if (BOOL_NOT(enb_flagP)) {
@@ -358,29 +301,6 @@ mac_rlc_status_resp_t mac_rlc_status_ind(
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_MAC_RLC_STATUS_IND,VCD_FUNCTION_IN);
   memset (&mac_rlc_status_resp, 0, sizeof(mac_rlc_status_resp_t));
   memset (&tx_status          , 0, sizeof(struct mac_status_ind));
-
-#ifdef OAI_EMU
-
-  if (MBMS_flagP)
-    AssertFatal (channel_idP < RLC_MAX_MBMS_LC,
-                 "%s channel id is too high (%u/%d) enb module id %u ue %u!\n",
-                 (enb_flagP) ? "eNB" : "UE",
-                 channel_idP,
-                 RLC_MAX_MBMS_LC,
-                 module_idP,
-                 rntiP);
-  else
-    AssertFatal (channel_idP < NB_RB_MAX,
-                 "%s channel id is too high (%u/%d) enb module id %u ue %u!\n",
-                 (enb_flagP) ? "eNB" : "UE",
-                 channel_idP,
-                 NB_RB_MAX,
-                 module_idP,
-                 rntiP);
-
-  CHECK_CTXT_ARGS(&ctxt);
-
-#endif
 
   if (MBMS_flagP) {
     if (enb_flagP) {

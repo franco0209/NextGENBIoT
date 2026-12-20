@@ -19,11 +19,6 @@
  *      contact@openairinterface.org
  */
 
-#ifdef MAIN
-#include <stdio.h>
-#include <stdlib.h>
-#include <math.h>
-#endif
 #include "defs.h"
 
 uint16_t dftsizes[33] = {12,24,36,48,60,72,96,108,120,144,180,192,216,240,288,300,324,360,384,432,480,540,576,600,648,720,864,900,960,972,1080,1152,1200};
@@ -59,29 +54,13 @@ void generate_ul_ref_sigs(void)
         else
           q = (int)(floor(qbar+.5)) + v;
 
-#ifdef MAIN
-        printf("Msc_RS %d (%d), u %d, v %d -> q %d (qbar %f)\n",Msc_RS,dftsizes[Msc_RS],u,v,q,qbar);
-#endif
-
         for (n=0; n<dftsizes[Msc_RS]; n++) {
           m=n%ref_primes[Msc_RS];
           phase = (double)q*m*(m+1)/ref_primes[Msc_RS];
           ul_ref_sigs[u][v][Msc_RS][n<<1]     =(int16_t)(floor(32767*cos(M_PI*phase)));
           ul_ref_sigs[u][v][Msc_RS][1+(n<<1)] =-(int16_t)(floor(32767*sin(M_PI*phase)));
-#ifdef MAIN
-
-          if (Msc_RS<5)
-            printf("(%d,%d) ",ul_ref_sigs[u][v][Msc_RS][n<<1],ul_ref_sigs[u][v][Msc_RS][1+(n<<1)]);
-
-#endif
         }
 
-#ifdef MAIN
-
-        if (Msc_RS<5)
-          printf("\n");
-
-#endif
       }
     }
   }
@@ -129,29 +108,13 @@ void generate_ul_ref_sigs_rx(void)
         else
           q = (int)(floor(qbar+.5)) + v;
 
-#ifdef MAIN
-        printf("Msc_RS %d (%d), u %d, v %d -> q %d (qbar %f)\n",Msc_RS,dftsizes[Msc_RS],u,v,q,qbar);
-#endif
-
         for (n=0; n<dftsizes[Msc_RS]; n++) {
           m=n%ref_primes[Msc_RS];
           phase = (double)q*m*(m+1)/ref_primes[Msc_RS];
           ul_ref_sigs_rx[u][v][Msc_RS][n<<1]     =(int16_t)(floor(32767*cos(M_PI*phase)));
           ul_ref_sigs_rx[u][v][Msc_RS][1+(n<<1)] =-(int16_t)(floor(32767*sin(M_PI*phase)));
-#ifdef MAIN
-
-          if (Msc_RS<5)
-            printf("(%d,%d) ",ul_ref_sigs_rx[u][v][Msc_RS][n<<2],ul_ref_sigs_rx[u][v][Msc_RS][1+(n<<2)]);
-
-#endif
         }
 
-#ifdef MAIN
-
-        if (Msc_RS<5)
-          printf("\n");
-
-#endif
       }
     }
   }
@@ -198,12 +161,3 @@ void free_ul_ref_sigs(void)
   }
 }
 
-#ifdef MAIN
-main()
-{
-
-  generate_ul_ref_sigs();
-  generate_ul_ref_sigs_rx();
-  free_ul_ref_sigs();
-}
-#endif

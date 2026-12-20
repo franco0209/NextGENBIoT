@@ -71,7 +71,6 @@
  * the key length is 32 bytes (256 bits)
  */
 #define SECURITY_KEY_LENGTH 32
-#ifndef OCP_FRAMEWORK
 typedef enum cell_type_e {
   CELL_MACRO_ENB,
   CELL_HOME_ENB
@@ -102,7 +101,6 @@ typedef enum cn_domain_s {
   CN_DOMAIN_PS = 1,
   CN_DOMAIN_CS = 2
 } cn_domain_t;
-#endif
 
 typedef struct net_ip_address_s {
   unsigned ipv4:1;
@@ -118,7 +116,6 @@ typedef struct ambr_s {
   bitrate_t br_dl;
 } ambr_t;
 
-#ifndef OCP_FRAMEWORK
 typedef enum priority_level_s {
   PRIORITY_LEVEL_SPARE       = 0,
   PRIORITY_LEVEL_HIGHEST     = 1,
@@ -137,7 +134,6 @@ typedef enum pre_emp_vulnerability_e {
   PRE_EMPTION_VULNERABILITY_DISABLED = 1,
   PRE_EMPTION_VULNERABILITY_MAX,
 } pre_emp_vulnerability_t;
-#endif
 
 typedef struct allocation_retention_priority_s {
   priority_level_t        priority_level;
@@ -161,9 +157,7 @@ typedef enum rrc_establishment_cause_e {
   RRC_CAUSE_MT_ACCESS             = 0x2,
   RRC_CAUSE_MO_SIGNALLING         = 0x3,
   RRC_CAUSE_MO_DATA               = 0x4,
-#if defined(UPDATE_RELEASE_10)
   RRC_CAUSE_DELAY_TOLERANT_ACCESS = 0x5,
-#endif
   RRC_CAUSE_LAST
 } rrc_establishment_cause_t;
 
