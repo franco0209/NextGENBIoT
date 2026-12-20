@@ -1,0 +1,6 @@
+/* Símbolos de lte-softmodem que usan los módulos que abre con dlopen. Lo demás ni se exporta ni se conserva si nadie
+   lo alcanza (--gc-sections). logRecord_mt: controlador del USRP. El resto: banco de subida (nb/sim/heredado.c). */
+{
+  logRecord_mt; PHY_vars_eNB_g; rx_ulsch_Gen_NB_IoT; nb_ajustes_vigentes; UL_TBS_Table;
+  nbiot_nprach_period_ms; nbiot_nprach_start_ms;
+};

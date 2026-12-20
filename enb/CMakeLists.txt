@@ -19,7 +19,8 @@ endif()
 find_package(PythonInterp REQUIRED)
 
 # ---------------------------------------------------------------- opciones (idénticas a la referencia)
-set(CMAKE_C_FLAGS "-mavx2 -msse4.1 -mssse3 -std=gnu99 -Wall -Wstrict-prototypes -fno-strict-aliasing -rdynamic -funroll-loops -Wno-packed-bitfield-compat -fPIC -mavx2 -msse4.1 -mssse3 -std=gnu99 -Wall -Wstrict-prototypes -fno-strict-aliasing -rdynamic -funroll-loops -Wno-packed-bitfield-compat -fPIC")
+# Cada función en su sección: el enlazador descarta lo que lte-softmodem no alcanza (--gc-sections, más abajo).
+set(CMAKE_C_FLAGS "-mavx2 -msse4.1 -mssse3 -std=gnu99 -Wall -Wstrict-prototypes -fno-strict-aliasing -funroll-loops -Wno-packed-bitfield-compat -fPIC -mavx2 -msse4.1 -mssse3 -std=gnu99 -Wall -Wstrict-prototypes -fno-strict-aliasing -funroll-loops -Wno-packed-bitfield-compat -fPIC -ffunction-sections -fdata-sections")
 set(CMAKE_C_FLAGS_RELWITHDEBINFO "-g -O2")
 # Opciones extra para compiladores nuevos (E3), p. ej. -DNB_C_EXTRA=-fcommon con gcc >= 10. Vacío = como la referencia.
 set(NB_C_EXTRA "" CACHE STRING "opciones C extra")
@@ -483,7 +484,7 @@ add_executable(lte-softmodem ${GEN}/messages_xml.h
 )
 target_compile_definitions(lte-softmodem PRIVATE ${NB_DEFINICIONES})
 target_include_directories(lte-softmodem PRIVATE ${NB_CABECERAS})
-set_target_properties(lte-softmodem PROPERTIES LINK_FLAGS "-Wl,-rpath -Wl,${CMAKE_BINARY_DIR} -L/usr/lib64/atlas -rdynamic -ldl")
+set_target_properties(lte-softmodem PROPERTIES LINK_FLAGS "-Wl,-rpath -Wl,${CMAKE_BINARY_DIR} -L/usr/lib64/atlas -Wl,--gc-sections -Wl,--dynamic-list=${OAI}/exportados.txt -Wl,-Map=${CMAKE_BINARY_DIR}/mapa.txt -ldl")
 # El binario busca liboai_device.so (dlopen) junto a sí mismo: así funciona fuera del directorio de compilación.
 # BUILD_RPATH existe desde CMake 3.8; en la cadena de 16.04 (3.5) se ignora y queda la ruta de compilación.
 set_target_properties(lte-softmodem PROPERTIES BUILD_RPATH "$ORIGIN")

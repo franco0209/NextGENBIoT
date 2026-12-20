@@ -28,5 +28,4 @@ typedef struct interleaver_codebook {
 #ifndef INCL_INTERLEAVE
 extern t_interleaver_codebook f1f2mat[];
 extern short il_tb[];
-extern short reverse_il_tl[];
 #endif
