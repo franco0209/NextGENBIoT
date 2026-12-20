@@ -102,23 +102,23 @@ void print_scheduling_result_UL(void)
 
 void setting_nprach(){
 
-    nprach_list[0].nprach_Periodicity = rachperiod[nb_ajustes()->fix16 ? 4 : 3];
+    nprach_list[0].nprach_Periodicity = rachperiod[4];
     nprach_list[0].nprach_StartTime = rachstart[0];
     nprach_list[0].nprach_SubcarrierOffset = rachscofst[0];
     nprach_list[0].nprach_NumSubcarriers = rachnumsc[0];
-    nprach_list[0].numRepetitionsPerPreambleAttempt = rachrepeat[nb_ajustes()->fix16 ? 1 : 0];
+    nprach_list[0].numRepetitionsPerPreambleAttempt = rachrepeat[1];
 
-    nprach_list[1].nprach_Periodicity = rachperiod[nb_ajustes()->fix16 ? 4 : 3];
+    nprach_list[1].nprach_Periodicity = rachperiod[4];
     nprach_list[1].nprach_StartTime = rachstart[0];
     nprach_list[1].nprach_SubcarrierOffset = rachscofst[1];
     nprach_list[1].nprach_NumSubcarriers = rachnumsc[0];
-    nprach_list[1].numRepetitionsPerPreambleAttempt = rachrepeat[nb_ajustes()->fix16 ? 1 : 0];
+    nprach_list[1].numRepetitionsPerPreambleAttempt = rachrepeat[1];
 
-    nprach_list[2].nprach_Periodicity = rachperiod[nb_ajustes()->fix16 ? 4 : 3];
+    nprach_list[2].nprach_Periodicity = rachperiod[4];
     nprach_list[2].nprach_StartTime = rachstart[0];
     nprach_list[2].nprach_SubcarrierOffset = rachscofst[2];
     nprach_list[2].nprach_NumSubcarriers = rachnumsc[1];
-    nprach_list[2].numRepetitionsPerPreambleAttempt = rachrepeat[nb_ajustes()->fix16 ? 1 : 0];
+    nprach_list[2].numRepetitionsPerPreambleAttempt = rachrepeat[1];
 
     // fixed nprach configuration
 }
@@ -738,9 +738,9 @@ void adjust_UL_resource_list(sched_temp_UL_NB_IoT_t *NPUSCH_info)
 void add_ue_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, uint16_t rnti, ce_level_t ce, uint32_t PHR, uint32_t ul_total_buffer){
     int32_t i;
     UE_list_NB_IoT_t *UE_list;
-    if (nb_ajustes()->fix16) ce = (ce_level_t)2; /* Narrowcast-NB: misma lista que get_ue_from_rnti */
+    ce = (ce_level_t)2; /* Narrowcast-NB: misma lista que get_ue_from_rnti */
     UE_list = (mac_inst->UE_list_spec + (uint32_t)ce);
-    if (nb_ajustes()->fix16) for(i=0; i<MAX_NUMBER_OF_UE_MAX_NB_IoT; ++i){ /* reintento con el mismo RNTI: reutilizar la entrada */
+    for(i=0; i<MAX_NUMBER_OF_UE_MAX_NB_IoT; ++i){ /* reintento con el mismo RNTI: reutilizar la entrada */
         UE_TEMPLATE_NB_IoT *u = &UE_list->UE_template_NB_IoT[i];
         if(u->active == 1 && u->rnti == rnti){
             u->PHR = PHR; u->ul_total_buffer = ul_total_buffer; u->RRC_connected = 0; u->direction = -1; u->HARQ_round = 0;
@@ -761,9 +761,9 @@ void add_ue_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, uint16_t rnti, ce_level_t ce, 
             UE_list->UE_template_NB_IoT[i].R_dci = dci_rep[(uint32_t)ce];
             //UE_list->UE_template_NB_IoT[i].R_max = UE_list->NPDCCH_config_dedicated.R_max;
 
-            UE_list->UE_template_NB_IoT[i].R_max = nb_ajustes()->fix16 ? UE_list->NPDCCH_config_dedicated.R_max : mac_inst->npdcch_config_common[0].R_max;
+            UE_list->UE_template_NB_IoT[i].R_max = UE_list->NPDCCH_config_dedicated.R_max;
             //UE_list->UE_template_NB_IoT[i].R_max = 16;
-            UE_list->UE_template_NB_IoT[i].R_harq = nb_ajustes()->fix16 ? 1 : harq_rep[(uint32_t)ce]; /* RRC Setup anuncia r1 */
+            UE_list->UE_template_NB_IoT[i].R_harq = 1; /* RRC Setup anuncia r1 */
             UE_list->UE_template_NB_IoT[i].HARQ_round = 0;
             UE_list->UE_template_NB_IoT[i].oldNDI_UL = 0;
             UE_list->UE_template_NB_IoT[i].oldNDI_DL = 0;

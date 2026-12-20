@@ -121,16 +121,12 @@ static int nb_aj_int(config_setting_t *grupo, const char *clave, int *destino, i
 static void nb_ajustes_leer(config_t *cfg)
 {
   static const char *const claves[] = { "modo_operacion", "crs_lte", "sib_rel13_5", "tx_escala", "tx_adelanto_4",
-    "ul_msg3_1807", "ul_cfo_hz", "ul_turbo2", "fix16", "supervisor", "uss_g8", "cp_ciot", "msg3_mcs",
-    "depuracion", "experimentos", "pruebas", NULL };
+    "ul_msg3_1807", "ul_cfo_hz", "ul_turbo2", "uss_g8", "cp_ciot", "msg3_mcs", "depuracion", "pruebas", NULL };
   static const char *const claves_dep[] = { "volcado_ul", "volcado_ul_max", NULL };
-  static const char *const claves_exp[] = { "npdcch_por_subtrama", "rar_todos", "rar_r16", "rar_rep", "rar_ajuste",
-    "rar_anticipo", NULL };
   static const char *const claves_pru[] = { "msg1_falso", "msg1b_falso", "msg3_falso", NULL };
   nb_ajustes_t *a = &nb_ajustes_vigentes;
   config_setting_t *g = config_lookup(cfg, NB_AJUSTES_SECCION), *sub, *m;
   const char *texto;
-  int supervisor;
 
   if (!g) return;
   AssertFatal(config_setting_is_group(g), "%s: %s debe ser un grupo { ... }\n", nb_aj_archivo, NB_AJUSTES_SECCION);
@@ -155,10 +151,6 @@ static void nb_ajustes_leer(config_t *cfg)
     a->ul_cfo = config_setting_type(m) == CONFIG_TYPE_FLOAT ? config_setting_get_float(m) : config_setting_get_int(m);
   }
   nb_aj_bool(g, "ul_turbo2", &a->turbo2);
-  nb_aj_bool(g, "fix16", &a->fix16);
-  supervisor = !a->nosup;
-  nb_aj_bool(g, "supervisor", &supervisor);
-  a->nosup = !supervisor;
   nb_aj_bool(g, "uss_g8", &a->uss_g8);
   nb_aj_bool(g, "cp_ciot", &a->cp_ciot);
   nb_aj_int(g, "msg3_mcs", &a->msg3_mcs, 0, 7);
@@ -171,15 +163,6 @@ static void nb_ajustes_leer(config_t *cfg)
       a->ul_dump = texto[0] ? strdup(texto) : NULL;
     }
     nb_aj_int(sub, "volcado_ul_max", &a->ul_dump_max, 1, 1000000);
-  }
-  if ((sub = config_setting_get_member(g, "experimentos")) != NULL) {
-    nb_aj_claves(sub, "experimentos", claves_exp);
-    nb_aj_bool(sub, "npdcch_por_subtrama", &a->npdcch_persf);
-    nb_aj_bool(sub, "rar_todos", &a->rar_all);
-    nb_aj_bool(sub, "rar_r16", &a->rar_r16);
-    a->rar_rep_def = nb_aj_int(sub, "rar_rep", &a->rar_rep, 0, 7) || a->rar_rep_def;
-    nb_aj_int(sub, "rar_ajuste", &a->rar_adj, 0, 64);
-    nb_aj_int(sub, "rar_anticipo", &a->rar_lead, 0, 64);
   }
   if ((sub = config_setting_get_member(g, "pruebas")) != NULL) {
     nb_aj_claves(sub, "pruebas", claves_pru);

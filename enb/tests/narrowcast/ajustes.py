@@ -48,10 +48,8 @@ int main(void) {
   /* Valores de campo por defecto (fix21) */
   assert(a->opmode == 3 && a->lte_crs == 0 && a->rel13_5 == 1 && a->tx_shift == 2 && a->tx_lead4 == 1);
   assert(a->ul_1807 == 1 && a->ul_cfo == 0 && a->turbo2 == 1 && a->ul_dump == NULL);
-  assert(a->fix16 == 1 && a->nosup == 0 && a->uss_g8 == 1 && a->cp_ciot == 1 && a->msg3_mcs == 2);
-  assert(!a->rar_all && !a->rar_r16 && !a->rar_rep_def && !a->rar_adj && !a->rar_lead && !a->npdcch_persf);
+  assert(a->uss_g8 == 1 && a->cp_ciot == 1 && a->msg3_mcs == 2);
   assert(!a->fake_msg1_def && !a->fake_msg1b_def && !a->fake_msg3);
-  assert(nb_supervisor());
 
   /* Sin la sección: no cambia nada */
   assert(leer("Active_eNBs = ( \"x\" );") == 0);
@@ -59,24 +57,20 @@ int main(void) {
 
   /* Sección completa */
   assert(leer("NB_IoT_ajustes = { modo_operacion = \"inband\"; crs_lte = true; sib_rel13_5 = false; tx_escala = 0;"
-              " tx_adelanto_4 = false; ul_msg3_1807 = false; ul_cfo_hz = 1.5; ul_turbo2 = false; fix16 = true;"
-              " supervisor = false; uss_g8 = false; cp_ciot = false; msg3_mcs = 4;"
+              " tx_adelanto_4 = false; ul_msg3_1807 = false; ul_cfo_hz = 1.5; ul_turbo2 = false;"
+              " uss_g8 = false; cp_ciot = false; msg3_mcs = 4;"
               " depuracion = { volcado_ul = \"/iq/ul.iq\"; volcado_ul_max = 30000; };"
-              " experimentos = { npdcch_por_subtrama = true; rar_todos = true; rar_r16 = true; rar_rep = 3;"
-              " rar_ajuste = 2; rar_anticipo = 1; };"
               " pruebas = { msg1_falso = 15000; msg1b_falso = 20000; msg3_falso = true; }; };") == 0);
   assert(a->opmode == 0 && a->lte_crs == 1 && a->rel13_5 == 0 && a->tx_shift == 0 && a->tx_lead4 == 0);
   assert(a->ul_1807 == 0 && a->ul_cfo == 1.5 && a->turbo2 == 0 && strcmp(a->ul_dump, "/iq/ul.iq") == 0);
-  assert(a->ul_dump_max == 30000 && a->fix16 == 1 && a->nosup == 1 && !nb_supervisor());
+  assert(a->ul_dump_max == 30000);
   assert(a->uss_g8 == 0 && a->cp_ciot == 0 && a->msg3_mcs == 4);
-  assert(a->npdcch_persf && a->rar_all && a->rar_r16 && a->rar_rep_def && a->rar_rep == 3);
-  assert(a->rar_adj == 2 && a->rar_lead == 1);
   assert(a->fake_msg1_def && a->fake_msg1 == 15000 && a->fake_msg1b_def && a->fake_msg1b == 20000 && a->fake_msg3);
 
   /* Solo la prueba de acceso del oráculo DL: lo demás queda como en campo */
   assert(leer("NB_IoT_ajustes = { pruebas = { msg1_falso = 15000; msg3_falso = true; }; };") == 0);
   assert(a->fake_msg1_def && a->fake_msg1 == 15000 && a->fake_msg3 && !a->fake_msg1b_def);
-  assert(a->opmode == 3 && a->tx_shift == 2 && nb_supervisor());
+  assert(a->opmode == 3 && a->tx_shift == 2);
 
   /* Un CFO entero también vale */
   assert(leer("NB_IoT_ajustes = { ul_cfo_hz = -12; };") == 0 && a->ul_cfo == -12.0);
@@ -90,6 +84,9 @@ int main(void) {
   assert(leer("NB_IoT_ajustes = { tx_escala = \"2\"; };") == 1 && strstr(motivo, "entero"));
   assert(leer("NB_IoT_ajustes = { modo_operacion = \"otro\"; };") == 1 && strstr(motivo, "inband, guardband o standalone"));
   assert(leer("NB_IoT_ajustes = ( 1, 2 );") == 1 && strstr(motivo, "grupo"));
+  /* Lo que E4c quitó ya no se acepta: una configuración vieja falla en vez de ignorarse */
+  assert(leer("NB_IoT_ajustes = { fix16 = true; };") == 1 && strstr(motivo, "clave desconocida NB_IoT_ajustes.fix16"));
+  assert(leer("NB_IoT_ajustes = { experimentos = { rar_todos = true; }; };") == 1 && strstr(motivo, "experimentos"));
   puts("ajustes PASS");
   return 0;
 }

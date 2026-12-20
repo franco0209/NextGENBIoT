@@ -81,7 +81,7 @@ int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info
     }
     */
 
-    ndi = nb_supervisor() ? !nbiot_ul_ndi : 1; /* Narrowcast-NB: alterna solo si el bloque anterior llego */
+    ndi = !nbiot_ul_ndi; /* Narrowcast-NB: alterna solo si el bloque anterior llego */
 
     for (i = 0; i < candidate; i++)
 	  {
@@ -105,12 +105,12 @@ int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info
             if (UE_info->ul_total_buffer == 31)
               mcs = 8;
 
-            if (nb_ajustes()->fix16) { /* Narrowcast-NB: el MCS mas robusto que quepa (minimo 3: 0 y 1 son BPSK, 2 comparte tabla con Msg3) */
+            { /* Narrowcast-NB: el MCS mas robusto que quepa (minimo 3: 0 y 1 son BPSK, 2 comparte tabla con Msg3) */
                 uint32_t m, tope = mcs < 3 ? 3 : mcs;
                 for (m = 3; m < tope && get_TBS_UL_NB_IoT(m,UE_info->multi_tone,7) < (int)UE_info->ul_total_buffer; m++) ;
                 mcs = m; Iru = 0; TBS=get_TBS_UL_NB_IoT(mcs,UE_info->multi_tone,Iru);
             }
-            while((TBS<UE_info->ul_total_buffer)&&(Iru<(nb_ajustes()->fix16 ? 7 : 8)))
+            while((TBS<UE_info->ul_total_buffer)&&(Iru<7))
                 {
                     Iru++;
                     TBS=get_TBS_UL_NB_IoT(mcs,UE_info->multi_tone,Iru);
@@ -150,24 +150,11 @@ int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info
                 adjust_UL_resource_list(NPUSCH_info);
 
                 //Fill result to Output structure
-                    if(UE_info->ul_total_buffer==14 && !nb_supervisor())
-                    {
-                      UE_sched_ctrl_info->NPDCCH_sf_end=NPDCCH_info->sf_end;
-                      UE_sched_ctrl_info->NPDCCH_sf_start=NPDCCH_info->sf_start;
-                      UE_sched_ctrl_info->NPUSCH_sf_end=NPUSCH_info->sf_end;
-                      UE_sched_ctrl_info->NPUSCH_sf_start=NPUSCH_info->sf_start;
-                      //UE_sched_ctrl_info->resent_flag = 1;
-                      LOG_D(MAC,"Key resent \n");
-                      UE_sched_ctrl_info->dci_n0_index_ndi=0;
-                    }else
-                    {
-                      UE_sched_ctrl_info->NPDCCH_sf_end=NPDCCH_info->sf_end;
-                      UE_sched_ctrl_info->NPDCCH_sf_start=NPDCCH_info->sf_start;
-                      UE_sched_ctrl_info->NPUSCH_sf_end=NPUSCH_info->sf_end;
-                      UE_sched_ctrl_info->NPUSCH_sf_start=NPUSCH_info->sf_start;
-                     UE_sched_ctrl_info->dci_n0_index_ndi=ndi;
-
-                    }
+                    UE_sched_ctrl_info->NPDCCH_sf_end=NPDCCH_info->sf_end;
+                    UE_sched_ctrl_info->NPDCCH_sf_start=NPDCCH_info->sf_start;
+                    UE_sched_ctrl_info->NPUSCH_sf_end=NPUSCH_info->sf_end;
+                    UE_sched_ctrl_info->NPUSCH_sf_start=NPUSCH_info->sf_start;
+                    UE_sched_ctrl_info->dci_n0_index_ndi=ndi;
                     UE_sched_ctrl_info->TBS=TBS;
                     UE_sched_ctrl_info->dci_n0_index_mcs=mcs;
                     UE_sched_ctrl_info->index_tbs=mcs;
@@ -219,7 +206,7 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
 
   LOG_D(MAC,"num_CE= %d, num_sdu= %d, rx_ces[0] = %d, rx_lcids =  %d, rx_lengths[0] = %d, length = %d\n",num_ce,num_sdu,rx_ces[0],rx_lcids[0],rx_lengths[0],length);
 
-  if (nb_supervisor()) { /* Narrowcast-NB: llego un bloque de subida */
+  { /* Narrowcast-NB: llego un bloque de subida */
     int m3 = !nbiot_ul_wait;
     for (i = 0; i < num_sdu; i++) if (rx_lcids[i] == CCCH_NB_IoT) m3 = 1;
     for (i = 0; i < num_ce; i++)  if (rx_ces[i] == CRNTI) m3 = 1;
@@ -254,7 +241,7 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
             break;
         default:
         LOG_D(MAC,"Received unknown MAC header (0x%02x)\n", rx_ces[i]);
-        if (nb_supervisor()) payload_ptr += rx_ces[i] == LONG_BSR ? 3 : (rx_ces[i] == POWER_HEADROOM || rx_ces[i] == TRUNCATED_BSR) ? 1 : 0; /* Narrowcast-NB */
+        payload_ptr += rx_ces[i] == LONG_BSR ? 3 : (rx_ces[i] == POWER_HEADROOM || rx_ces[i] == TRUNCATED_BSR) ? 1 : 0; /* Narrowcast-NB */
                 break;
         }
     }
@@ -303,10 +290,8 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
             case DCCH0_NB_IoT:
             case DCCH1_NB_IoT:
                 LOG_I(MAC,"DCCH PDU Here\n");
-                if(nb_supervisor() || (UE_state_machine == initial_access)||(UE_state_machine == rach_for_next))
                 {
                   block_RLC = 0;
-                  int x = 0;
                   LOG_D(MAC,"Length: %d\n",rx_lengths[i]);
                   /*
                     for (x=0;x<rx_lengths[i];x++)
@@ -327,39 +312,12 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
                     1,
                     NULL);//(unsigned int*)crc_status);
                       // trigger DL scheduler
-                  if (nb_supervisor()) RLC_RECEIVE_MSG5_FAILED = 0; /* Narrowcast-NB: un repetido se descarta, no se reinterpreta */
-                  if (RLC_RECEIVE_MSG5_FAILED == 1)
-                  {
-                    payload_ptr = payload_ptr+20;
-
-                    LOG_N(MAC,"RLC Decoded data discard because of SN wrong\n");
-                    //int x = 0;
-                    for (x=0;x<49;x++)
-                      printf("%02x ",payload_ptr[x]);
-                    printf("\n");
-                    protocol_ctxt_t     ctxt;
-                    PROTOCOL_CTXT_SET_BY_MODULE_ID(&ctxt, module_id, 1, rnti, frame, 0, module_id);
-                    rrc_data_ind(
-                    &ctxt,
-                    rx_lcids[i],
-                    49,
-                    (uint8_t *)payload_ptr);
-                    RLC_RECEIVE_MSG5_FAILED = 0;
-                  }
+                  RLC_RECEIVE_MSG5_FAILED = 0; /* Narrowcast-NB: un repetido se descarta, no se reinterpreta */
                   if (UE_info != NULL)
                   {
                     //UE_info->direction = 1; //1 for DL scheduler
                     LOG_D(MAC,"After receive Msg5, change the UE scheduling direction to DL\n");
                   }
-                }else if (UE_state_machine == rach_for_auth_rsp || UE_state_machine == rach_for_TAU)
-                {
-                  LOG_D(MAC,"Here we are for the DCI N0 generating \n");
-                  if (UE_info != NULL)
-                  {
-                    UE_info->direction = 0; //1 for DL scheduler
-                    LOG_D(MAC,"Change direction into 0\n");
-                  }
-                  UE_state_machine = rach_for_next;
                 }
 
           break;

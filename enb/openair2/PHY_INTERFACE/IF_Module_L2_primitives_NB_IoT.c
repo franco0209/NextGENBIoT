@@ -202,28 +202,17 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
         if(UL_INFO->nb_harq_ind.nb_harq_indication_body.nb_harq_pdu_list[0].nb_harq_indication_fdd_rel13.harq_tb1==1)
         {  
           LOG_I(MAC,"This UE get the response of HARQ DL : ACK\n");
-          ue_info->direction=0;
-          if (nb_supervisor()) { nbiot_dl_tries = 0; ue_info->direction = -1; nbiot_ul_last = -1; } /* decide nbiot_supervisor() */
-        }else if (nb_supervisor())
+          nbiot_dl_tries = 0; ue_info->direction = -1; nbiot_ul_last = -1; /* decide nbiot_supervisor() */
+        }else
         {
           extern int Receive_From_RLC;
           LOG_N(MAC,"Datos de bajada: NACK, intento %d\n", nbiot_dl_tries+1);
           if (++nbiot_dl_tries <= 6) { Receive_From_RLC = 1; ue_info->direction = 1; } /* reenvia la MAC PDU guardada */
           else { nbiot_dl_tries = 0; ue_info->direction = -1; }
-        }else
-        {
-          LOG_I(MAC,"This UE get the response of HARQ DL : ACK\n");
-          ue_info->direction=-1;
-          //ue_info->ul_total_buffer = 11;
-          UE_state_machine = rach_for_auth_rsp;
-          //LOG_I(MAC,"This UE get the response of HARQ DL : NACK, and will start the next harq round : %d\n",ue_info->HARQ_round);  
-          //ue_info->direction=1;
-          //ue_info->HARQ_round++;
-        }      
+        }
       }
       else
       { 
-        if (nb_ajustes()->fix16)
         {
           const uint16_t rn = UL_INFO->nb_harq_ind.nb_harq_indication_body.nb_harq_pdu_list[0].rx_ue_information.rnti;
           if (UL_INFO->nb_harq_ind.nb_harq_indication_body.nb_harq_pdu_list[0].nb_harq_indication_fdd_rel13.harq_tb1==1 || nb_ajustes()->fake_msg3) {
@@ -233,11 +222,6 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
             LOG_I(MAC,"MSG4 NACK: UE %x, se retransmite\n", rn);
             msg4_do_retransmit_NB_IoT(mac_inst, rn);
           }
-        }
-        else if(first_msg4 == 0)
-        {
-          receive_msg4_ack_NB_IoT(mac_inst,UL_INFO->nb_harq_ind.nb_harq_indication_body.nb_harq_pdu_list[0].rx_ue_information.rnti);
-          first_msg4 = 1;
         }
       }
     }
@@ -278,14 +262,7 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
       LOG_D(MAC,"IF L2 hypersfn:%d frame: %d ,subframe: %d \n",UL_INFO->hypersfn,UL_INFO->frame,UL_INFO->subframe);
     }
     
-    if (nb_supervisor()) nbiot_supervisor(UL_INFO->hypersfn*10240+UL_INFO->frame*10+UL_INFO->subframe +4, UL_INFO->frame, UL_INFO->subframe);
-    else if (waiting_flag_from_RLC == 1)
-    {
-      tmp_rnti = 0x0101;
-      ue_info = get_ue_from_rnti(mac_inst,tmp_rnti);
-      if (ue_info != NULL) ue_info->direction=1;
-      waiting_flag_from_RLC = 2;
-    }
+    nbiot_supervisor(UL_INFO->hypersfn*10240+UL_INFO->frame*10+UL_INFO->subframe +4, UL_INFO->frame, UL_INFO->subframe);
     abs_subframe = UL_INFO->hypersfn*10240+UL_INFO->frame*10+UL_INFO->subframe +4;
     //abs_subframe = UL_INFO->frame*10+UL_INFO->subframe +4;
 

@@ -855,7 +855,7 @@ uint8_t do_RRCConnectionSetup_NB_IoT(
 
  // NPUSCH
  npusch_repetitions = CALLOC(1, sizeof(long));
- *npusch_repetitions = nb_ajustes()->fix16 ? ACK_NACK_NumRepetitions_NB_r13_r1 : ACK_NACK_NumRepetitions_NB_r13_r8;
+ *npusch_repetitions = ACK_NACK_NumRepetitions_NB_r13_r1; /* Narrowcast-NB */
  physicalConfigDedicated2_NB_IoT->npusch_ConfigDedicated_r13->ack_NACK_NumRepetitions_r13= npusch_repetitions;
  npusch_AllSymbols= CALLOC(1, sizeof(BOOLEAN_t));
  *npusch_AllSymbols= 1; //TRUE
@@ -885,7 +885,7 @@ uint8_t do_RRCConnectionSetup_NB_IoT(
  //ul_SCH_Config = CALLOC(1,sizeof(*ul_SCH_Config));
  mac_main_config_NB_IoT->choice.explicitValue_r13.ul_SCH_Config_r13->periodicBSR_Timer_r13 = CALLOC(1,sizeof(*mac_main_config_NB_IoT->choice.explicitValue_r13.ul_SCH_Config_r13->periodicBSR_Timer_r13));
  *(mac_main_config_NB_IoT->choice.explicitValue_r13.ul_SCH_Config_r13->periodicBSR_Timer_r13) = 2;
- if (nb_ajustes()->fix16) mac_main_config_NB_IoT->choice.explicitValue_r13.timeAlignmentTimerDedicated_r13 = TimeAlignmentTimer_infinity; /* Narrowcast-NB */
+ mac_main_config_NB_IoT->choice.explicitValue_r13.timeAlignmentTimerDedicated_r13 = TimeAlignmentTimer_infinity; /* Narrowcast-NB */
  mac_main_config_NB_IoT->choice.explicitValue_r13.ul_SCH_Config_r13->retxBSR_Timer_r13 = 6; // RetxBSR_Timer_NB_r13_pp512, 6 = iffinitiy
 
  //mac_main_config_NB_IoT->present = RadioResourceConfigDedicated_NB_r13__mac_MainConfig_r13_PR_explicitValue_r13;

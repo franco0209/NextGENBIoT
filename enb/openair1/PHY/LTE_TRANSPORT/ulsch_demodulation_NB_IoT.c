@@ -1906,36 +1906,17 @@ void decode_NPUSCH_msg_NB_IoT(PHY_VARS_eNB        *eNB,
 
             ///////////////////////////////// Decision ACK/NACK /////////////////////////////////////
             //printf("\n\n\n");
-            if (counter_ack>(nb_ajustes()->fix16 ? 11 : 8))   //hard decision (Narrowcast-NB)
+            if (counter_ack>11)   //hard decision (Narrowcast-NB: ACK con mas de 11 de 16)
             {      
                   //fill_crc_indication_NB_IoT(eNB,0,rx_frame,rx_subframe,1);                               // indicate ACK to MAC
                   fill_rx_indication_NB_IoT(eNB,proc,npusch_format,1);
                   LOG_D(PHY,"  decoded ACK of DL Data (include MSG4)  \n");
 
-            } else if (counter_ack<8 || nb_ajustes()->fix16) {     //hard decision
+            } else {     //hard decision (Narrowcast-NB: NACK)
 
                   //fill_crc_indication_NB_IoT(eNB,0,rx_frame,rx_subframe,0);                              // indicate NAK to MAC
                   fill_rx_indication_NB_IoT(eNB,proc,npusch_format,0);
                   LOG_D(PHY,"  decoded ACK of DL Data (include MSG4)  \n"); 
-
-            } else  {  //when equality (8 bits 0 vs 8 bits 1), soft decision
-           
-                  int32_t      counter_ack_soft = 0;
-
-                  for (l=0;l<16;l++)
-                  {
-                        counter_ack_soft += y_msg5[l];   
-                  }
-                  if (counter_ack_soft>=0)            // decision 
-                  {
-                       // fill_crc_indication_NB_IoT(eNB,0,rx_frame,rx_subframe,1); // indicate ACK to MAC
-                        fill_rx_indication_NB_IoT(eNB,proc,npusch_format,1);
-                        LOG_I(PHY,"  decoded msg5 (soft): ACK  ");
-                  } else {
-                        //fill_crc_indication_NB_IoT(eNB,0,rx_frame,rx_subframe,0);   // indicate NAK to MAC
-                        fill_rx_indication_NB_IoT(eNB,proc,npusch_format,0);
-                        LOG_I(PHY,"  decoded msg5 (soft): NACK ");  
-                  }
             }
             //printf("\n\n\n");  // end decision for ACK/NACK
       } 
@@ -1976,7 +1957,7 @@ static void nb_ul_redemod(const int16_t *rx, int16_t *rxF, int frame, int subfra
 {
   static float c[1024], s[1024];
   static int ready = 0;
-  const float g = nb_ajustes()->fix16 ? 1/90.509668f : 1/22.627417f; /* Narrowcast-NB: margen contra saturacion */
+  const float g = 1/90.509668f; /* Narrowcast-NB: margen contra saturacion */
   int sy, tn, m, i;
   static double cfo = 0; static int cfo_ok = 0;
   long start = (long)subframe * 7680;
@@ -2070,9 +2051,9 @@ uint8_t rx_ulsch_Gen_NB_IoT(PHY_VARS_eNB            *eNB,
       }
 
 extern int nbiot_nprach_period_ms, nbiot_nprach_start_ms; /* Narrowcast-NB */
-const int nb_fix16 = nb_ajustes()->fix16, nb_ph = (rx_frame*10 + rx_subframe) % (nb_fix16 ? nbiot_nprach_period_ms : 160);
-const int nb_s0 = nb_fix16 ? nbiot_nprach_start_ms : 8;
-if( (nb_ph >= nb_s0) && (nb_ph < nb_s0 + (nb_fix16 ? 12 : 6)) )
+const int nb_ph = (rx_frame*10 + rx_subframe) % nbiot_nprach_period_ms;
+const int nb_s0 = nbiot_nprach_start_ms;
+if( (nb_ph >= nb_s0) && (nb_ph < nb_s0 + 12) )
 { 
      return 0;
 

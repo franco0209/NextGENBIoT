@@ -154,7 +154,7 @@ void schedule_rar_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 		fail=0;
 		rmax = mac_inst->rrc_config.mac_NPRACH_ConfigSIB[msg2_nodes->ce_level].mac_npdcch_NumRepetitions_RA_NB_IoT;//32;
 		num_candidate = 1;//rmax / r;
-		r = nb_ajustes()->rar_r16 ? rmax : (rmax >= 8 ? rmax/8 : 1); /* DCIRep = 0: TS 36.213 16.6, Type2 CSS (Narrowcast-NB) */
+		r = rmax >= 8 ? rmax/8 : 1; /* DCIRep = 0: TS 36.213 16.6, Type2 CSS (Narrowcast-NB) */
 		num_dci_subframe = r;
 		dci_subframe = abs_subframe;//mac_inst->current_subframe;
 
@@ -192,8 +192,8 @@ void schedule_rar_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 		
 		I_mcs = get_I_mcs(msg2_nodes->ce_level);
 	    I_tbs = I_mcs;
-		TBS = get_tbs(nb_ajustes()->rar_all ? 84 : 7, I_tbs, &I_sf);   //  rar 7 bytes (84 B = 12 RAPID, Narrowcast-NB)
-		Nrep = nb_ajustes()->rar_rep_def ? (1u << nb_ajustes()->rar_rep) : dl_rep[msg2_nodes->ce_level];
+		TBS = get_tbs(7, I_tbs, &I_sf);   //  rar 7 bytes
+		Nrep = dl_rep[msg2_nodes->ce_level];
 		num_msg2_subframe = get_num_sf(I_sf) * Nrep;
 		RAR_TBS = TBS*8;
 		
@@ -201,7 +201,7 @@ void schedule_rar_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 		msg2_i_delay = 0; /* I_delay = 0: k0 = 0 (Narrowcast-NB) */
 		for(i=0; i<8; ++i, ++msg2_i_delay){
 		    msg2_i_delay = (msg2_i_delay==8)?0:msg2_i_delay;
-		    msg2_subframe = dci_end_subframe+5+nb_ajustes()->rar_adj+get_scheduling_delay(msg2_i_delay, rmax);
+		    msg2_subframe = dci_end_subframe+5+get_scheduling_delay(msg2_i_delay, rmax);
 			msg2_node = (available_resource_DL_t *)check_resource_DL(mac_inst, msg2_subframe, num_msg2_subframe, &msg2_end_subframe, &msg2_first_subframe);
 			if((available_resource_DL_t *)0 != msg2_node){
 				break;
@@ -261,10 +261,10 @@ void schedule_rar_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 			dci_n1_rar->Scheddly = msg2_i_delay;
 			dci_n1_rar->ResAssign = I_sf;
 			dci_n1_rar->mcs = I_mcs;	
-			dci_n1_rar->RepNum = nb_ajustes()->rar_rep_def ? nb_ajustes()->rar_rep : msg2_nodes->ce_level;	//	36.213 table 16.4.1.3-2, 8 candidates
+			dci_n1_rar->RepNum = msg2_nodes->ce_level;	//	36.213 table 16.4.1.3-2, 8 candidates
 			dci_n1_rar->ndi = 0;	//	ndi is useless in RAR	36.212 says the feild is reserved
 			dci_n1_rar->HARQackRes = 0;	//	no HARQ procedure in RAR	36.212 says the feild is reserved
-			dci_n1_rar->DCIRep = nb_ajustes()->rar_r16 ? 3 : 0; /* matches r above (Narrowcast-NB) */	//	36.213 table 16.6-1 R=Rmax/8
+			dci_n1_rar->DCIRep = 0; /* matches r above (Narrowcast-NB) */	//	36.213 table 16.6-1 R=Rmax/8
 
 			//printf("I_sf = %d,I_mcs = %d, RepNum = %d\n",dci_n1_rar->ResAssign,I_mcs,msg2_nodes->ce_level);
 			//	for dci
@@ -403,7 +403,7 @@ void msg4_do_retransmit_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, rnti_t c_rnti){
 	if((RA_TEMPLATE_NB_IoT *)0 != msg4_nodes)
 	while((RA_TEMPLATE_NB_IoT *)0 != msg4_nodes){
 		if(msg4_nodes->ue_rnti == c_rnti){
-		    if (nb_ajustes()->fix16 && msg4_nodes->msg4_retransmit_count >= 8) return; /* la contienda ya vencio (4 periodos) */
+		    if (msg4_nodes->msg4_retransmit_count >= 8) return; /* la contienda ya vencio (4 periodos) */
 		    msg4_nodes->wait_msg4_ack = 0;
 		    msg4_nodes->msg4_retransmit_count++;
 		    return ;
@@ -426,7 +426,7 @@ void receive_msg3_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, rnti_t c_rnti, uint32_t 
 			LOG_I(MAC,"add ue in\n");
 			add_ue_NB_IoT(mac_inst, c_rnti, msg3_nodes->ce_level, phr, ul_total_buffer);//	rnti, ce level
 			LOG_I(MAC,"[%04d][RA scheduler][MSG3][CE%d] Receive MSG3 T-CRNTI %d Preamble Index %d \n", mac_inst->current_subframe, msg3_nodes->ce_level, msg3_nodes->ue_rnti, msg3_nodes->preamble_index);
-			if (nb_ajustes()->fix16) { /* Narrowcast-NB */
+			{ /* Narrowcast-NB */
 				RA_TEMPLATE_NB_IoT *q = mac_inst->RA_msg4_list.head, *qn;
 				for (; q != (RA_TEMPLATE_NB_IoT *)0; q = qn) {
 					qn = q->next;
@@ -657,7 +657,7 @@ void receive_msg4_ack_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, rnti_t rnti){
 	while((RA_TEMPLATE_NB_IoT *)0 != migrate_node){
 		if(migrate_node->ue_rnti == rnti){
             
-			ue_info = mac_inst->UE_list_spec[nb_ajustes()->fix16 ? 2 : (uint32_t)migrate_node->ce_level].UE_template_NB_IoT;
+			ue_info = mac_inst->UE_list_spec[2].UE_template_NB_IoT; /* Narrowcast-NB: misma lista que get_ue_from_rnti */
 			//	maintain list
 			if((RA_TEMPLATE_NB_IoT *)0 == migrate_node->prev){
 				//	first node
@@ -784,7 +784,7 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 			//	check dci resource
 			rmax = mac_inst->rrc_config.mac_NPRACH_ConfigSIB[msg4_nodes->ce_level].mac_npdcch_NumRepetitions_RA_NB_IoT;//32;
     	    num_candidate = 1;//rmax / r;
-    		r = nb_ajustes()->fix16 ? (rmax >= 8 ? rmax/8 : 1) : rmax/num_candidate; /* Narrowcast-NB */
+    		r = rmax >= 8 ? rmax/8 : 1; /* Narrowcast-NB: R = Rmax/8 */
     		num_dci_subframe = r;
     		dci_subframe = abs_subframe;//mac_inst->current_subframe;
     		LOG_N(MAC,"In Msg4 scheduling, we have rmax:%d, candidiate:%d, r:%d \n",rmax, num_candidate,r);
@@ -828,10 +828,9 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 			LOG_D(MAC,"n_sf = %d\n", n_sf);
 
 			num_msg4_subframe = n_sf*rep;   //  4 subframe?
-			msg4_i_delay = nb_ajustes()->fix16 ? 0 : find_suit_i_delay(rmax, r, dci_candidate);
-			for(i=msg4_i_delay; i<8; ++i){
-				msg4_i_delay = nb_ajustes()->fix16 ? i : msg4_i_delay;
-				msg4_subframe = dci_end_subframe+(nb_ajustes()->fix16 ? 5 : 4)+ /* 36.213 16.4.1: n+5 */
+			for(i=0; i<8; ++i){
+				msg4_i_delay = i;
+				msg4_subframe = dci_end_subframe+5+ /* 36.213 16.4.1: n+5 */
 				                get_scheduling_delay(msg4_i_delay, rmax);
 				msg4_node = (available_resource_DL_t *)check_resource_DL(mac_inst, msg4_subframe, num_msg4_subframe, &msg4_end_subframe, &msg4_first_subframe);
 				if((available_resource_DL_t *)0 != msg4_node){
@@ -850,7 +849,7 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 				if(0 == end_flagHARQ){
 					harq_subframe = msg4_end_subframe + get_HARQ_delay(1, HARQ_delay);
 					harq_end_subframe = harq_subframe + 2*rep -1;
-					HARQ_info.ACK_NACK_resource_field=get_resource_field_value(HARQ_info.subcarrier_indication, nb_ajustes()->fix16 ? get_HARQ_delay(1, HARQ_delay) : get_scheduling_delay(HARQ_delay, rmax));
+					HARQ_info.ACK_NACK_resource_field=get_resource_field_value(HARQ_info.subcarrier_indication, get_HARQ_delay(1, HARQ_delay));
 					break;
 				}
 			}
@@ -868,10 +867,10 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 				dci_n1_msg4->Scheddly = msg4_i_delay;
 				dci_n1_msg4->ResAssign = I_sf;
 				dci_n1_msg4->mcs = I_mcs;
-				dci_n1_msg4->RepNum = nb_ajustes()->fix16 ? msg4_nodes->ce_level : 2; /* = dl_rep[ce] */
+				dci_n1_msg4->RepNum = msg4_nodes->ce_level; /* = dl_rep[ce] */
 				dci_n1_msg4->ndi = 1;
 				dci_n1_msg4->HARQackRes = HARQ_info.ACK_NACK_resource_field;
-				dci_n1_msg4->DCIRep = nb_ajustes()->fix16 ? 0 : 2; /* R = Rmax/8 */
+				dci_n1_msg4->DCIRep = 0; /* R = Rmax/8 */
 
 				//	for dci
 				dci_result = (schedule_result_t *)malloc(sizeof(schedule_result_t));
@@ -882,7 +881,7 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 				dci_result->DCI_release = 0;
 				dci_result->channel = NPDCCH;
 				dci_result->rnti = msg4_nodes->ue_rnti;
-				dci_result->rnti_type = nb_ajustes()->fix16 ? 0 : 3; /* 0 = TC-RNTI: la PHY usa el Rmax de Type2-CSS */
+				dci_result->rnti_type = 0; /* 0 = TC-RNTI: la PHY usa el Rmax de Type2-CSS */
 				dci_result->npusch_format = 0; //useless
 				dci_result->R_harq = 0;
 				dci_result->next = (schedule_result_t *)0;
@@ -983,7 +982,7 @@ void schedule_RA_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst){
       }
     }
     schedule_msg3_retransimission_NB_IoT(mac_inst, schedule_subframe);
-    schedule_rar_NB_IoT(mac_inst, schedule_subframe + (uint32_t)nb_ajustes()->rar_lead); /* Narrowcast-NB: mas anticipacion para el RAR */
+    schedule_rar_NB_IoT(mac_inst, schedule_subframe);
 	schedule_msg4_NB_IoT(mac_inst, schedule_subframe);
 	return ;
 }
@@ -1034,15 +1033,6 @@ void fill_rar_NB_IoT(
 	//	tc-rnti
 	rar[4] = (uint8_t)(ra_template->ue_rnti>>8);
 	rar[5] = (uint8_t)(ra_template->ue_rnti&0xff);
-	if (nb_ajustes()->rar_all) {   /* Narrowcast-NB: responder a los 12 RAPID (prueba) */
-	  uint8_t body[6]; int k;
-	  memcpy(body, rar, 6);
-	  memset(dlsch_buffer, 0, 85);
-	  for (k = 0; k < 12; k++) {
-	    dlsch_buffer[k] = (k < 11 ? 0x80 : 0x00) | 0x40 | k;
-	    memcpy(&dlsch_buffer[12 + 6*k], body, 6);
-	  }
-	}
 }
 
 

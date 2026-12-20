@@ -393,7 +393,7 @@ int generate_NPDCCH_NB_IoT(NB_IoT_eNB_NPDCCH_t 	  *DCI,
 		    	int G = non_ib ? ((frame_parms->nb_antennas_tx_NB_IoT > 1) ? 304 : 320) : get_G_NB_IoT(frame_parms);
 		    	////////////  uint8_t Nsf = DCI->number_of_subframes_for_resource_assignment;
 
-		        if( counter_rep == rep || nb_ajustes()->npdcch_persf ) /* Narrowcast-NB: con PERSF cada subframe se recodifica y aleatoriza con su propio indice (36.211 NPDCCH) */
+		        if( counter_rep == rep )
 		        {
 
 		            dci_encoding_NB_IoT(DCI_pdu,		     // Array of two DCI pdus, even if one DCI is to transmit , the number of DCI is indicated in dci_number
@@ -411,7 +411,7 @@ int generate_NPDCCH_NB_IoT(NB_IoT_eNB_NPDCCH_t 	  *DCI,
 											  agr_level);
 		        }
 
-				if( !nb_ajustes()->npdcch_persf && ((counter_rep %4)== 0) && (counter_rep != rep) )
+				if( ((counter_rep %4)== 0) && (counter_rep != rep) )
 				{
 					npdcch_scrambling_NB_IoT(frame_parms,
 											  DCI,			// Input data
