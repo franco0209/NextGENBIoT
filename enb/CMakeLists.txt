@@ -222,9 +222,9 @@ add_custom_command(OUTPUT ${GEN}/messages_xml.h
   COMMAND sed -e 's/ *//' -e 's/\"/\\\\\"/g' -e 's/^/\"/' -e 's/$$/\\\\n\"/' ${GEN}/messages.xml > ${GEN}/messages_xml.h
   DEPENDS ${GEN}/messages.xml)
 
-# ---------------------------------------------------------------- n˙cleo propio en C++20 (nb/, junto a enb/)
-# Necesita gcc >= 10: en la cadena de 16.04 no se compila y el eNB se queda con el cÛdigo heredado.
-# -ffast-math solo aquÌ y solo al compilar: al enlazar cambiarÌa el redondeo de todo el eNB.
+# ---------------------------------------------------------------- n√∫cleo propio en C++20 (nb/, junto a enb/)
+# Necesita gcc >= 10: en la cadena de 16.04 no se compila y el eNB se queda con el c√≥digo heredado.
+# -ffast-math solo aqu√≠ y solo al compilar: al enlazar cambiar√≠a el redondeo de todo el eNB.
 if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 10)
   set(NB_NUCLEO ON)
   list(APPEND NB_DEFINICIONES NB_NUCLEO)

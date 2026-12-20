@@ -299,7 +299,7 @@ static inline void wait_sync(char *thread_name) {
 
 /* NB_ESCALAR_IQ_BEGIN  (tests/narrowcast/exactitud.py lo compara con el bucle original) */
 #include <immintrin.h>
-/* Escala digital del transmisor: cada I y Q por 2^bits, con el mismo desborde que «short << bits» */
+/* Escala digital del transmisor: cada I y Q por 2^bits, con el mismo desborde que Â«short << bitsÂ» */
 static void nb_escalar_iq(int32_t *iq, int n, int bits)
 {
   const __m128i d = _mm_cvtsi32_si128(bits);
