@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E1 (docs/plan.md): construye la referencia de enb/ (OAI 8bb4c94 sin cambios) y exporta qué se compila.
+# E1 (docs/plan.md): construye la referencia (OAI 8bb4c94 sin cambios, commit 2f1dc0c) y exporta qué se compila.
 # No usa radio. Necesita red para las dependencias de OAI y ~8 GB libres para Docker.
 #   tools/e1-referencia.sh            construye la imagen y escribe oraculo/referencia/{usados,generados,definiciones}.txt
 #   tools/e1-referencia.sh --solo-lista   no construye; solo vuelve a exportar desde la imagen existente
@@ -14,7 +14,12 @@ if [[ ${1:-} != --solo-lista ]]; then
     echo "Hacen falta ~8 GB libres en / para construir la referencia; hay $((libre_kb / 1024 / 1024)) GB." >&2
     exit 1
   fi
-  docker build -f docker/referencia/Dockerfile -t "$IMG" .
+  # Desde E2, enb/ ya no tiene build_oai ni el CMake de OAI: la referencia se construye siempre desde el commit
+  # de importación (8bb4c94 sin documentación ni datos), con el Dockerfile y la radio falsa de ese momento.
+  ctx=$(mktemp -d)
+  trap 'rm -rf "$ctx"' EXIT
+  git archive 2f1dc0c enb docker/referencia tools/radio-falsa | tar x -C "$ctx"
+  docker build -f "$ctx/docker/referencia/Dockerfile" -t "$IMG" "$ctx"
 fi
 
 rm -rf "$OUT/build"

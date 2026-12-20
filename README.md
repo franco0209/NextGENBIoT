@@ -18,11 +18,12 @@ eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu act
 
 | Etapa | Estado |
 |---|---|
-| E0: importar `8bb4c94` y quitar documentación y datos sin uso | **Hecho**: 140 → 63 MB, sin cambiar código |
+| E0: importar `8bb4c94` y quitar documentación y datos sin uso | **Hecho**: 140 → 63 MB, sin cambiar código (y 33 MB tras E2) |
 | E1: construcción de referencia y oráculo DL | **Hecho**: referencia de `8bb4c94` y oráculo DL determinista (reposo y acceso) |
 | E4: ajustes en el `.conf` en lugar de ~25 variables `OAI_NB_*`; arreglos de campo siempre activos; fuera experimentos y ramas muertas | **Hecho**: idéntico bit a bit a la referencia en bajada ([configuración](docs/configuracion.md)). La subida falta medirla con el oráculo UL o en campo |
 | E3: Ubuntu 22.04 | En curso: generador S1AP ya compatible con Python 3 |
-| E2, E5–E8 | Pendientes. Detalle y comprobaciones en el [plan](docs/plan.md) |
+| E2: solo el eNB NB-IoT, con un CMake nuevo | **Hecho**: de 2828 a 1196 archivos; 2784 de 2785 objetos idénticos a la compilación de OAI y DL bit a bit |
+| E5–E8 | Pendientes. Detalle y comprobaciones en el [plan](docs/plan.md) |
 
 Lo que funcionó, lo que falló y la configuración exacta de campo están en la [referencia](docs/referencia-campo.md). Es la vara con la que se mide cada cambio.
 
@@ -31,9 +32,12 @@ Lo que funcionó, lo que falló y la configuración exacta de campo están en la
 ## Estructura
 
 ```
-enb/                       código del eNB (deriva de OAI; OAI Public License V1.0)
+enb/                       código del eNB (deriva de OAI; OAI Public License V1.0), solo lo que compila el eNB
+enb/CMakeLists.txt         construcción del eNB (sustituye al CMake de OAI y a build_oai)
 config/enb.fix21.conf.tmpl configuración del eNB usada en campo el 16-12 (de Narrowcast-NB)
 docker/referencia/         construcción de referencia de 8bb4c94 (E1): la vara de medir
+docker/e2/                 el eNB con la construcción nueva, en la cadena de 16.04 (comparación objeto por objeto)
+docker/e3a/                el eNB en Ubuntu 22.04 (en curso)
 tools/radio-falsa/         radio falsa que graba la huella de cada subtrama transmitida
 tools/comparar_dl.py       compara dos capturas bit a bit (oráculo DL)
 tools/lista_compilada.py   lista exacta de archivos y macros que compila la referencia (para E2)

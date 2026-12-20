@@ -13,7 +13,10 @@ IMG=nextgenbiot/candidata:$NOMBRE
 DESDE=$((7680000 * 5))   # ignora los primeros 5 s de arranque
 
 docker image inspect "$REF" >/dev/null || { echo "Falta la referencia: tools/e1-referencia.sh" >&2; exit 1; }
-docker build -f docker/candidata/Dockerfile --build-arg BASE="$REF" -t "$IMG" .
+# Desde E2 la candidata se compila desde cero con la construcción nueva (docker/e2), sobre la cadena de la
+# referencia. docker/candidata (compilar encima de la referencia con el CMake de OAI) solo sirve hasta E1.
+docker build -f "${DOCKERFILE:-docker/e2/Dockerfile}" --build-arg BASE="$REF" -t "$IMG" .
+docker builder prune -f >/dev/null 2>&1 || true
 
 estado=0
 for modo in reposo acceso; do

@@ -27,3 +27,11 @@ Resultado: **140 MB → 63 MB**, de 2982 a 2828 archivos. El código compilable 
 `openair3/TEST` **se conserva**: el CMakeLists de OAI lo usa para las pruebas EPC (líneas 2021–2069). Se quitará en E2, junto con esos objetivos de CMake.
 
 Para comparar con el fork: `git -C <copia de oai-nbiot> diff 8bb4c94 -- <ruta>` frente a `enb/<ruta>`.
+
+## Eliminado en E2 (poda al eNB NB-IoT)
+
+Se conservan solo los archivos que compila `lte-softmodem` (fuentes y cabeceras, según los `depend.make` de la compilación) más las entradas de la construcción que esa lista no ve: la gramática RRC (`RRC-e30.asn`), las de S1AP R10.5, el generador `asn1tostruct.py`, los scripts `generate_asn1` y `fix_asn1` con sus parches de RRC Rel-14, la cabecera de tipos ITTI, las pruebas (`tests/`), la licencia y el CMake nuevo (`tools/e2_podar.py`).
+
+Resultado: **de 2828 archivos y 63 MB a 1196 archivos y 33 MB.** Fuera, entre otros: el CMake de OAI (2270 líneas), `build_oai` y `build_helper` (que instalaban octave, texlive, doxygen…), oaisim y los simuladores, las tarjetas ExpressMIMO, bladeRF y LimeSDR, X2AP, FlexRAN, los módulos de kernel, las pruebas EPC y los ejemplos de configuración de `targets/PROJECTS`.
+
+La construcción nueva es `enb/CMakeLists.txt` (generada una vez con `tools/e2_generar_cmake.py`): las mismas fuentes, macros, opciones, orden de cabeceras y enlace que la de OAI. Se comprobó objeto por objeto (`tools/e2_comparar_objetos.py`).
