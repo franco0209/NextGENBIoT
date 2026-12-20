@@ -98,12 +98,6 @@ unsigned char I_TBS2I_MCS(unsigned char I_TBS)
   else if (I_TBS > 15 && I_TBS <= 26)
     I_MCS = I_TBS + 2;
 
-#ifdef OUTPUT_DEBUG
-  printf("I_MCS: %d, from mod_order %d and I_TBS %d\n",I_MCS,modOrder(I_MCS,I_TBS),I_TBS);
-
-  if (I_MCS == 0xFF) getchar();
-
-#endif
   return I_MCS;
 }
 
@@ -113,13 +107,8 @@ uint32_t get_TBS_DL(uint8_t mcs, uint16_t nb_rb)
   uint32_t TBS;
 
   if ((nb_rb > 0) && (mcs < 29)) {
-#ifdef TBS_FIX
-    TBS = 3*TBStable[get_I_TBS(mcs)][nb_rb-1]/4;
-    TBS = TBS>>3;
-#else
     TBS = TBStable[get_I_TBS(mcs)][nb_rb-1];
     TBS = TBS>>3;
-#endif
     return(TBS);
   } else {
     return(uint32_t)0;
@@ -132,13 +121,8 @@ uint32_t get_TBS_UL(uint8_t mcs, uint16_t nb_rb)
   uint32_t TBS = 0;
 
   if ((nb_rb > 0) && (mcs < 29)) {
-#ifdef TBS_FIX
-    TBS = 3*TBStable[get_I_TBS_UL(mcs)][nb_rb-1]/4;
-    TBS = TBS>>3;
-#else
     TBS = TBStable[get_I_TBS_UL(mcs)][nb_rb-1];
     TBS = TBS>>3;
-#endif
     return(TBS);
   } else {
     return(uint32_t)0;
@@ -279,9 +263,6 @@ unsigned char SE2I_TBS(float SE,
   short diffNew = diffOld;
   int i = 0;
   throughPutGoal = (int)(((SE*1024)*N_PRB*symbPerRB*12)/1024);
-#ifdef OUTPUT_DEBUG
-  printf("Throughput goal = %d, from SE = %f\n",throughPutGoal,SE);
-#endif
   I_TBS = 0;
 
   for (i = 0; i<TBStable_rowCnt; i++) {
@@ -291,15 +272,9 @@ unsigned char SE2I_TBS(float SE,
       diffOld = diffNew;
       I_TBS = i;
     } else {
-#ifdef OUTPUT_DEBUG
-      printf("diff neglected: %d\n",diffNew);
-#endif
       break; // no need to continue, strictly increasing function...
     }
 
-#ifdef OUTPUT_DEBUG
-    printf("abs(%d - %d) = %d, --> I_TBS = %d\n",TBStable[i][N_PRB-1],throughPutGoal,diffNew,I_TBS);
-#endif
   }
 
   return I_TBS;

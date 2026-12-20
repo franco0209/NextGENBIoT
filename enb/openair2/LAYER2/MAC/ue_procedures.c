@@ -29,19 +29,11 @@
 
  */
 
-#ifdef EXMIMO
-#include <pthread.h>
-#endif
-
 #include "extern.h"
 #include "defs.h"
 #include "proto.h"
-#ifdef PHY_EMUL
-# include "SIMULATION/PHY_EMULATION/impl_defs.h"
-#else
 # include "SCHED/defs.h"
 # include "PHY/impl_defs_top.h"
-#endif
 #include "PHY_INTERFACE/defs.h"
 #include "PHY_INTERFACE/extern.h"
 #include "COMMON/mac_rrc_primitives.h"
@@ -54,14 +46,9 @@
 #include "OCG.h"
 #include "OCG_extern.h"
 
-#ifdef PHY_EMUL
-# include "SIMULATION/simulation_defs.h"
-#endif
 #include "pdcp.h"
 
-#if defined(ENABLE_ITTI)
 # include "intertask_interface.h"
-#endif
 
 #include "assertions.h"
 
@@ -133,13 +120,6 @@ void ue_init_mac(module_id_t module_idP)
     UE_mac_inst[module_idP].scheduling_info.LCID_buffer_remain[i] = 0;
   }
 
-#ifdef CBA
-
-  for (i=0; i <NUM_MAX_CBA_GROUP; i++) {
-    UE_mac_inst[module_idP].cba_last_access[i]= round(uniform_rngen(1,30));
-  }
-
-#endif
 }
 
 
@@ -345,9 +325,6 @@ ue_send_sdu(
   unsigned char rx_lcids[NB_RB_MAX];
   unsigned short rx_lengths[NB_RB_MAX];
   unsigned char *tx_sdu;
-#if UE_TIMING_TRACE
-  start_meas(&UE_mac_inst[module_idP].rx_dlsch_sdu);
-#endif
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_SEND_SDU, VCD_FUNCTION_IN);
 
   LOG_T(MAC,"sdu: %x.%x.%x\n",sdu[0],sdu[1],sdu[2]);
@@ -505,16 +482,10 @@ ue_send_sdu(
   } // end if (payload_ptr != NULL)
   
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_SEND_SDU, VCD_FUNCTION_OUT);
-#if UE_TIMING_TRACE
-  stop_meas(&UE_mac_inst[module_idP].rx_dlsch_sdu);
-#endif
 }
 
 void ue_decode_si(module_id_t module_idP,int CC_id,frame_t frameP, uint8_t eNB_index, void *pdu,uint16_t len)
 {
-#if UE_TIMING_TRACE
-    start_meas(&UE_mac_inst[module_idP].rx_si);
-#endif
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_DECODE_SI, VCD_FUNCTION_IN);
 
   LOG_D(MAC,"[UE %d] Frame %d Sending SI to RRC (LCID Id %d,len %d)\n",module_idP,frameP,BCCH,len);
@@ -530,9 +501,6 @@ void ue_decode_si(module_id_t module_idP,int CC_id,frame_t frameP, uint8_t eNB_i
                    eNB_index,
                    0);
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_DECODE_SI, VCD_FUNCTION_OUT);
-#if UE_TIMING_TRACE
-  stop_meas(&UE_mac_inst[module_idP].rx_si);
-#endif
   if (opt_enabled == 1) {
     trace_pdu(0,
 	      (uint8_t *)pdu,
@@ -551,9 +519,6 @@ void ue_decode_si(module_id_t module_idP,int CC_id,frame_t frameP, uint8_t eNB_i
 
 void ue_decode_p(module_id_t module_idP,int CC_id,frame_t frameP, uint8_t eNB_index, void *pdu,uint16_t len)
 {
-#if UE_TIMING_TRACE
-    start_meas(&UE_mac_inst[module_idP].rx_p);
-#endif
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_DECODE_PCCH, VCD_FUNCTION_IN);
 
   LOG_D(MAC,"[UE %d] Frame %d Sending Paging message to RRC (LCID Id %d,len %d)\n",module_idP,frameP,PCCH,len);
@@ -569,9 +534,6 @@ void ue_decode_p(module_id_t module_idP,int CC_id,frame_t frameP, uint8_t eNB_in
                    eNB_index,
                    0);
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_DECODE_PCCH, VCD_FUNCTION_OUT);
-#if UE_TIMING_TRACE
-  stop_meas(&UE_mac_inst[module_idP].rx_p);
-#endif
   if (opt_enabled == 1) {
     trace_pdu(0,
 	      (uint8_t *)pdu,
@@ -588,7 +550,6 @@ void ue_decode_p(module_id_t module_idP,int CC_id,frame_t frameP, uint8_t eNB_in
   }
 }
 
-#if defined(Rel10) || defined(Rel14)
 unsigned char *parse_mch_header(unsigned char *mac_header,
                                 unsigned char *num_sdu,
                                 unsigned char *rx_lcids,
@@ -645,9 +606,6 @@ void ue_send_mch_sdu(module_id_t module_idP, uint8_t CC_id, frame_t frameP, uint
   unsigned char num_sdu, i, *payload_ptr;
   unsigned char rx_lcids[NB_RB_MAX];
   unsigned short rx_lengths[NB_RB_MAX];
-#if UE_TIMING_TRACE
-  start_meas(&UE_mac_inst[module_idP].rx_mch_sdu);
-#endif
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_SEND_MCH_SDU, VCD_FUNCTION_IN);
 
   LOG_D(MAC,"[UE %d] Frame %d : process the mch PDU for sync area %d \n",module_idP,frameP, sync_area);
@@ -706,9 +664,6 @@ void ue_send_mch_sdu(module_id_t module_idP, uint8_t CC_id, frame_t frameP, uint
   }
 
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_SEND_MCH_SDU, VCD_FUNCTION_OUT);
-#if UE_TIMING_TRACE
-  stop_meas(&UE_mac_inst[module_idP].rx_mch_sdu);
-#endif
 }
 
 int8_t ue_get_mbsfn_sf_alloction (module_id_t module_idP, uint8_t mbsfn_sync_area, unsigned char eNB_index)
@@ -733,9 +688,6 @@ int ue_query_mch(module_id_t module_idP, uint8_t CC_id, uint32_t frameP, uint32_
   int mbsfn_period = 0;// 1<<(UE_mac_inst[module_idP].mbsfn_SubframeConfig[0]->radioframeAllocationPeriod);
   int mcch_period = 0;// 32<<(UE_mac_inst[module_idP].mbsfn_AreaInfo[0]->mcch_Config_r9.mcch_RepetitionPeriod_r9);
   int mch_scheduling_period = -1;
-#if UE_TIMING_TRACE
-  start_meas(&UE_mac_inst[module_idP].ue_query_mch);
-#endif
 
   if (UE_mac_inst[module_idP].pmch_Config[0]) {
     mch_scheduling_period = 8<<(UE_mac_inst[module_idP].pmch_Config[0]->mch_SchedulingPeriod_r9);
@@ -990,9 +942,6 @@ int ue_query_mch(module_id_t module_idP, uint8_t CC_id, uint32_t frameP, uint32_
       }
     }
   } // end of for
-#if UE_TIMING_TRACE
-  stop_meas(&UE_mac_inst[module_idP].ue_query_mch);
-#endif
 
   if ( (mcch_flag==1)) { // || (msi_flag==1))
     *mcch_active=1;
@@ -1006,8 +955,6 @@ int ue_query_mch(module_id_t module_idP, uint8_t CC_id, uint32_t frameP, uint32_
     return -1;
   }
 }
-
-#endif
 
 unsigned char generate_ulsch_header(uint8_t *mac_header,
                                     uint8_t num_sdus,
@@ -1316,29 +1263,8 @@ void ue_get_sdu(module_id_t module_idP,int CC_id,frame_t frameP,sub_frame_t subf
     mac_xface->macphy_exit("MAC FATAL  CC_id>0");
     return;
   }
-#if UE_TIMING_TRACE
-  start_meas(&UE_mac_inst[module_idP].tx_ulsch_sdu);
-#endif
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_GET_SDU, VCD_FUNCTION_IN);
 
-#ifdef CBA
-
-  if (*access_mode==CBA_ACCESS) {
-    LOG_D(MAC,"[UE %d] frameP %d subframe %d try CBA transmission\n",
-          module_idP, frameP, subframe);
-
-    //if (UE_mac_inst[module_idP].scheduling_info.LCID_status[DTCH] == LCID_EMPTY)
-    if (cba_access(module_idP,frameP,subframe,eNB_index,buflen)==0) {
-      *access_mode=POSTPONED_ACCESS;
-      VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_GET_SDU, VCD_FUNCTION_OUT);
-      return;
-    }
-
-    LOG_I(MAC,"[UE %d] frameP %d subframe %d CBA transmission oppurtunity, tbs %d\n",
-          module_idP, frameP, subframe,buflen);
-  }
-
-#endif
   bsr_header_len = 0;
   phr_header_len = 1;//sizeof(SCH_SUBHEADER_FIXED);
 
@@ -1800,9 +1726,6 @@ for (lcid=DCCH; (lcid < MAX_NUM_LCID) && (is_all_lcid_processed == FALSE) ; lcid
   }
 
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_GET_SDU, VCD_FUNCTION_OUT);
-#if UE_TIMING_TRACE
-  stop_meas(&UE_mac_inst[module_idP].tx_ulsch_sdu);
-#endif
   
   if (opt_enabled) {
     trace_pdu(0, ulsch_buffer, buflen, module_idP, 3, UE_mac_inst[module_idP].crnti, UE_mac_inst[module_idP].txFrame, UE_mac_inst[module_idP].txSubframe, 0, 0);
@@ -1840,19 +1763,13 @@ ue_scheduler(
   struct RACH_ConfigCommon *rach_ConfigCommon = (struct RACH_ConfigCommon *)NULL;
   protocol_ctxt_t   ctxt;
 
-#if defined(ENABLE_ITTI)
   MessageDef   *msg_p;
   const char   *msg_name;
   instance_t    instance;
   int           result;
-#endif
-#if UE_TIMING_TRACE
-  start_meas(&UE_mac_inst[module_idP].ue_scheduler);
-#endif
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_SCHEDULER, VCD_FUNCTION_IN);
 
   PROTOCOL_CTXT_SET_BY_MODULE_ID(&ctxt, module_idP, ENB_FLAG_NO, UE_mac_inst[module_idP].crnti, txFrameP, txSubframeP,eNB_indexP);
-#if defined(ENABLE_ITTI)
 
   do {
     // Checks if a message has been sent to MAC sub-task
@@ -1882,8 +1799,6 @@ ue_scheduler(
     }
   } while(msg_p != NULL);
 
-#endif
-
   //Mac_rlc_xface->frameP=frameP;
   //Rrc_xface->Frame_index=Mac_rlc_xface->frameP;
   //if (subframe%5 == 0)
@@ -1895,10 +1810,6 @@ ue_scheduler(
   UE_mac_inst[module_idP].rxFrame    = rxFrameP;
   UE_mac_inst[module_idP].rxSubframe = rxSubframeP;
 
-#ifdef CELLULAR
-  rrc_rx_tx(module_idP, txFrameP, 0, eNB_indexP);
-#else
-
   switch (rrc_rx_tx(&ctxt,
                     eNB_indexP,
                     CC_id)) {
@@ -1908,18 +1819,12 @@ ue_scheduler(
   case RRC_ConnSetup_failed:
     LOG_E(MAC,"RRCConnectionSetup failed, returning to IDLE state\n");
     VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_SCHEDULER, VCD_FUNCTION_OUT);
-#if UE_TIMING_TRACE
-    stop_meas(&UE_mac_inst[module_idP].ue_scheduler);
-#endif
     return(CONNECTION_LOST);
     break;
 
   case RRC_PHY_RESYNCH:
     LOG_E(MAC,"RRC Loss of synch, returning PHY_RESYNCH\n");
     VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_SCHEDULER, VCD_FUNCTION_OUT);
-#if UE_TIMING_TRACE
-    stop_meas(&UE_mac_inst[module_idP].ue_scheduler);
-#endif
     return(PHY_RESYNCH);
 
   case RRC_Handover_failed:
@@ -1932,16 +1837,11 @@ ue_scheduler(
   case RRC_HO_STARTED:
     LOG_I(MAC,"RRC handover, Instruct PHY to start the contention-free PRACH and synchronization\n");
     VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_SCHEDULER, VCD_FUNCTION_OUT);
-#if UE_TIMING_TRACE
-    stop_meas(&UE_mac_inst[module_idP].ue_scheduler);
-#endif
     return(PHY_HO_PRACH);
 
   default:
     break;
   }
-
-#endif
 
   // Check Contention resolution timer (put in a function later)
   if (UE_mac_inst[module_idP].RA_contention_resolution_timer_active == 1) {
@@ -1951,9 +1851,6 @@ ue_scheduler(
     } else {
       LOG_E(MAC,"FATAL: radioResourceConfigCommon is NULL!!!\n");
       VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_SCHEDULER, VCD_FUNCTION_OUT);
-#if UE_TIMING_TRACE
-    stop_meas(&UE_mac_inst[module_idP].ue_scheduler);
-#endif
       mac_xface->macphy_exit("");
       //return(RRC_OK);
     }
@@ -2038,9 +1935,6 @@ ue_scheduler(
     UE_mac_inst[module_idP].ul_active=0;
     LOG_T(MAC,"[UE %d] Release all SRs \n", module_idP);
     VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_SCHEDULER, VCD_FUNCTION_OUT);
-#if UE_TIMING_TRACE
-    stop_meas(&UE_mac_inst[module_idP].ue_scheduler);
-#endif
     return(CONNECTION_OK);
   }
 
@@ -2088,164 +1982,10 @@ ue_scheduler(
 
   //If the UE has UL resources allocated for new transmission for this TTI here:
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_UE_SCHEDULER, VCD_FUNCTION_OUT);
-#if UE_TIMING_TRACE
-    stop_meas(&UE_mac_inst[module_idP].ue_scheduler);
-#endif
   return(CONNECTION_OK);
 }
 
 // to be improved
-#ifdef CBA
-extern int cba_backoff;
-double uniform_rngen(int min, int max)
-{
-  double random = (double)taus()/((double)0xffffffff);
-  return (max - min) * random + min;
-}
-
-int cba_access(module_id_t module_idP,frame_t frameP,sub_frame_t subframe, uint8_t eNB_index,uint16_t buflen)
-{
-
-  mac_rlc_status_resp_t rlc_status;
-  int header_offset=4;
-  int rv =0;
-
-  /*
-  if (( ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID1]>0)&&(UE_mac_inst[module_idP].scheduling_info.BSR[LCGID1]<64))   ||
-      ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID2]>0)&&(UE_mac_inst[module_idP].scheduling_info.BSR[LCGID2]<64))   ||
-      ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID3]>0)&&(UE_mac_inst[module_idP].scheduling_info.BSR[LCGID3]<64)) )
-      //  && (UE_mac_inst[module_idP].ul_active == 0) // check if the ul is acrtive
-      && (UE_mac_inst[module_idP].cba_last_access[0] <= 0) ) { // backoff
-      //  LOG_D(MAC,"[UE %d] Frame %d Subframe %d: the current CBA backoff is %d \n", module_idP, frameP, subframe,
-      //  UE_mac_inst[module_idP].cba_last_access[0] );
-
-      UE_mac_inst[module_idP].cba_last_access[0]= round(uniform_rngen(1,40));
-      LOG_D(MAC,"[UE %d] Frame %d Subframe %d: start a new CBA backoff  %d UL active state %d \n", module_idP, frameP, subframe,
-          UE_mac_inst[module_idP].cba_last_access[0], UE_mac_inst[module_idP].ul_active);
-
-      rv=1;
-  } else if (( ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID1]> 0 ))   ||
-      ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID2]> 0 ))   ||
-      ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID3]> 0 )) )
-      // && (UE_mac_inst[module_idP].ul_active == 0) // check if the ul is acrtive
-      && (UE_mac_inst[module_idP].cba_last_access[0]> 0) ){
-
-      UE_mac_inst[module_idP].cba_last_access[0]-=1;
-      LOG_D(MAC,"[UE %d] Frame %d Subframe %d: CBA backoff is decreased by one to %d UL active state %d \n",
-          module_idP, frameP, subframe,
-          UE_mac_inst[module_idP].cba_last_access[0], UE_mac_inst[module_idP].ul_active);
-
-  } else if (( ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID1] == 0 ))   &&
-               ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID2] == 0 ))   &&
-               ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID3] ==  0 )) )
-             && (UE_mac_inst[module_idP].cba_last_access[0]> 0) ){
-    UE_mac_inst[module_idP].cba_last_access[0]-=1;
-    }*/
-
-  if ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID0]>0)&&(UE_mac_inst[module_idP].scheduling_info.BSR[LCGID0]<64) ) {
-    return 0;
-  }
-
-  if ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID1] <= 0 ) &&
-      (UE_mac_inst[module_idP].scheduling_info.BSR[LCGID2] <= 0 ) &&
-      (UE_mac_inst[module_idP].scheduling_info.BSR[LCGID3] <= 0 ) ) {
-    return 0;
-  }
-
-  if (cba_backoff == 0 ) { // apply probablisitc method
-    UE_mac_inst[module_idP].cba_last_access[0]= uniform_rngen(0,1);
-
-    if (uniform_rngen(0,1) > 0.6 ) {
-      LOG_I(MAC,"[UE %d] Frame %d Subframe %d: CBA probability-based backoff (%d), UL active state %d \n", module_idP, frameP, subframe,
-            cba_backoff,UE_mac_inst[module_idP].ul_active);
-
-      rv=1;
-    }
-  } else {
-
-    if (UE_mac_inst[module_idP].cba_last_access[0] <= 0) {
-      UE_mac_inst[module_idP].cba_last_access[0]= round(uniform_rngen(1,cba_backoff));
-
-      LOG_I(MAC,"[UE %d] Frame %d Subframe %d: start a new CBA backoff  %d/%d UL active state %d \n", module_idP, frameP, subframe,
-            UE_mac_inst[module_idP].cba_last_access[0], cba_backoff,UE_mac_inst[module_idP].ul_active);
-
-      rv = 1;
-      /*
-      rlc_status = mac_rlc_status_ind(module_idP, UE_mac_inst[module_idP].crnti,frameP,ENB_FLAG_NO,MBMS_FLAG_NO, // eNB_index
-      DTCH,
-      0);
-
-      if ((
-      //  (rlc_status.pdus_in_buffer > 0 )           &&
-      // (UE_mac_inst[module_idP].ul_active == 0)  && // check if the ul is acrtive
-      (rlc_status.head_sdu_is_segmented  == 0 )          &&
-      ((rlc_status.head_sdu_remaining_size_to_send + header_offset ) <= buflen )
-      )){
-      rv = 1;
-
-      UE_mac_inst[module_idP].cba_last_access[0]= round(uniform_rngen(1,30));
-      LOG_D(MAC,"[UE %d] Frame %d Subframe %d: start a new CBA backoff  %d UL active state %d \n", module_idP, frameP, subframe,
-      UE_mac_inst[module_idP].cba_last_access[0], UE_mac_inst[module_idP].ul_active);
-      */
-    } else {
-      UE_mac_inst[module_idP].cba_last_access[0]-=1;
-      LOG_D(MAC,"[UE %d] Frame %d Subframe %d: wait for backoff to expire (%d) CBA UL active state %d \n",
-            module_idP, frameP, subframe,
-            UE_mac_inst[module_idP].cba_last_access[0], UE_mac_inst[module_idP].ul_active);
-    }
-  }
-
-  return rv;
-  /*
-    if (( ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID1]>0)&&(UE_mac_inst[module_idP].scheduling_info.BSR[LCGID1]<64))   ||
-    ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID2]>0)&&(UE_mac_inst[module_idP].scheduling_info.BSR[LCGID2]<64))   ||
-    ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID3]>0)&&(UE_mac_inst[module_idP].scheduling_info.BSR[LCGID3]<64)) )
-  //  && (UE_mac_inst[module_idP].ul_active == 0) // check if the ul is acrtive
-  && (UE_mac_inst[module_idP].cba_last_access[0] <= 0) ) {
-
-      UE_mac_inst[module_idP].cba_last_access[0]= round(uniform_rngen(1,cba_backoff));
-
-      LOG_I(MAC,"[UE %d] Frame %d Subframe %d: start a new CBA backoff  %d/%d UL active state %d \n", module_idP, frameP, subframe,
-      UE_mac_inst[module_idP].cba_last_access[0], cba_backoff,UE_mac_inst[module_idP].ul_active);
-
-      rv = 1;
-
-    rlc_status = mac_rlc_status_ind(module_idP, UE_mac_inst[module_idP].crnti,frameP,ENB_FLAG_NO,MBMS_FLAG_NO, // eNB_index
-            DTCH,
-            0);
-
-    if ((
-   // (rlc_status.pdus_in_buffer > 0 )           &&
-  // (UE_mac_inst[module_idP].ul_active == 0)  && // check if the ul is acrtive
-   (rlc_status.head_sdu_is_segmented  == 0 )          &&
-   ((rlc_status.head_sdu_remaining_size_to_send + header_offset ) <= buflen )
-   )){
-      rv = 1;
-
-      UE_mac_inst[module_idP].cba_last_access[0]= round(uniform_rngen(1,30));
-      LOG_D(MAC,"[UE %d] Frame %d Subframe %d: start a new CBA backoff  %d UL active state %d \n", module_idP, frameP, subframe,
-      UE_mac_inst[module_idP].cba_last_access[0], UE_mac_inst[module_idP].ul_active);
-    } else
-      UE_mac_inst[module_idP].cba_last_access[0]= round(uniform_rngen(1,5));
-
-
-    } else if (( ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID1]> 0 ))   ||
-     ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID2]> 0 ))   ||
-     ((UE_mac_inst[module_idP].scheduling_info.BSR[LCGID3]> 0 )) )
-         // && (UE_mac_inst[module_idP].ul_active == 0) // check if the ul is acrtive
-         && (UE_mac_inst[module_idP].cba_last_access[0]> 0) )
-      {
-
-  UE_mac_inst[module_idP].cba_last_access[0]-=1;
-  LOG_D(MAC,"[UE %d] Frame %d Subframe %d: wait for backoff to expire (%d) CBA UL active state %d \n",
-        module_idP, frameP, subframe,
-        UE_mac_inst[module_idP].cba_last_access[0], UE_mac_inst[module_idP].ul_active);
-      }
-  }
-  */
-
-}
-#endif
 
 
 boolean_t  update_bsr(module_id_t module_idP, frame_t frameP, sub_frame_t subframeP,eNB_index_t eNB_index)

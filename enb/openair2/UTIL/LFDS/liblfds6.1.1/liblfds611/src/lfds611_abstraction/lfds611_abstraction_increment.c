@@ -5,62 +5,12 @@
 
 
 /****************************************************************************/
-#if (defined _WIN64 && defined _MSC_VER)
-
-/* TRD : 64 bit Windows (user-mode or kernel) on any CPU with the Microsoft C compiler
-
-         _WIN64    indicates 64 bit Windows
-         _MSC_VER  indicates Microsoft C compiler
-*/
-
-static LFDS611_INLINE lfds611_atom_t lfds611_abstraction_increment( volatile lfds611_atom_t *value )
-{
-  lfds611_atom_t
-  rv;
-
-  assert( value != NULL );
-
-  LFDS611_BARRIER_COMPILER_FULL;
-
-  rv = (lfds611_atom_t) _InterlockedIncrement64( (__int64 *) value );
-
-  LFDS611_BARRIER_COMPILER_FULL;
-
-  return( rv );
-}
-
-#endif
 
 
 
 
 
 /****************************************************************************/
-#if (!defined _WIN64 && defined _WIN32 && defined _MSC_VER)
-
-/* TRD : 32 bit Windows (user-mode or kernel) on any CPU with the Microsoft C compiler
-
-         (!defined _WIN64 && defined _WIN32)  indicates 32 bit Windows
-         _MSC_VER                             indicates Microsoft C compiler
-*/
-
-static LFDS611_INLINE lfds611_atom_t lfds611_abstraction_increment( volatile lfds611_atom_t *value )
-{
-  lfds611_atom_t
-  rv;
-
-  assert( value != NULL );
-
-  LFDS611_BARRIER_COMPILER_FULL;
-
-  rv = (lfds611_atom_t) _InterlockedIncrement( (long int *) value );
-
-  LFDS611_BARRIER_COMPILER_FULL;
-
-  return( rv );
-}
-
-#endif
 
 
 

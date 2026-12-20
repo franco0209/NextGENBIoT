@@ -58,12 +58,6 @@ struct rlc_tm_tx_data_pdu_struct {
     struct rlc_tm_tx_pdu_management tx_pdu_mngmnt;
     struct mac_tb_req tb_req;
     struct mac_tx_tb_management tb_mngt;
-#        ifdef BYPASS_L1
-    struct rlc_tm_rx_pdu_management dummy1;
-    struct mac_tb_ind dummy2;
-    struct mac_rx_tb_management dummy3;
-    struct rlc_indication dummy4;
-#        endif
   } dummy;
   uint8_t              data[1];
 };

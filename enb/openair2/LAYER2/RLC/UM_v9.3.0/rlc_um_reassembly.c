@@ -23,13 +23,9 @@
 #define RLC_UM_REASSEMBLY_C 1
 #include "platform_types.h"
 //-----------------------------------------------------------------------------
-#if USER_MODE
 #include <string.h>
-#endif
-#if ENABLE_ITTI
 # include "platform_types.h"
 # include "intertask_interface.h"
-#endif
 #include "assertions.h"
 #include "rlc.h"
 #include "rlc_um.h"
@@ -78,17 +74,7 @@ rlc_um_reassembly (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
     if ((rlc_pP->output_sdu_size_to_write + lengthP) <= sdu_max_size) {
       memcpy (&rlc_pP->output_sdu_in_construction->data[rlc_pP->output_sdu_size_to_write], src_pP, lengthP);
       rlc_pP->output_sdu_size_to_write += lengthP;
-#if TRACE_RLC_UM_DISPLAY_ASCII_DATA
-      rlc_pP->output_sdu_in_construction->data[rlc_pP->output_sdu_size_to_write] = 0;
-      LOG_T(RLC, PROTOCOL_RLC_UM_CTXT_FMT"[REASSEMBLY] DATA :",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP));
-      rlc_util_print_hex_octets(RLC, (unsigned char*)rlc_pP->output_sdu_in_construction->data, rlc_pP->output_sdu_size_to_write);
-#endif
     } else {
-#if STOP_ON_IP_TRAFFIC_OVERLOAD
-      AssertFatal(0, PROTOCOL_RLC_UM_CTXT_FMT" RLC_UM_DATA_IND, SDU TOO BIG, DROPPED\n",
-                  PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP));
-#endif
       LOG_E(RLC, PROTOCOL_RLC_UM_CTXT_FMT"[REASSEMBLY] [max_sdu size %d] ERROR  SDU SIZE OVERFLOW SDU GARBAGED\n",
             PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
             sdu_max_size);
@@ -98,10 +84,6 @@ rlc_um_reassembly (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
   } else {
     LOG_E(RLC, PROTOCOL_RLC_UM_CTXT_FMT"[REASSEMBLY]ERROR  OUTPUT SDU IS NULL\n",
           PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP));
-#if STOP_ON_IP_TRAFFIC_OVERLOAD
-    AssertFatal(0, PROTOCOL_RLC_UM_CTXT_FMT" RLC_UM_DATA_IND, SDU DROPPED, OUT OF MEMORY\n",
-                PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP));
-#endif
   }
 
 }
@@ -130,15 +112,6 @@ rlc_um_send_sdu (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
         rlc_pP->output_sdu_size_to_write
       );
 
-#if TEST_RLC_UM
-#if TRACE_RLC_UM_DISPLAY_ASCII_DATA
-      rlc_pP->output_sdu_in_construction->data[rlc_pP->output_sdu_size_to_write] = 0;
-      LOG_T(RLC, PROTOCOL_RLC_UM_CTXT_FMT"[SEND_SDU] DATA :",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP));
-      rlc_util_print_hex_octets(RLC, rlc_pP->output_sdu_in_construction->data, rlc_pP->output_sdu_size_to_write);
-#endif
-      rlc_um_v9_3_0_test_data_ind (rlc_pP->module_id, rlc_pP->rb_id, rlc_pP->output_sdu_size_to_write, rlc_pP->output_sdu_in_construction);
-#else
       // msg("[RLC] DATA IND ON MOD_ID %d RB ID %d, size %d\n",rlc_pP->module_id, rlc_pP->rb_id, ctxt_pP->frame,rlc_pP->output_sdu_size_to_write);
       rlc_data_ind (
         ctxt_pP,
@@ -147,7 +120,6 @@ rlc_um_send_sdu (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
         rlc_pP->rb_id,
         rlc_pP->output_sdu_size_to_write,
         rlc_pP->output_sdu_in_construction);
-#endif
       rlc_pP->output_sdu_in_construction = NULL;
     } else {
       LOG_E(RLC, PROTOCOL_RLC_UM_CTXT_FMT"[SEND_SDU] ERROR SIZE <= 0 ... DO NOTHING, SET SDU SIZE TO 0\n",

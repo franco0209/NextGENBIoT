@@ -54,14 +54,6 @@ rlc_um_receive (
 
     if (tb_size_in_bytes > 0) {
       rlc_um_receive_process_dar (ctxt_pP, rlc_pP, tb_p, (rlc_um_pdu_sn_10_t*)first_byte_p, tb_size_in_bytes);
-#if defined(TRACE_RLC_UM_RX)
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" VR(UR)=%03d VR(UX)=%03d VR(UH)=%03d\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-            rlc_pP->vr_ur,
-            rlc_pP->vr_ux,
-            rlc_pP->vr_uh);
-      //rlc_um_display_rx_window(rlc_pP); commented because bad display
-#endif
     }
   }
 }

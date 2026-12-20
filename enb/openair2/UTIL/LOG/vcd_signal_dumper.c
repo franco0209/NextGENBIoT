@@ -48,10 +48,6 @@
 
 #include "vcd_signal_dumper.h"
 
-#if defined(ENABLE_RTAI_CLOCK)
-#include "rtai_lxrt.h"
-#endif
-
 #define VCDSIGNALDUMPER_VERSION_MAJOR 0
 #define VCDSIGNALDUMPER_VERSION_MINOR 1
 
@@ -293,9 +289,7 @@ const char* eurecomFunctionsNames[] = {
   "phy_ue_generate_prach",
   "phy_ue_ulsch_modulation",
   "phy_ue_ulsch_encoding",
-#if 1 // add for debugging losing PDSCH immediately before and after reporting CQI
   "phy_ue_ulsch_encoding_fill_cqi",
-#endif
   "phy_ue_ulsch_scrambling",
   "phy_eNB_dlsch_modulation",
   "phy_eNB_dlsch_encoding",
@@ -394,48 +388,8 @@ struct vcd_module_s vcd_modules[VCD_SIGNAL_DUMPER_MODULE_END] = {
 FILE *vcd_fd = NULL;
 static inline unsigned long long int vcd_get_time(void);
 
-#if defined(ENABLE_USE_CPU_EXECUTION_TIME)
 struct timespec     g_time_start;
-#elif defined(ENABLE_RTAI_CLOCK)
-RTIME start;
-#endif
 
-
-#if defined(ENABLE_VCD_FIFO)
-
-# define VCD_POLL_DELAY         (500)           // Poll delay in micro-seconds
-# define VCD_MAX_WAIT_DELAY     (200 * 1000)    // Maximum data ready wait delay in micro-seconds
-# define VCD_FIFO_NB_ELEMENTS   (1 << 24)       // Must be a power of 2
-# define VCD_FIFO_MASK          (VCD_FIFO_NB_ELEMENTS - 1)
-
-typedef struct vcd_queue_user_data_s {
-  uint32_t log_id;
-  vcd_signal_dumper_modules module;
-  union data_u {
-    struct function_s {
-      vcd_signal_dump_functions function_name;
-      vcd_signal_dump_in_out    in_out;
-    } function;
-    struct variable_s {
-      vcd_signal_dump_variables variable_name;
-      unsigned long value;
-    } variable;
-  } data;
-
-  long long unsigned int time;
-} vcd_queue_user_data_t;
-
-typedef struct vcd_fifo_s {
-  vcd_queue_user_data_t user_data[VCD_FIFO_NB_ELEMENTS];
-
-  volatile uint32_t write_index;
-  volatile uint32_t read_index;
-} vcd_fifo_t;
-
-vcd_fifo_t vcd_fifo;
-
-pthread_t vcd_dumper_thread;
-#endif
 
 #define BYTE_SIZE   8
 #define NIBBLE_SIZE 4
@@ -486,101 +440,6 @@ static void uint64_to_binary(uint64_t value, char *binary)
   binary[0] = '\0';
 }
 
-#if defined(ENABLE_VCD_FIFO)
-inline static uint32_t vcd_get_write_index(void)
-{
-  uint32_t write_index;
-  uint32_t read_index;
-
-  /* Get current write index and increment it (atomic operation) */
-  write_index = __sync_fetch_and_add(&vcd_fifo.write_index, 1);
-  /* Wrap index */
-  write_index &= VCD_FIFO_MASK;
-
-  /* Check FIFO overflow (increase VCD_FIFO_NB_ELEMENTS if this assert is triggered) */
-  DevCheck((read_index = vcd_fifo.read_index, ((write_index + 1) & VCD_FIFO_MASK) != read_index), write_index, read_index, VCD_FIFO_NB_ELEMENTS);
-
-  return write_index;
-}
-
-void *vcd_dumper_thread_rt(void *args)
-{
-  vcd_queue_user_data_t *data;
-  char binary_string[(sizeof (uint64_t) * BYTE_SIZE) + 1];
-  struct sched_param sched_param;
-  uint32_t data_ready_wait;
-
-# if defined(ENABLE_ITTI)
-  signal_mask();
-# endif
-
-  sched_param.sched_priority = sched_get_priority_min(SCHED_FIFO) + 1;
-  sched_setscheduler(0, SCHED_FIFO, &sched_param);
-
-  while(1) {
-    if (vcd_fifo.read_index == (vcd_fifo.write_index & VCD_FIFO_MASK)) {
-      /* No element -> sleep a while */
-      usleep(VCD_POLL_DELAY);
-    } else {
-      data = &vcd_fifo.user_data[vcd_fifo.read_index];
-      data_ready_wait = 0;
-
-      while (data->module == VCD_SIGNAL_DUMPER_MODULE_FREE) {
-        /* Check wait delay (increase VCD_MAX_WAIT_DELAY if this assert is triggered and that no thread is locked) */
-        DevCheck(data_ready_wait < VCD_MAX_WAIT_DELAY, data_ready_wait, VCD_MAX_WAIT_DELAY, 0);
-
-        /* data is not yet ready, wait for it to be completed */
-        data_ready_wait += VCD_POLL_DELAY;
-        usleep(VCD_POLL_DELAY);
-      }
-
-      switch (data->module) {
-      case VCD_SIGNAL_DUMPER_MODULE_VARIABLES:
-        if (vcd_fd != NULL) {
-          int variable_name;
-          variable_name = (int)data->data.variable.variable_name;
-          fprintf(vcd_fd, "#%llu\n", data->time);
-          /* Set variable to value */
-          uint64_to_binary(data->data.variable.value, binary_string);
-          fprintf(vcd_fd, "b%s %s_w\n", binary_string,
-                  eurecomVariablesNames[variable_name]);
-        }
-
-        break;
-
-      case VCD_SIGNAL_DUMPER_MODULE_FUNCTIONS:
-        if (vcd_fd != NULL) {
-          int function_name;
-
-          function_name = (int)data->data.function.function_name;
-          fprintf(vcd_fd, "#%llu\n", data->time);
-
-          /* Check if we are entering or leaving the function ( 0 = leaving, 1 = entering) */
-          if (data->data.function.in_out == VCD_FUNCTION_IN)
-            /* Set event to 1 */
-            fprintf(vcd_fd, "1%s_w\n", eurecomFunctionsNames[function_name]);
-          else
-            fprintf(vcd_fd, "0%s_w\n", eurecomFunctionsNames[function_name]);
-
-          fflush(vcd_fd);
-        }
-
-        break;
-
-      default:
-        DevParam(data->module, 0, 0);
-        break;
-      }
-
-      data->module = VCD_SIGNAL_DUMPER_MODULE_FREE;
-      vcd_fifo.read_index = (vcd_fifo.read_index + 1) & VCD_FIFO_MASK;
-    }
-  }
-
-  return NULL;
-}
-#endif
-
 void vcd_signal_dumper_init(char *filename)
 {
   if (ouput_vcd) {
@@ -591,51 +450,28 @@ void vcd_signal_dumper_init(char *filename)
       return;
     }
 
-#if defined(ENABLE_USE_CPU_EXECUTION_TIME)
     clock_gettime(CLOCK_MONOTONIC, &g_time_start);
-#elif defined(ENABLE_RTAI_CLOCK)
-    start=rt_get_time_ns();
-#endif
 
     vcd_signal_dumper_create_header();
 
-#if defined(ENABLE_VCD_FIFO)
-    vcd_fifo.write_index = 0;
-    vcd_fifo.read_index = 0;
-
-    fprintf(stderr, "[VCD] Creating dumper thread\n");
-
-    if (pthread_create(&vcd_dumper_thread, NULL, vcd_dumper_thread_rt, NULL) < 0) {
-      fprintf(stderr, "vcd_signal_dumper_init: Failed to create thread: %s\n",
-              strerror(errno));
-      ouput_vcd = 0;
-      return;
-    }
-
-#endif
   }
 }
 
 void vcd_signal_dumper_close(void)
 {
   if (ouput_vcd) {
-#if defined(ENABLE_VCD_FIFO)
-
-#else
 
     if (vcd_fd != NULL) {
       fclose(vcd_fd);
       vcd_fd = NULL;
     }
 
-#endif
   }
 }
 
 static inline void vcd_signal_dumper_print_time_since_start(void)
 {
   if (vcd_fd != NULL) {
-#if defined(ENABLE_USE_CPU_EXECUTION_TIME)
     struct timespec time;
     long long unsigned int nanosecondsSinceStart;
     long long unsigned int secondsSinceStart;
@@ -647,25 +483,17 @@ static inline void vcd_signal_dumper_print_time_since_start(void)
     secondsSinceStart     = (long long unsigned int)time.tv_sec - (long long unsigned int)g_time_start.tv_sec;
     /* Write time in nanoseconds */
     fprintf(vcd_fd, "#%llu\n", nanosecondsSinceStart + (secondsSinceStart * 1000000000UL));
-#elif defined(ENABLE_RTAI_CLOCK)
-    /* Write time in nanoseconds */
-    fprintf(vcd_fd, "#%llu\n",rt_get_time_ns()-start);
-#endif
   }
 }
 
 static inline unsigned long long int vcd_get_time(void)
 {
-#if defined(ENABLE_USE_CPU_EXECUTION_TIME)
   struct timespec time;
 
   clock_gettime(CLOCK_MONOTONIC, &time);
 
   return (long long unsigned int)((time.tv_nsec - g_time_start.tv_nsec)) +
          ((long long unsigned int)time.tv_sec - (long long unsigned int)g_time_start.tv_sec) * 1000000000UL;
-#elif defined(ENABLE_RTAI_CLOCK)
-  return rt_get_time_ns() - start;
-#endif
 }
 
 void vcd_signal_dumper_create_header(void)
@@ -748,14 +576,6 @@ void vcd_signal_dumper_dump_variable_by_name(vcd_signal_dump_variables variable_
            variable_name, VCD_SIGNAL_DUMPER_VARIABLES_END, 0);
 
   if (ouput_vcd) {
-#if defined(ENABLE_VCD_FIFO)
-    uint32_t write_index = vcd_get_write_index();
-
-    vcd_fifo.user_data[write_index].time = vcd_get_time();
-    vcd_fifo.user_data[write_index].data.variable.variable_name = variable_name;
-    vcd_fifo.user_data[write_index].data.variable.value = value;
-    vcd_fifo.user_data[write_index].module = VCD_SIGNAL_DUMPER_MODULE_VARIABLES; // Set when all other fields are set to validate the user_data
-#else
     char binary_string[(sizeof (uint64_t) * BYTE_SIZE) + 1];
 
     if (vcd_fd != NULL) {
@@ -767,7 +587,6 @@ void vcd_signal_dumper_dump_variable_by_name(vcd_signal_dump_variables variable_
       //fflush(vcd_fd);
     }
 
-#endif
   }
 }
 
@@ -778,14 +597,6 @@ void vcd_signal_dumper_dump_function_by_name(vcd_signal_dump_functions  function
            function_name, VCD_SIGNAL_DUMPER_FUNCTIONS_END, 0);
 
   if (ouput_vcd) {
-#if defined(ENABLE_VCD_FIFO)
-    uint32_t write_index = vcd_get_write_index();
-
-    vcd_fifo.user_data[write_index].time = vcd_get_time();
-    vcd_fifo.user_data[write_index].data.function.function_name = function_name;
-    vcd_fifo.user_data[write_index].data.function.in_out = in_out;
-    vcd_fifo.user_data[write_index].module = VCD_SIGNAL_DUMPER_MODULE_FUNCTIONS; // Set when all other fields are set to validate the user_data
-#else
 
     if (vcd_fd != NULL) {
       vcd_signal_dumper_print_time_since_start();
@@ -800,7 +611,6 @@ void vcd_signal_dumper_dump_function_by_name(vcd_signal_dump_functions  function
       //fflush(vcd_fd);
     }
 
-#endif
   }
 }
 

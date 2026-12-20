@@ -52,9 +52,7 @@
 //#include "LAYER2/MAC/pre_processor.c"
 #include "pdcp.h"
 
-#if defined(ENABLE_ITTI)
 # include "intertask_interface.h"
-#endif
 
 #define ENABLE_MAC_PAYLOAD_DEBUG
 #define DEBUG_eNB_SCHEDULER 1
@@ -133,34 +131,6 @@ uint8_t find_active_UEs(module_id_t module_idP,int CC_id){
 }
 */
 
-
-#ifdef CBA
-/*
-uint8_t find_num_active_UEs_in_cbagroup(module_id_t module_idP, int CC_id,unsigned char group_id){
-
-  module_id_t    UE_id;
-  rnti_t    rnti;
-  unsigned char nb_ue_in_pusch=0;
-  LTE_eNB_UE_stats* eNB_UE_stats;
-
-  for (UE_id=group_id;UE_id<NUMBER_OF_UE_MAX;UE_id+=eNB_mac_inst[module_idP].common_channels[CC_id].num_active_cba_groups) {
-
-      if (((rnti=eNB_mac_inst[module_idP][CC_id].UE_template[UE_id].rnti) !=0) &&
-          (eNB_mac_inst[module_idP][CC_id].UE_template[UE_id].ul_active==TRUE)    &&
-          (mac_get_rrc_status(module_idP,1,UE_id) > RRC_CONNECTED)){
-  //  && (UE_is_to_be_scheduled(module_idP,UE_id)))
-  // check at the phy enb_ue state for this rnti
-  if ((eNB_UE_stats= mac_xface->get_eNB_UE_stats(module_idP,CC_id,rnti)) != NULL){
-    if ((eNB_UE_stats->mode == PUSCH) && (UE_is_to_be_scheduled(module_idP,UE_id) == 0)){
-      nb_ue_in_pusch++;
-    }
-  }
-      }
-  }
-  return(nb_ue_in_pusch);
-}
-*/
-#endif
 
 void dump_ue_list(UE_list_t *listP, int ul_flag)
 {

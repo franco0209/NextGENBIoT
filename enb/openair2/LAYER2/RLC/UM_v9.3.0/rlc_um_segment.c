@@ -25,9 +25,7 @@
 #include "platform_types.h"
 #include "platform_constants.h"
 //-----------------------------------------------------------------------------
-#if USER_MODE
 #include <assert.h>
-#endif
 #include "assertions.h"
 #include "msc.h"
 #include "list.h"
@@ -68,11 +66,6 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
   unsigned int       max_li_overhead;
 
   if (nb_bytes_to_transmit < 3) {
-#if TRACE_RLC_UM_SEGMENT
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" NO SEGMENTATION nb_bytes to transmit = %d\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-          nb_bytes_to_transmit);
-#endif
     return;
   }
 
@@ -84,13 +77,6 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
 
   while ((list_get_head(&rlc_pP->input_sdus)) && (nb_bytes_to_transmit > 0)) {
 
-#if TRACE_RLC_UM_SEGMENT
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" nb_bytes_to_transmit %d BO %d\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-          nb_bytes_to_transmit,
-          rlc_pP->buffer_occupancy);
-#endif
-
     // pdu_p management
     if (!pdu_mem_p) {
       if (rlc_pP->input_sdus.nb_elements <= 1) {
@@ -101,34 +87,15 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
 
       if  (nb_bytes_to_transmit >= (rlc_pP->buffer_occupancy + rlc_pP->tx_header_min_length_in_bytes + max_li_overhead)) {
         data_pdu_size = rlc_pP->buffer_occupancy + rlc_pP->tx_header_min_length_in_bytes + max_li_overhead;
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" alloc PDU size %d bytes to contain not all bytes requested by MAC but all BO of RLC@1\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              data_pdu_size);
-#endif
       } else {
         data_pdu_size = nb_bytes_to_transmit;
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" alloc PDU size %d bytes to contain all bytes requested by MAC@1\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              data_pdu_size);
-#endif
       }
 
       if (!(pdu_mem_p = get_free_mem_block (data_pdu_size + sizeof(struct mac_tb_req), __func__))) {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_E(RLC, PROTOCOL_RLC_UM_CTXT_FMT" ERROR COULD NOT GET NEW PDU, EXIT\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP));
-#endif
         RLC_UM_MUTEX_UNLOCK(&rlc_pP->lock_input_sdus);
         return;
       }
 
-#if TRACE_RLC_UM_SEGMENT
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" get new PDU %d bytes\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-            data_pdu_size);
-#endif
       pdu_remaining_size = data_pdu_size - 2;
       pdu_p        = (rlc_um_pdu_sn_10_t*) (&pdu_mem_p->data[sizeof(struct mac_tb_req)]);
       pdu_tb_req_p = (struct mac_tb_req*) (pdu_mem_p->data);
@@ -183,13 +150,6 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
         test_remaining_num_li_to_substract = 1;
         test_li_length_in_bytes = test_li_length_in_bytes ^ 3;
       } else {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" sdu_mngt_p->sdu_remaining_size=%d test_pdu_remaining_size=%d test_li_length_in_bytes=%d\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              sdu_mngt_p->sdu_remaining_size,
-              test_pdu_remaining_size,
-              test_li_length_in_bytes ^ 3);
-#endif
         // reduce the size of the PDU
         continue_fill_pdu_with_sdu = 0;
         num_fill_sdu += 1;
@@ -211,12 +171,6 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
     //----------------------------------------
     // Do the real filling of the pdu_p
     //----------------------------------------
-#if TRACE_RLC_UM_SEGMENT
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" data shift %d Bytes num_li %d\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-          ((test_num_li*3) +1) >> 1,
-          test_num_li);
-#endif
 
     data = ((char*)(&pdu_p->data[((test_num_li*3) +1) >> 1]));
     e_li_p = (rlc_um_e_li_t*)(pdu_p->data);
@@ -238,39 +192,12 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
       sdu_mngt_p = ((struct rlc_um_tx_sdu_management *) (sdu_in_buffer->data));
 
       if (sdu_mngt_p->sdu_segmented_size == 0) {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" GET NEW SDU %p AVAILABLE SIZE %d Bytes\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              sdu_mngt_p,
-              sdu_mngt_p->sdu_remaining_size);
-#endif
       } else {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" GET AGAIN SDU %p REMAINING AVAILABLE SIZE %d Bytes / %d Bytes \n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              sdu_mngt_p,
-              sdu_mngt_p->sdu_remaining_size,
-              sdu_mngt_p->sdu_size);
-#endif
       }
 
       data_sdu_p = (char *) &(sdu_in_buffer->data[sizeof (struct rlc_um_tx_sdu_management) + sdu_mngt_p->sdu_segmented_size]);
 
       if (sdu_mngt_p->sdu_remaining_size > pdu_remaining_size) {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" Filling all remaining PDU with %d bytes\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              pdu_remaining_size);
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" pdu_mem_p %p pdu_mem_p->data %p pdu_p %p pdu_p->data %p data %p data_sdu_p %p pdu_remaining_size %d\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              pdu_mem_p,
-              pdu_mem_p->data,
-              pdu_p,
-              pdu_p->data,
-              data,
-              data_sdu_p,
-              pdu_remaining_size);
-#endif
 
         memcpy(data, data_sdu_p, pdu_remaining_size);
         sdu_mngt_p->sdu_remaining_size = sdu_mngt_p->sdu_remaining_size - pdu_remaining_size;
@@ -281,11 +208,6 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
         continue_fill_pdu_with_sdu = 0;
         pdu_remaining_size = 0;
       } else if (sdu_mngt_p->sdu_remaining_size == pdu_remaining_size) {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" Exactly Filling remaining PDU with %d remaining bytes of SDU\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              pdu_remaining_size);
-#endif
         memcpy(data, data_sdu_p, pdu_remaining_size);
 
         // free SDU
@@ -301,11 +223,6 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
         continue_fill_pdu_with_sdu = 0;
         pdu_remaining_size = 0;
       } else if ((sdu_mngt_p->sdu_remaining_size + (li_length_in_bytes ^ 3)) < pdu_remaining_size ) {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" Filling  PDU with %d all remaining bytes of SDU\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              sdu_mngt_p->sdu_remaining_size);
-#endif
         memcpy(data, data_sdu_p, sdu_mngt_p->sdu_remaining_size);
         data = &data[sdu_mngt_p->sdu_remaining_size];
         li_length_in_bytes = li_length_in_bytes ^ 3;
@@ -323,14 +240,6 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
           //e_li_p->li1 = sdu_mngt_p->sdu_remaining_size;
           e_li_p->b1 = e_li_p->b1 | (sdu_mngt_p->sdu_remaining_size >> 4);
           e_li_p->b2 = sdu_mngt_p->sdu_remaining_size << 4;
-#if TRACE_RLC_UM_SEGMENT
-          LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" set e_li_p->b1=%02X set e_li_p->b2=%02X fill_num_li=%d test_num_li=%d\n",
-                PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-                e_li_p->b1,
-                e_li_p->b2,
-                fill_num_li,
-                test_num_li);
-#endif
         } else {
           if (fill_num_li != test_num_li) {
             //e_li_p->e2  = 1;
@@ -340,14 +249,6 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
           //e_li_p->li2 = sdu_mngt_p->sdu_remaining_size;
           e_li_p->b2 = e_li_p->b2 | (sdu_mngt_p->sdu_remaining_size >> 8);
           e_li_p->b3 = sdu_mngt_p->sdu_remaining_size & 0xFF;
-#if TRACE_RLC_UM_SEGMENT
-          LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" set e_li_p->b2=%02X set e_li_p->b3=%02X fill_num_li=%d test_num_li=%d\n",
-                PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-                e_li_p->b2,
-                e_li_p->b3,
-                fill_num_li,
-                test_num_li);
-#endif
           e_li_p++;
         }
 
@@ -361,17 +262,7 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
         sdu_mngt_p    = NULL;
 
       } else {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" Filling  PDU with %d all remaining bytes of SDU and reduce TB size by %d bytes\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              sdu_mngt_p->sdu_remaining_size,
-              pdu_remaining_size - sdu_mngt_p->sdu_remaining_size);
-#endif
-#if USER_MODE
-#if !EXMIMO
         assert(1!=1);
-#endif
-#endif
         memcpy(data, data_sdu_p, sdu_mngt_p->sdu_remaining_size);
         // reduce the size of the PDU
         continue_fill_pdu_with_sdu = 0;
@@ -412,9 +303,6 @@ rlc_um_segment_10 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP
     pdu_tb_req_p->data_ptr        = (unsigned char*)pdu_p;
     pdu_tb_req_p->tb_size = data_pdu_size - pdu_remaining_size;
     list_add_tail_eurecom (pdu_mem_p, &rlc_pP->pdus_to_mac_layer);
-#if TRACE_RLC_PAYLOAD
-    rlc_util_print_hex_octets(RLC, pdu_mem_p->data, data_pdu_size);
-#endif
     AssertFatal( pdu_tb_req_p->tb_size > 0 , "SEGMENT10: FINAL RLC UM PDU LENGTH %d", pdu_tb_req_p->tb_size);
     pdu_p = NULL;
     pdu_mem_p = NULL;
@@ -458,11 +346,6 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
   unsigned int       max_li_overhead                     = 0;
 
   if (nb_bytes_to_transmit < 2) {
-#if TRACE_RLC_UM_SEGMENT
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" NO SEGMENTATION5 nb_bytes to transmit = %d\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-          nb_bytes_to_transmit);
-#endif
     return;
   }
 
@@ -472,12 +355,6 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
   RLC_UM_MUTEX_LOCK(&rlc_pP->lock_input_sdus, ctxt_pP, rlc_pP);
 
   while ((list_get_head(&rlc_pP->input_sdus)) && (nb_bytes_to_transmit > 0)) {
-#if TRACE_RLC_UM_SEGMENT
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT"nb_bytes_to_transmit %d BO %d\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-          nb_bytes_to_transmit,
-          rlc_pP->buffer_occupancy);
-#endif
 
     // pdu_p management
     if (!pdu_mem_p) {
@@ -489,34 +366,15 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
 
       if  (nb_bytes_to_transmit >= (rlc_pP->buffer_occupancy + rlc_pP->tx_header_min_length_in_bytes + max_li_overhead)) {
         data_pdu_size = rlc_pP->buffer_occupancy + rlc_pP->tx_header_min_length_in_bytes + max_li_overhead;
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" alloc PDU size %d bytes to contain not all bytes requested by MAC but all BO of RLC@1\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              data_pdu_size);
-#endif
       } else {
         data_pdu_size = nb_bytes_to_transmit;
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" alloc PDU size %d bytes to contain all bytes requested by MAC@1\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              data_pdu_size);
-#endif
       }
 
       if (!(pdu_mem_p = get_free_mem_block (data_pdu_size + sizeof(struct mac_tb_req), __func__))) {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_E(RLC, PROTOCOL_RLC_UM_CTXT_FMT" ERROR COULD NOT GET NEW PDU, EXIT\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP));
-#endif
         RLC_UM_MUTEX_UNLOCK(&rlc_pP->lock_input_sdus);
         return;
       }
 
-#if TRACE_RLC_UM_SEGMENT
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" get new PDU %d bytes\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-            data_pdu_size);
-#endif
       pdu_remaining_size = data_pdu_size - 1;
       pdu_p        = (rlc_um_pdu_sn_5_t*) (&pdu_mem_p->data[sizeof(struct mac_tb_req)]);
       pdu_tb_req_p = (struct mac_tb_req*) (pdu_mem_p->data);
@@ -572,13 +430,6 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
         test_remaining_num_li_to_substract = 1;
         test_li_length_in_bytes = test_li_length_in_bytes ^ 3;
       } else {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" sdu_mngt_p->sdu_remaining_size=%d test_pdu_remaining_size=%d test_li_length_in_bytes=%d\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              sdu_mngt_p->sdu_remaining_size,
-              test_pdu_remaining_size,
-              test_li_length_in_bytes ^ 3);
-#endif
         // reduce the size of the PDU
         continue_fill_pdu_with_sdu = 0;
         num_fill_sdu += 1;
@@ -601,12 +452,6 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
     //----------------------------------------
     // Do the real filling of the pdu_p
     //----------------------------------------
-#if TRACE_RLC_UM_SEGMENT
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" data shift %d Bytes num_li %d\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-          ((test_num_li*3) +1) >> 1,
-          test_num_li);
-#endif
 
     data = ((char*)(&pdu_p->data[((test_num_li*3) +1) >> 1]));
     e_li_p = (rlc_um_e_li_t*)(pdu_p->data);
@@ -628,38 +473,12 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
       sdu_mngt_p = ((struct rlc_um_tx_sdu_management *) (sdu_in_buffer->data));
 
       if (sdu_mngt_p->sdu_segmented_size == 0) {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" GET NEW SDU %p AVAILABLE SIZE %d Bytes\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              sdu_mngt_p,
-              sdu_mngt_p->sdu_remaining_size);
-#endif
       } else {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" GET AGAIN SDU %p REMAINING AVAILABLE SIZE %d Bytes / %d Bytes \n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              sdu_mngt_p,
-              sdu_mngt_p->sdu_remaining_size,
-              sdu_mngt_p->sdu_size);
-#endif
       }
 
       data_sdu_p = (char*) &(sdu_in_buffer->data[sizeof (struct rlc_um_tx_sdu_management) + sdu_mngt_p->sdu_segmented_size]);
 
       if (sdu_mngt_p->sdu_remaining_size > pdu_remaining_size) {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" Filling all remaining PDU with %d bytes\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              pdu_remaining_size);
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" pdu_mem_p %p pdu_p %p pdu_p->data %p data %p data_sdu_p %p pdu_remaining_size %d\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              pdu_mem_p,
-              pdu_p,
-              pdu_p->data,
-              data,
-              data_sdu_p,
-              pdu_remaining_size);
-#endif
 
         memcpy(data, data_sdu_p, pdu_remaining_size);
         sdu_mngt_p->sdu_remaining_size = sdu_mngt_p->sdu_remaining_size - pdu_remaining_size;
@@ -670,11 +489,6 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
         continue_fill_pdu_with_sdu = 0;
         pdu_remaining_size = 0;
       } else if (sdu_mngt_p->sdu_remaining_size == pdu_remaining_size) {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" Exactly Filling remaining PDU with %d remaining bytes of SDU\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              pdu_remaining_size);
-#endif
         memcpy(data, data_sdu_p, pdu_remaining_size);
         // free SDU
         rlc_pP->buffer_occupancy -= sdu_mngt_p->sdu_remaining_size;
@@ -688,11 +502,6 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
         continue_fill_pdu_with_sdu = 0;
         pdu_remaining_size = 0;
       } else if ((sdu_mngt_p->sdu_remaining_size + (li_length_in_bytes ^ 3)) < pdu_remaining_size ) {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" Filling  PDU with %d all remaining bytes of SDU\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              sdu_mngt_p->sdu_remaining_size);
-#endif
         memcpy(data, data_sdu_p, sdu_mngt_p->sdu_remaining_size);
         data = &data[sdu_mngt_p->sdu_remaining_size];
         li_length_in_bytes = li_length_in_bytes ^ 3;
@@ -710,14 +519,6 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
           //e_li_p->li1 = sdu_mngt_p->sdu_remaining_size;
           e_li_p->b1 = e_li_p->b1 | (sdu_mngt_p->sdu_remaining_size >> 4);
           e_li_p->b2 = sdu_mngt_p->sdu_remaining_size << 4;
-#if TRACE_RLC_UM_SEGMENT
-          LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" set e_li_p->b1=%02X set e_li_p->b2=%02X fill_num_li=%d test_num_li=%d\n",
-                PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-                e_li_p->b1,
-                e_li_p->b2,
-                fill_num_li,
-                test_num_li);
-#endif
         } else {
           if (fill_num_li != test_num_li) {
             //e_li_p->e2  = 1;
@@ -727,14 +528,6 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
           //e_li_p->li2 = sdu_mngt_p->sdu_remaining_size;
           e_li_p->b2 = e_li_p->b2 | (sdu_mngt_p->sdu_remaining_size >> 8);
           e_li_p->b3 = sdu_mngt_p->sdu_remaining_size & 0xFF;
-#if TRACE_RLC_UM_SEGMENT
-          LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" set e_li_p->b2=%02X set e_li_p->b3=%02X fill_num_li=%d test_num_li=%d\n",
-                PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-                e_li_p->b2,
-                e_li_p->b3,
-                fill_num_li,
-                test_num_li);
-#endif
           e_li_p++;
         }
 
@@ -748,15 +541,7 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
         sdu_mngt_p    = NULL;
 
       } else {
-#if TRACE_RLC_UM_SEGMENT
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" Filling  PDU with %d all remaining bytes of SDU and reduce TB size by %d bytes\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP),
-              sdu_mngt_p->sdu_remaining_size,
-              pdu_remaining_size - sdu_mngt_p->sdu_remaining_size);
-#endif
-#if USER_MODE
         assert(1!=1);
-#endif
         memcpy(data, data_sdu_p, sdu_mngt_p->sdu_remaining_size);
         // reduce the size of the PDU
         continue_fill_pdu_with_sdu = 0;
@@ -795,9 +580,6 @@ rlc_um_segment_5 (const protocol_ctxt_t* const ctxt_pP, rlc_um_entity_t *rlc_pP)
     pdu_tb_req_p->data_ptr        = (unsigned char*)pdu_p;
     pdu_tb_req_p->tb_size         = data_pdu_size - pdu_remaining_size;
     list_add_tail_eurecom (pdu_mem_p, &rlc_pP->pdus_to_mac_layer);
-#if TRACE_RLC_PAYLOAD
-    rlc_util_print_hex_octets(RLC, (unsigned char*)pdu_mem_p->data, data_pdu_size);
-#endif
     AssertFatal( pdu_tb_req_p->tb_size > 0 , "SEGMENT5: FINAL RLC UM PDU LENGTH %d", pdu_tb_req_p->tb_size);
 
     pdu_p = NULL;

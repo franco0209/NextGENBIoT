@@ -73,9 +73,7 @@
 #        include "RLC-Config.h"
 //#        include "rlc_am_test.h"
 
-#ifdef USER_MODE
 //#        include "rlc_am_very_simple_test.h"
-#endif
 
 
 #define PROTOCOL_RLC_AM_CTXT_FMT PROTOCOL_CTXT_FMT"[%s %02u]"
@@ -90,7 +88,6 @@
           rLC_Pp->rb_id
 
 
-#if defined(TRACE_RLC_MUTEX)
 #define RLC_AM_MUTEX_LOCK(mUTEX, cTXT, rLC) \
 	do {\
       int pmtl_rc = pthread_mutex_trylock(mUTEX);\
@@ -109,9 +106,6 @@
         }\
       }\
 	} while (0);
-#else
-#define RLC_AM_MUTEX_LOCK(mUTEX, cTXT, rLC) pthread_mutex_lock(mUTEX)
-#endif
 
 #define RLC_AM_MUTEX_UNLOCK(mUTEX) pthread_mutex_unlock(mUTEX)
 

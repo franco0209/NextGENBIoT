@@ -27,7 +27,6 @@
  * \email: lionel.gauthier@eurecom.fr
  */
 
-#if defined(ENABLE_USE_MME)
 # include "defs.h"
 # include "extern.h"
 # include "RRC/LITE/MESSAGES/asn1_msg.h"
@@ -35,10 +34,8 @@
 # include "rrc_eNB_UE_context.h"
 # include "msc.h"
 
-# if defined(ENABLE_ITTI)
 #   include "asn1_conversions.h"
 #   include "intertask_interface.h"
-# endif
 
 int
 rrc_eNB_process_GTPV1U_CREATE_TUNNEL_RESP(
@@ -90,4 +87,3 @@ rrc_eNB_process_GTPV1U_CREATE_TUNNEL_RESP(
     return -1;
   }
 }
-#endif

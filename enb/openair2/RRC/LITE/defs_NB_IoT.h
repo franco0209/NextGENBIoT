@@ -31,11 +31,9 @@
 #define __OPENAIR_RRC_DEFS_NB_IOT_H__
 
 
-#ifdef USER_MODE
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#endif
 
 #include "collection/tree.h"
 #include "rrc_types_NB_IoT.h"
@@ -48,9 +46,6 @@
 //#include "LAYER2/MAC/defs.h"
 
 //#include "COMMON/openair_defs.h"
-#ifndef USER_MODE
-#include <rtai.h>
-#endif
 
 
 //-----NB-IoT #include files-------
@@ -70,25 +65,14 @@
 #include "UE-Capability-NB-r13.h" //equivalent of UE-EUTRA-Capability.h
 //-------------------
 
-#if defined(ENABLE_ITTI)
 # include "intertask_interface.h"
-#endif
 
 /* TODO: be sure this include is correct.
  * It solves a problem of compilation of the RRH GW,
  * issue #186.
  */
-#if !defined(ENABLE_ITTI)
-# include "as_message.h"
-#endif
 
-#if defined(ENABLE_USE_MME)
 # include "commonDef.h"
-#endif
-
-#if ENABLE_RAL
-# include "collection/hashtable/obj_hashtable.h"
-#endif
 
 
 
@@ -129,9 +113,7 @@ typedef struct UE_RRC_INFO_NB_IoT_s {
   uint8_t SIB1systemInfoValueTag;
   uint32_t SIStatus;
   uint32_t SIcnt;
-#if defined(Rel10) || defined(Rel14)
   uint8_t MCCHStatus[8]; // MAX_MBSFN_AREA
-#endif
   uint8_t SIwindowsize; //!< Corresponds to the SIB1 si-WindowLength parameter. The unit is ms. Possible values are (final): 1,2,5,10,15,20,40
   uint8_t handoverTarget;
   //HO_STATE_t ho_state;
@@ -278,10 +260,8 @@ typedef struct eNB_RRC_UE_NB_IoT_s {
   SRB_INFO_TABLE_ENTRY_NB_IoT               Srb1;
   SRB_INFO_TABLE_ENTRY_NB_IoT               Srb1bis;
 
-#if defined(ENABLE_SECURITY)
   /* KeNB as derived from KASME received from EPC */
   uint8_t kenb[32];
-#endif
 
   /* Used integrity/ciphering algorithms--> maintained the same for NB-IoT */
   e_CipheringAlgorithm_r12     ciphering_algorithm; //Specs. TS 36.331 V14.1.0 pag 432 Change position of chipering enumerative w.r.t previous version
@@ -487,11 +467,9 @@ typedef struct OAI_UECapability_NB_IoT_s {
 typedef struct UE_RRC_INST_NB_IoT_s {
   Rrc_State_NB_IoT_t     RrcState;
   Rrc_Sub_State_NB_IoT_t RrcSubState;
-# if defined(ENABLE_USE_MME)
   plmn_t          plmnID;
   Byte_t          rat;
   as_nas_info_t   initialNasMsg;
-# endif
   OAI_UECapability_NB_IoT_t *UECap;
   uint8_t *UECapability;
   uint8_t UECapability_size;

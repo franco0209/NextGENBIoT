@@ -23,9 +23,7 @@
 #define RLC_AM_REASSEMBLY_C 1
 #include "platform_types.h"
 //-----------------------------------------------------------------------------
-#if ENABLE_ITTI
 # include "intertask_interface.h"
-#endif
 #include "assertions.h"
 #include "rlc.h"
 #include "rlc_am.h"
@@ -61,20 +59,12 @@ rlc_am_reassembly (
     } else {
       LOG_E(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[REASSEMBLY PAYLOAD] ERROR  SDU SIZE OVERFLOW SDU GARBAGED\n",
             PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP));
-#if STOP_ON_IP_TRAFFIC_OVERLOAD
-      AssertFatal(0, PROTOCOL_RLC_AM_CTXT_FMT" RLC_AM_DATA_IND, SDU SIZE OVERFLOW SDU GARBAGED\n",
-                  PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP));
-#endif
       // erase  SDU
       rlc_pP->output_sdu_size_to_write = 0;
     }
   } else {
     LOG_E(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[REASSEMBLY PAYLOAD] ERROR  OUTPUT SDU IS NULL\n",
           PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP));
-#if STOP_ON_IP_TRAFFIC_OVERLOAD
-    AssertFatal(0, PROTOCOL_RLC_AM_CTXT_FMT" RLC_AM_DATA_IND, SDU DROPPED, OUT OF MEMORY\n",
-                PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP));
-#endif
   }
 }
 //-----------------------------------------------------------------------------
@@ -83,14 +73,10 @@ rlc_am_send_sdu (
   const protocol_ctxt_t* const ctxt_pP,
   rlc_am_entity_t * const      rlc_pP)
 {
-#   if TRACE_RLC_AM_PDU
   char                 message_string[7000];
   size_t               message_string_size = 0;
-#if ENABLE_ITTI
   MessageDef          *msg_p;
-#endif
   int                  octet_index, index;
-#endif
 
   if ((rlc_pP->output_sdu_in_construction)) {
     LOG_D(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[SEND_SDU] %d bytes sdu %p\n",
@@ -101,13 +87,6 @@ rlc_am_send_sdu (
     if (rlc_pP->output_sdu_size_to_write > 0) {
       rlc_pP->stat_rx_pdcp_sdu   += 1;
       rlc_pP->stat_rx_pdcp_bytes += rlc_pP->output_sdu_size_to_write;
-#if TEST_RLC_AM
-      rlc_am_v9_3_0_test_data_ind (rlc_pP->module_id,
-                                   rlc_pP->rb_id,
-                                   rlc_pP->output_sdu_size_to_write,
-                                   rlc_pP->output_sdu_in_construction);
-#else
-#   if TRACE_RLC_AM_PDU
       message_string_size += sprintf(&message_string[message_string_size], "Bearer      : %u\n", rlc_pP->rb_id);
       message_string_size += sprintf(&message_string[message_string_size], "SDU size    : %u\n", rlc_pP->output_sdu_size_to_write);
 
@@ -145,7 +124,6 @@ rlc_am_send_sdu (
 
       message_string_size += sprintf(&message_string[message_string_size], " |\n");
 
-#      if ENABLE_ITTI
       msg_p = itti_alloc_new_message_sized (ctxt_pP->enb_flag > 0 ? TASK_RLC_ENB:TASK_RLC_UE ,
                                             RLC_AM_SDU_IND,
                                             message_string_size + sizeof (IttiMsgText));
@@ -154,13 +132,6 @@ rlc_am_send_sdu (
 
       itti_send_msg_to_task(TASK_UNKNOWN, ctxt_pP->instance, msg_p);
 
-#      else
-      LOG_T(RLC, "%s", message_string);
-#      endif
-#   endif
-#if !ENABLE_ITTI
-      RLC_AM_MUTEX_UNLOCK(&rlc_pP->lock_input_sdus);
-#endif
       MSC_LOG_TX_MESSAGE(
         (ctxt_pP->enb_flag == ENB_FLAG_YES) ? MSC_RLC_ENB:MSC_RLC_UE,
         (ctxt_pP->enb_flag == ENB_FLAG_YES) ? MSC_PDCP_ENB:MSC_PDCP_UE,
@@ -178,10 +149,6 @@ rlc_am_send_sdu (
                     rlc_pP->rb_id,
                     rlc_pP->output_sdu_size_to_write,
                     rlc_pP->output_sdu_in_construction);
-#if !ENABLE_ITTI
-      RLC_AM_MUTEX_LOCK(&rlc_pP->lock_input_sdus, ctxt_pP, rlc_pP);
-#endif
-#endif
       rlc_pP->output_sdu_in_construction = NULL;
     } else {
       LOG_E(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[SEND_SDU] ERROR SIZE <= 0 ... DO NOTHING, SET SDU SIZE TO 0\n",
@@ -211,9 +178,6 @@ rlc_am_reassemble_pdu(
   LOG_D(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[REASSEMBLY PDU] TRY REASSEMBLY PDU SN=%03d\n",
         PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP),
         pdu_info->sn);
-#if TRACE_RLC_AM_RX_DECODE
-  rlc_am_display_data_pdu_infos(ctxt_pP, rlc_pP, pdu_info);
-#endif
 
   if (pdu_info->e == RLC_E_FIXED_PART_DATA_FIELD_FOLLOW) {
     switch (pdu_info->fi) {
@@ -258,11 +222,9 @@ rlc_am_reassemble_pdu(
       //}
 
       break;
-#if USER_MODE
 
     default:
       assert(0 != 0);
-#endif
     }
   } else {
     switch (pdu_info->fi) {
@@ -373,18 +335,14 @@ rlc_am_reassemble_pdu(
         // data is already ok, done by last loop above
         rlc_am_reassembly (ctxt_pP, rlc_pP, &pdu_info->payload[j], pdu_info->hidden_size);
       } else {
-#if USER_MODE
         //assert (5!=5);
-#endif
       }
 
       //rlc_pP->reassembly_missing_sn_detected = 0;
       break;
-#if USER_MODE
 
     default:
       assert(1 != 1);
-#endif
     }
   }
 

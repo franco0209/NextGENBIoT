@@ -29,21 +29,7 @@
 # @ingroup _openair2
 */
 
-#ifdef USER_MODE
 # include <inttypes.h>
-#else
-#include <linux/kernel.h>
-#include <linux/module.h>
-#include <linux/proc_fs.h>
-
-# ifndef PRIu64
-#  if __WORDSIZE == 64
-#     define PRIu64 "lu"
-#   else
-#     define PRIu64 "llu"
-#   endif
-# endif
-#endif
 
 #include "LAYER2/RLC/rlc.h"
 #include "LAYER2/MAC/defs.h"
@@ -99,11 +85,7 @@ int dump_eNB_l2_stats(char *buffer, int length)
   unsigned int  stat_timer_poll_retransmit_timed_out;
   unsigned int  stat_timer_status_prohibit_timed_out;
 
-#ifdef EXMIMO
-  number_of_cards=1;
-#else
   number_of_cards=NB_eNB_INST;
-#endif
   eNB_MAC_INST *eNB;
   UE_list_t *UE_list;
 
@@ -400,9 +382,3 @@ int dump_eNB_l2_stats(char *buffer, int length)
   return len + 1 /* SR: for trailing \0 */;
 }
 
-#ifdef PROC
-
-#ifndef USER_MODE
-static struct proc_dir_entry *proc_openair2_root;
-#endif
-#endif

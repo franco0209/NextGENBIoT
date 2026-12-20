@@ -38,17 +38,9 @@
 #include "nb_ajustes.h" /* nextGeNBIot E4b */
 #include "UTIL/OTG/otg.h"
 #include "UTIL/OTG/otg_externs.h"
-#if defined(OAI_EMU)
-# include "OCG.h"
-# include "OCG_extern.h"
-#endif
-#if defined(ENABLE_ITTI)
 # include "intertask_interface.h"
-# if defined(ENABLE_USE_MME)
 #   include "s1ap_eNB.h"
 #   include "sctp_eNB_task.h"
-# endif
-#endif
 #include "sctp_default_values.h"
 #include "SystemInformationBlockType2.h"
 #include "LAYER2/MAC/extern.h"
@@ -223,9 +215,6 @@ static void nb_ajustes_leer(config_t *cfg)
 #define ENB_CONFIG_STRING_PUCCH_DELTA_SHIFT                         "pucch_delta_shift"
 #define ENB_CONFIG_STRING_PUCCH_NRB_CQI                                 "pucch_nRB_CQI"
 #define ENB_CONFIG_STRING_PUCCH_NCS_AN                                  "pucch_nCS_AN"
-#if !defined(Rel10) && !defined(Rel14)
-#define ENB_CONFIG_STRING_PUCCH_N1_AN                                 "pucch_n1_AN"
-#endif
 #define ENB_CONFIG_STRING_PDSCH_RS_EPRE                                 "pdsch_referenceSignalPower"
 #define ENB_CONFIG_STRING_PDSCH_PB                                  "pdsch_p_b"
 #define ENB_CONFIG_STRING_PUSCH_N_SB                                  "pusch_n_SB"
@@ -492,16 +481,10 @@ static int enb_check_band_frequencies(char* lib_config_file_name_pP,
   return errors;
 }
 
-#if defined(ENABLE_ITTI) && defined(ENABLE_USE_MME)
 extern int asn_debug;
 extern int asn1_xer_print;
-#endif
 
-#ifdef LIBCONFIG_LONG
-#define libconfig_int long
-#else
 #define libconfig_int int
-#endif
 const Enb_properties_array_t *enb_config_init(char* lib_config_file_name_pP)
 {
   config_t          cfg;
@@ -561,9 +544,6 @@ const Enb_properties_array_t *enb_config_init(char* lib_config_file_name_pP)
   libconfig_int     pucch_delta_shift             = 0;
   libconfig_int     pucch_nRB_CQI                 = 0;
   libconfig_int     pucch_nCS_AN                  = 0;
-#if !defined(Rel10) && !defined(Rel14)
-  libconfig_int     pucch_n1_AN                   = 0;
-#endif
   libconfig_int     pdsch_referenceSignalPower    = 0;
   libconfig_int     pdsch_p_b                     = 0;
   libconfig_int     pusch_n_SB                    = 0;
@@ -748,8 +728,6 @@ const Enb_properties_array_t *enb_config_init(char* lib_config_file_name_pP)
     AssertFatal (0, "No eNB configuration file provided!\n");
   }
 
-#if defined(ENABLE_ITTI) && defined(ENABLE_USE_MME)
-
   if (  (config_lookup_string( &cfg, ENB_CONFIG_STRING_ASN1_VERBOSITY, (const char **)&astring) )) {
     if (strcasecmp(astring , ENB_CONFIG_STRING_ASN1_VERBOSITY_NONE) == 0) {
       asn_debug      = 0;
@@ -766,7 +744,6 @@ const Enb_properties_array_t *enb_config_init(char* lib_config_file_name_pP)
     }
   }
 
-#endif
   // Get list of active eNBs, (only these will be configured)
   setting = config_lookup(&cfg, ENB_CONFIG_STRING_ACTIVE_ENBS);
 
@@ -799,14 +776,10 @@ const Enb_properties_array_t *enb_config_init(char* lib_config_file_name_pP)
 
       if (! config_setting_lookup_int(setting_enb, ENB_CONFIG_STRING_ENB_ID, &enb_id)) {
         /* Calculate a default eNB ID */
-# if defined(ENABLE_USE_MME)
         uint32_t hash;
 
         hash = s1ap_generate_eNB_id ();
         enb_id = i + (hash & 0xFFFF8);
-# else
-        enb_id = i;
-# endif
       }
 
       //Identification Parameters
@@ -896,9 +869,6 @@ const Enb_properties_array_t *enb_config_init(char* lib_config_file_name_pP)
                    && config_setting_lookup_int(component_carrier, ENB_CONFIG_STRING_PUCCH_DELTA_SHIFT, &pucch_delta_shift)
                    && config_setting_lookup_int(component_carrier, ENB_CONFIG_STRING_PUCCH_NRB_CQI, &pucch_nRB_CQI)
                    && config_setting_lookup_int(component_carrier, ENB_CONFIG_STRING_PUCCH_NCS_AN, &pucch_nCS_AN)
-#if !defined(Rel10) && !defined(Rel14)
-                   && config_setting_lookup_int(component_carrier, ENB_CONFIG_STRING_PUCCH_N1_AN, &pucch_n1_AN)
-#endif
                    && config_setting_lookup_int(component_carrier, ENB_CONFIG_STRING_PDSCH_RS_EPRE, &pdsch_referenceSignalPower)
                    && config_setting_lookup_int(component_carrier, ENB_CONFIG_STRING_PDSCH_PB, &pdsch_p_b)
                    && config_setting_lookup_int(component_carrier, ENB_CONFIG_STRING_PUSCH_N_SB, &pusch_n_SB)
@@ -979,9 +949,6 @@ const Enb_properties_array_t *enb_config_init(char* lib_config_file_name_pP)
                    && config_setting_lookup_int(component_carrier, ENB_CONFIG_STRING_NPDCCH_STARTSF_CSS_RA_NB_IOT,  &npdcch_StartSF_CSS_RA)
                    && config_setting_lookup_string(component_carrier, ENB_CONFIG_STRING_NPDCCH_OFFSET_RA_NB_IOT,  &npdcch_Offset_RA)
 
-#if defined(Rel10) || defined(Rel14)
-
-#endif
                   )) {
                 AssertFatal (0,
                              "Failed to parse eNB configuration file %s, Component Carrier %d!\n",
@@ -1222,15 +1189,6 @@ enb_properties.properties[enb_properties_index]->downlink_frequency[j] = (uint32
                              "Failed to parse eNB configuration file %s, enb %d unknown value \"%d\" for pucch_nCS_AN choice: 0..7!\n",
                              lib_config_file_name_pP, i, pucch_nCS_AN);
 
-#if !defined(Rel10) && !defined(Rel14)
-              enb_properties.properties[enb_properties_index]->pucch_n1_AN[j] = pucch_n1_AN;
-
-              if ((pucch_n1_AN <0) || (pucch_n1_AN > 2047))
-                AssertFatal (0,
-                             "Failed to parse eNB configuration file %s, enb %d unknown value \"%d\" for pucch_n1_AN choice: 0..2047!\n",
-                             lib_config_file_name_pP, i, pucch_n1_AN);
-
-#endif
               enb_properties.properties[enb_properties_index]->pdsch_referenceSignalPower[j] = pdsch_referenceSignalPower;
 
               if ((pdsch_referenceSignalPower <-60) || (pdsch_referenceSignalPower > 50))
@@ -3529,9 +3487,7 @@ switch (bcch_modificationPeriodCoeff) {
 
             if (strcmp(active, "yes") == 0) {
               enb_properties.properties[enb_properties_index]->mme_ip_address[j].active = 1;
-#if defined(ENABLE_USE_MME)
               EPC_MODE_ENABLED = 1;
-#endif
             } // else { (calloc)
 
             if (strcmp(preference, "ipv4") == 0) {
@@ -3655,7 +3611,6 @@ switch (bcch_modificationPeriodCoeff) {
           // SCTP SETTING
           enb_properties.properties[enb_properties_index]->sctp_out_streams = SCTP_OUT_STREAMS;
           enb_properties.properties[enb_properties_index]->sctp_in_streams  = SCTP_IN_STREAMS;
-# if defined(ENABLE_USE_MME)
           subsetting = config_setting_get_member (setting_enb, ENB_CONFIG_STRING_SCTP_CONFIG);
 
           if (subsetting != NULL) {
@@ -3667,7 +3622,6 @@ switch (bcch_modificationPeriodCoeff) {
               enb_properties.properties[enb_properties_index]->sctp_out_streams = (uint16_t)my_int;
             }
           }
-#endif
 
           // NETWORK_INTERFACES
           subsetting = config_setting_get_member (setting_enb, ENB_CONFIG_STRING_NETWORK_INTERFACES_CONFIG);

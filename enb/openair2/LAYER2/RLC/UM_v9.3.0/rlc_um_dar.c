@@ -231,16 +231,6 @@ rlc_um_try_reassembly(
     start_snP = start_snP + rlc_pP->rx_sn_modulo;
   }
 
-#if TRACE_RLC_UM_DAR
-  LOG_D(RLC,  PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY FROM PDU SN=%03d+1  TO  PDU SN=%03d   SN Length = %d bits (%s:%u)\n",
-        PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-        rlc_pP->last_reassemblied_sn,
-        end_snP,
-        rlc_pP->rx_sn_length,
-        __FILE__,
-        __LINE__);
-#endif
-
   // nothing to be reassemblied
   if (start_snP == end_snP) {
     VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_RLC_UM_TRY_REASSEMBLY,VCD_FUNCTION_OUT);
@@ -257,15 +247,6 @@ rlc_um_try_reassembly(
     if ((pdu_mem_p = rlc_pP->dar_buffer[sn])) {
 
       if ((rlc_pP->last_reassemblied_sn+1)%rlc_pP->rx_sn_modulo != sn) {
-#if TRACE_RLC_UM_DAR
-        LOG_W(RLC,
-              PROTOCOL_RLC_UM_CTXT_FMT" FINDING a HOLE in RLC UM SN: CLEARING OUTPUT SDU BECAUSE NEW SN (%03d) TO REASSEMBLY NOT CONTIGUOUS WITH LAST REASSEMBLIED SN (%03d) (%s:%u)\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-              sn,
-              rlc_pP->last_reassemblied_sn,
-              __FILE__,
-              __LINE__);
-#endif
         rlc_um_clear_rx_sdu(ctxt_pP, rlc_pP);
       }
 
@@ -273,40 +254,17 @@ rlc_um_try_reassembly(
       tb_ind_p = (struct mac_tb_ind *)(pdu_mem_p->data);
 
       if (rlc_pP->rx_sn_length == 10) {
-#if TRACE_RLC_UM_DAR
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY 10 PDU SN=%03d\n (%s:%u)",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-              sn,
-              __FILE__,
-              __LINE__);
-#endif
         e  = (((rlc_um_pdu_sn_10_t*)(tb_ind_p->data_ptr))->b1 & 0x04) >> 2;
         fi = (((rlc_um_pdu_sn_10_t*)(tb_ind_p->data_ptr))->b1 & 0x18) >> 3;
         e_li_p = (rlc_um_e_li_t*)((rlc_um_pdu_sn_10_t*)(tb_ind_p->data_ptr))->data;
         size   = tb_ind_p->size - 2;
         data_p = &tb_ind_p->data_ptr[2];
       } else {
-#if TRACE_RLC_UM_DAR
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY 5 PDU SN=%03d Byte 0=%02X (%s:%u)\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-              sn,
-              ((rlc_um_pdu_sn_5_t*)(tb_ind_p->data_ptr))->b1,
-              __FILE__,
-              __LINE__);
-#endif
         e  = (((rlc_um_pdu_sn_5_t*)(tb_ind_p->data_ptr))->b1 & 0x00000020) >> 5;
         fi = (((rlc_um_pdu_sn_5_t*)(tb_ind_p->data_ptr))->b1 & 0x000000C0) >> 6;
         e_li_p = (rlc_um_e_li_t*)((rlc_um_pdu_sn_5_t*)(tb_ind_p->data_ptr))->data;
         size   = tb_ind_p->size - 1;
         data_p = &tb_ind_p->data_ptr[1];
-#if TRACE_RLC_UM_DAR
-        LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" e=%01X fi=%01X\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-              e,
-              fi,
-              __FILE__,
-              __LINE__);
-#endif
       }
       AssertFatal(size >= 0, "invalid size!");
       AssertFatal((e==0) || (e==1), "invalid e!");
@@ -315,12 +273,6 @@ rlc_um_try_reassembly(
       if (e == RLC_E_FIXED_PART_DATA_FIELD_FOLLOW) {
         switch (fi) {
         case RLC_FI_1ST_BYTE_DATA_IS_1ST_BYTE_SDU_LAST_BYTE_DATA_IS_LAST_BYTE_SDU:
-#if TRACE_RLC_UM_DAR
-          LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY PDU NO E_LI FI=11 (00) (%s:%u)\n",
-                PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                __FILE__,
-                __LINE__);
-#endif
           // one complete SDU
           //LGrlc_um_send_sdu(rlc_pP,ctxt_pP->frame,ctxt_pP->enb_flag); // may be not necessary
           rlc_um_clear_rx_sdu(ctxt_pP, rlc_pP);
@@ -331,12 +283,6 @@ rlc_um_try_reassembly(
           break;
 
         case RLC_FI_1ST_BYTE_DATA_IS_1ST_BYTE_SDU_LAST_BYTE_DATA_IS_NOT_LAST_BYTE_SDU:
-#if TRACE_RLC_UM_DAR
-          LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY PDU NO E_LI FI=10 (01) (%s:%u)\n",
-                PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                __FILE__,
-                __LINE__);
-#endif
           // one beginning segment of SDU in PDU
           //LG rlc_um_send_sdu(rlc_pP,ctxt_pP->frame,ctxt_pP->enb_flag); // may be not necessary
           rlc_um_clear_rx_sdu(ctxt_pP, rlc_pP);
@@ -345,12 +291,6 @@ rlc_um_try_reassembly(
           break;
 
         case RLC_FI_1ST_BYTE_DATA_IS_NOT_1ST_BYTE_SDU_LAST_BYTE_DATA_IS_LAST_BYTE_SDU:
-#if TRACE_RLC_UM_DAR
-          LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY PDU NO E_LI FI=01 (10) (%s:%u)\n",
-                PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                __FILE__,
-                __LINE__);
-#endif
 
           // one last segment of SDU
           if (rlc_pP->reassembly_missing_sn_detected == 0) {
@@ -366,35 +306,16 @@ rlc_um_try_reassembly(
           break;
 
         case RLC_FI_1ST_BYTE_DATA_IS_NOT_1ST_BYTE_SDU_LAST_BYTE_DATA_IS_NOT_LAST_BYTE_SDU:
-#if TRACE_RLC_UM_DAR
-          LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY PDU NO E_LI FI=00 (11) (%s:%u)\n",
-                PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                __FILE__,
-                __LINE__);
-#endif
 
           if (rlc_pP->reassembly_missing_sn_detected == 0) {
             // one whole segment of SDU in PDU
             rlc_um_reassembly (ctxt_pP, rlc_pP, data_p, size);
           } else {
-#if TRACE_RLC_UM_DAR
-            LOG_W(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY PDU NO E_LI FI=00 (11) MISSING SN DETECTED (%s:%u)\n",
-                  PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                  __FILE__,
-                  __LINE__);
-#endif
             //LOG_D(RLC, "[MSC_NBOX][FRAME %05u][%s][RLC_UM][MOD %u/%u][RB %u][Missing SN detected][RLC_UM][MOD %u/%u][RB %u]\n",
             //      ctxt_pP->frame, rlc_pP->module_id,rlc_pP->rb_id, rlc_pP->module_id,rlc_pP->rb_id);
             rlc_pP->reassembly_missing_sn_detected = 1; // not necessary but for readability of the code
             rlc_pP->stat_rx_data_pdu_dropped += 1;
             rlc_pP->stat_rx_data_bytes_dropped += tb_ind_p->size;
-#if RLC_STOP_ON_LOST_PDU
-            AssertFatal( rlc_pP->reassembly_missing_sn_detected == 1,
-                         PROTOCOL_RLC_UM_CTXT_FMT" MISSING PDU DETECTED (%s:%u)\n",
-                         PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                         __FILE__,
-                         __LINE__);
-#endif
           }
 
           break;
@@ -410,16 +331,6 @@ rlc_um_try_reassembly(
         if (rlc_um_read_length_indicators(&data_p, e_li_p, li_array, &num_li, &size ) >= 0) {
           switch (fi) {
           case RLC_FI_1ST_BYTE_DATA_IS_1ST_BYTE_SDU_LAST_BYTE_DATA_IS_LAST_BYTE_SDU:
-#if TRACE_RLC_UM_DAR
-            LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY PDU FI=11 (00) Li=",
-                  PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP));
-
-            for (i=0; i < num_li; i++) {
-              LOG_D(RLC, "%d ",li_array[i]);
-            }
-
-            LOG_D(RLC, " remaining size %d\n",size);
-#endif
             // N complete SDUs
             //LGrlc_um_send_sdu(rlc_pP,ctxt_pP->frame,ctxt_pP->enb_flag);
             rlc_um_clear_rx_sdu(ctxt_pP, rlc_pP);
@@ -440,16 +351,6 @@ rlc_um_try_reassembly(
             break;
 
           case RLC_FI_1ST_BYTE_DATA_IS_1ST_BYTE_SDU_LAST_BYTE_DATA_IS_NOT_LAST_BYTE_SDU:
-#if TRACE_RLC_UM_DAR
-            LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY PDU FI=10 (01) Li=",
-                  PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP));
-
-            for (i=0; i < num_li; i++) {
-              LOG_D(RLC, "%d ",li_array[i]);
-            }
-
-            LOG_D(RLC, " remaining size %d\n",size);
-#endif
             // N complete SDUs + one segment of SDU in PDU
             //LG rlc_um_send_sdu(rlc_pP,ctxt_pP->frame,ctxt_pP->enb_flag);
             rlc_um_clear_rx_sdu(ctxt_pP, rlc_pP);
@@ -469,16 +370,6 @@ rlc_um_try_reassembly(
             break;
 
           case RLC_FI_1ST_BYTE_DATA_IS_NOT_1ST_BYTE_SDU_LAST_BYTE_DATA_IS_LAST_BYTE_SDU:
-#if TRACE_RLC_UM_DAR
-            LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY PDU FI=01 (10) Li=",
-                  PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP));
-
-            for (i=0; i < num_li; i++) {
-              LOG_D(RLC, "%d ",li_array[i]);
-            }
-
-            LOG_D(RLC, " remaining size %d\n",size);
-#endif
 
             if (rlc_pP->reassembly_missing_sn_detected) {
               reassembly_start_index = 1;
@@ -506,25 +397,8 @@ rlc_um_try_reassembly(
             break;
 
           case RLC_FI_1ST_BYTE_DATA_IS_NOT_1ST_BYTE_SDU_LAST_BYTE_DATA_IS_NOT_LAST_BYTE_SDU:
-#if TRACE_RLC_UM_DAR
-            LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRY REASSEMBLY PDU FI=00 (11) Li=",
-                  PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP));
-
-            for (i=0; i < num_li; i++) {
-              LOG_D(RLC, "%d ",li_array[i]);
-            }
-
-            LOG_D(RLC, " remaining size %d\n",size);
-#endif
 
             if (rlc_pP->reassembly_missing_sn_detected) {
-#if TRACE_RLC_UM_DAR
-              LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" DISCARD FIRST LI %d (%s:%u)",
-                    PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                    li_array[0],
-                    __FILE__,
-                    __LINE__);
-#endif
               reassembly_start_index = 1;
               data_p = &data_p[li_array[0]];
               //rlc_pP->stat_rx_data_pdu_dropped += 1;
@@ -556,23 +430,10 @@ rlc_um_try_reassembly(
             break;
 
           default:
-#if TRACE_RLC_UM_DAR
-            LOG_W(RLC, PROTOCOL_RLC_UM_CTXT_FMT" Missing SN detected (%s:%u)\n",
-                  PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                  __FILE__,
-                  __LINE__);
-#endif
             rlc_pP->stat_rx_data_pdu_dropped += 1;
             rlc_pP->stat_rx_data_bytes_dropped += tb_ind_p->size;
 
             rlc_pP->reassembly_missing_sn_detected = 1;
-#if RLC_STOP_ON_LOST_PDU
-            AssertFatal( rlc_pP->reassembly_missing_sn_detected == 1,
-                         PROTOCOL_RLC_UM_CTXT_FMT" MISSING PDU DETECTED (%s:%u)\n",
-                         PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                         __FILE__,
-                         __LINE__);
-#endif
           }
         } else {
           rlc_pP->stat_rx_data_pdu_dropped += 1;
@@ -583,33 +444,12 @@ rlc_um_try_reassembly(
         }
       }
 
-#if TRACE_RLC_UM_DAR
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" REMOVE PDU FROM DAR BUFFER  SN=%03d (%s:%u)\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-            sn,
-            __FILE__,
-            __LINE__);
-#endif
       free_mem_block(rlc_pP->dar_buffer[sn], __func__);
       rlc_pP->dar_buffer[sn] = NULL;
     } else {
       rlc_pP->last_reassemblied_missing_sn = sn;
-#if TRACE_RLC_UM_DAR
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" Missing SN %04d detected, clearing RX SDU (%s:%u)\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-            sn,
-            __FILE__,
-            __LINE__);
-#endif
       rlc_pP->reassembly_missing_sn_detected = 1;
       rlc_um_clear_rx_sdu(ctxt_pP, rlc_pP);
-#if RLC_STOP_ON_LOST_PDU
-      AssertFatal( rlc_pP->reassembly_missing_sn_detected == 1,
-                   PROTOCOL_RLC_UM_CTXT_FMT" MISSING PDU DETECTED (%s:%u)\n",
-                   PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                   __FILE__,
-                   __LINE__);
-#endif
     }
 
     sn = (sn + 1) % rlc_pP->rx_sn_modulo;
@@ -619,16 +459,6 @@ rlc_um_try_reassembly(
     }
   }
 
-#if TRACE_RLC_UM_DAR
-  LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TRIED REASSEMBLY VR(UR)=%03d VR(UX)=%03d VR(UH)=%03d (%s:%u)\n",
-        PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-        rlc_pP->vr_ur,
-        rlc_pP->vr_ux,
-        rlc_pP->vr_uh,
-        __FILE__,
-        __LINE__);
-#endif
-
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_RLC_UM_TRY_REASSEMBLY,VCD_FUNCTION_OUT);
 }
 //-----------------------------------------------------------------------------
@@ -637,10 +467,6 @@ rlc_um_stop_and_reset_timer_reordering(
   const protocol_ctxt_t* const ctxt_pP,
   rlc_um_entity_t *            rlc_pP)
 {
-#if TRACE_RLC_UM_DAR
-  LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" [T-REORDERING] STOPPED AND RESET\n",
-        PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP));
-#endif
   rlc_pP->t_reordering.running         = 0;
   rlc_pP->t_reordering.ms_time_out     = 0;
   rlc_pP->t_reordering.ms_start        = 0;
@@ -658,11 +484,6 @@ rlc_um_start_timer_reordering(
   rlc_pP->t_reordering.running         = 1;
     rlc_pP->t_reordering.ms_time_out      = PROTOCOL_CTXT_TIME_MILLI_SECONDS(ctxt_pP) + rlc_pP->t_reordering.ms_duration;
     rlc_pP->t_reordering.ms_start        = PROTOCOL_CTXT_TIME_MILLI_SECONDS(ctxt_pP);
-#if TRACE_RLC_UM_DAR
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" [T-REORDERING] STARTED (TIME-OUT = FRAME %05u)\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-        rlc_pP->t_reordering.ms_time_out);
-#endif
   } else {
     LOG_T(RLC, PROTOCOL_RLC_UM_CTXT_FMT"[T-REORDERING] NOT STARTED, CAUSE CONFIGURED 0 ms\n",
           PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP,rlc_pP));
@@ -721,24 +542,6 @@ void rlc_um_check_timer_dar_time_out(
       //      -start t-Reordering;
       //      -set VR(UX) to VR(UH).
       rlc_pP->stat_timer_reordering_timed_out += 1;
-#if TRACE_RLC_UM_DAR
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT"*****************************************************\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP));
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT"*    T I M E  -  O U T                              *\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP));
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT"*****************************************************\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP));
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" TIMER t-Reordering expiration\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP));
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" timer_reordering=%d frame=%d expire ms %d\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-            rlc_pP->t_reordering.ms_duration,
-            ctxt_pP->frame,
-            rlc_pP->t_reordering.ms_time_out);
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" set VR(UR)=%03d to",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-            rlc_pP->vr_ur);
-#endif
 
       if (pthread_mutex_trylock(&rlc_pP->lock_dar_buffer) == 0) {
         old_vr_ur   = rlc_pP->vr_ur;
@@ -749,10 +552,6 @@ void rlc_um_check_timer_dar_time_out(
           rlc_pP->vr_ur = (rlc_pP->vr_ur+1)%rlc_pP->rx_sn_modulo;
         }
 
-#if TRACE_RLC_UM_DAR
-        LOG_D(RLC, " %d", rlc_pP->vr_ur);
-        LOG_D(RLC, "\n");
-#endif
         rlc_um_try_reassembly(ctxt_pP, rlc_pP ,old_vr_ur, rlc_pP->vr_ur);
 
         in_window = rlc_um_in_window(ctxt_pP, rlc_pP, rlc_pP->vr_ur,  rlc_pP->vr_uh,  rlc_pP->vr_uh);
@@ -760,17 +559,7 @@ void rlc_um_check_timer_dar_time_out(
         if (in_window == 2) {
           rlc_um_start_timer_reordering(ctxt_pP, rlc_pP);
           rlc_pP->vr_ux = rlc_pP->vr_uh;
-#if TRACE_RLC_UM_DAR
-          LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" restarting t-Reordering set VR(UX) to %d (VR(UH)>VR(UR))\n",
-                PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                rlc_pP->vr_ux);
-#endif
         } else {
-#if TRACE_RLC_UM_DAR
-          LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" STOP t-Reordering VR(UX) = %03d\n",
-                PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-                rlc_pP->vr_ux);
-#endif
           rlc_um_stop_and_reset_timer_reordering(ctxt_pP, rlc_pP);
         }
 
@@ -789,11 +578,6 @@ rlc_um_remove_pdu_from_dar_buffer(
   rlc_usn_t snP)
 {
   mem_block_t * pdu_p     = rlc_pP->dar_buffer[snP];
-#if TRACE_RLC_UM_DAR
-  LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" REMOVE PDU FROM DAR BUFFER  SN=%03d\n",
-        PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-        snP);
-#endif
   rlc_pP->dar_buffer[snP] = NULL;
   return pdu_p;
 }
@@ -811,14 +595,6 @@ rlc_um_store_pdu_in_dar_buffer(
   mem_block_t *pdu_pP,
   rlc_usn_t snP)
 {
-#if TRACE_RLC_UM_DAR
-  LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" STORE PDU IN DAR BUFFER  SN=%03d  VR(UR)=%03d VR(UX)=%03d VR(UH)=%03d\n",
-        PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-        snP,
-        rlc_pP->vr_ur,
-        rlc_pP->vr_ux,
-        rlc_pP->vr_uh);
-#endif
   rlc_pP->dar_buffer[snP] = pdu_pP;
 }
 //-----------------------------------------------------------------------------
@@ -837,70 +613,27 @@ rlc_um_in_window(
   rlc_sn_t higher_boundP)
 {
   rlc_sn_t modulus = (rlc_sn_t)rlc_pP->vr_uh - rlc_pP->rx_um_window_size;
-#if TRACE_RLC_UM_RX
-  rlc_sn_t     lower_bound  = lower_boundP;
-  rlc_sn_t     higher_bound = higher_boundP;
-  rlc_sn_t     sn           = snP;
-#endif
   lower_boundP  = (lower_boundP  - modulus) % rlc_pP->rx_sn_modulo;
   higher_boundP = (higher_boundP - modulus) % rlc_pP->rx_sn_modulo;
   snP           = (snP           - modulus) % rlc_pP->rx_sn_modulo;
 
   if ( lower_boundP > snP) {
-#if TRACE_RLC_UM_RX
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" %d not in WINDOW[%03d:%03d] (SN<LOWER BOUND)\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-          sn,
-          lower_bound,
-          higher_bound);
-#endif
     return -2;
   }
 
   if ( higher_boundP < snP) {
-#if TRACE_RLC_UM_RX
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" %d not in WINDOW[%03d:%03d] (SN>HIGHER BOUND) <=> %d not in WINDOW[%03d:%03d]\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-          sn,
-          lower_bound,
-          higher_bound,
-          snP,
-          lower_boundP,
-          higher_boundP);
-#endif
     return -1;
   }
 
   if ( lower_boundP == snP) {
     if ( higher_boundP == snP) {
-#if TRACE_RLC_UM_RX
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" %d  in WINDOW[%03d:%03d] (SN=HIGHER BOUND=LOWER BOUND)\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-            sn,
-            lower_bound,
-            higher_bound);
-#endif
       return 3;
     }
 
-#if TRACE_RLC_UM_RX
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" %d  in WINDOW[%03d:%03d] (SN=LOWER BOUND)\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-          sn,
-          lower_bound,
-          higher_bound);
-#endif
     return 1;
   }
 
   if ( higher_boundP == snP) {
-#if TRACE_RLC_UM_RX
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" %d  in WINDOW[%03d:%03d] (SN=HIGHER BOUND)\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-          sn,
-          lower_bound,
-          higher_bound);
-#endif
     return 2;
   }
 
@@ -919,49 +652,10 @@ rlc_um_in_reordering_window(
 
   if ( 0 <= sn_mod) {
     if (sn_mod < rlc_pP->rx_um_window_size) {
-#if TRACE_RLC_UM_DAR
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" %d IN REORDERING WINDOW[%03d:%03d[ SN %d IN [%03d:%03d[ VR(UR)=%03d VR(UH)=%03d\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-            sn_mod,
-            0,
-            rlc_pP->rx_um_window_size,
-            snP,
-            (signed int)rlc_pP->vr_uh - rlc_pP->rx_um_window_size,
-            rlc_pP->vr_uh,
-            rlc_pP->vr_ur,
-            rlc_pP->vr_uh);
-#endif
       return 0;
     }
   }
 
-#if TRACE_RLC_UM_DAR
-
-  if (modulus < 0) {
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" %d NOT IN REORDERING WINDOW[%03d:%03d[ SN %d NOT IN [%03d:%03d[ VR(UR)=%03d VR(UH)=%03d\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-          sn_mod,
-          modulus + 1024,
-          rlc_pP->rx_um_window_size,
-          snP,
-          modulus + 1024 ,
-          rlc_pP->vr_uh,
-          rlc_pP->vr_ur,
-          rlc_pP->vr_uh);
-  } else {
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" %d NOT IN REORDERING WINDOW[%03d:%03d[ SN %d NOT IN [%03d:%03d[ VR(UR)=%03d VR(UH)=%03d\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-          sn_mod,
-          modulus,
-          rlc_pP->rx_um_window_size,
-          snP,
-          modulus ,
-          rlc_pP->vr_uh,
-          rlc_pP->vr_ur,
-          rlc_pP->vr_uh);
-  }
-
-#endif
   return -1;
 }
 //-----------------------------------------------------------------------------
@@ -1010,10 +704,6 @@ rlc_um_receive_process_dar (
 
   in_window = rlc_um_in_window(ctxt_pP, rlc_pP, rlc_pP->vr_uh - rlc_pP->rx_um_window_size, sn, rlc_pP->vr_ur);
 
-#if TRACE_RLC_PAYLOAD
-  rlc_util_print_hex_octets(RLC, &pdu_pP->b1, tb_sizeP);
-#endif
-
   // rlc_um_in_window() returns -2 if lower_bound  > sn
   // rlc_um_in_window() returns -1 if higher_bound < sn
   // rlc_um_in_window() returns  0 if lower_bound  < sn < higher_bound
@@ -1021,11 +711,6 @@ rlc_um_receive_process_dar (
   // rlc_um_in_window() returns  2 if higher_bound == sn
   // rlc_um_in_window() returns  3 if higher_bound == sn == lower_bound
   if ((in_window == 1) || (in_window == 0)) {
-#if TRACE_RLC_UM_DAR
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" RX PDU  VR(UH) – UM_Window_Size) <= SN %d < VR(UR) -> GARBAGE\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-          sn);
-#endif
     rlc_pP->stat_rx_data_pdu_out_of_window   += 1;
     rlc_pP->stat_rx_data_bytes_out_of_window += tb_sizeP;
     free_mem_block(pdu_mem_pP, __func__);
@@ -1039,11 +724,6 @@ rlc_um_receive_process_dar (
     in_window = rlc_um_in_window(ctxt_pP, rlc_pP, rlc_pP->vr_ur, sn, rlc_pP->vr_uh);
 
     if (in_window == 0) {
-#if TRACE_RLC_UM_DAR
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" RX PDU  VR(UR) < SN %d < VR(UH) and RECEIVED BEFORE-> GARBAGE\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-            sn);
-#endif
       //discard the PDU
       rlc_pP->stat_rx_data_pdus_duplicate  += 1;
       rlc_pP->stat_rx_data_bytes_duplicate += tb_sizeP;
@@ -1057,11 +737,6 @@ rlc_um_receive_process_dar (
     // 2 lines to avoid memory leaks
     rlc_pP->stat_rx_data_pdus_duplicate  += 1;
     rlc_pP->stat_rx_data_bytes_duplicate += tb_sizeP;
-#if TRACE_RLC_UM_DAR
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" RX PDU SN %03d REMOVE OLD PDU BEFORE STORING NEW PDU\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-          sn);
-#endif
     mem_block_t *pdu = rlc_um_remove_pdu_from_dar_buffer(ctxt_pP, rlc_pP, sn);
     free_mem_block(pdu, __func__);
   }
@@ -1079,13 +754,6 @@ rlc_um_receive_process_dar (
   //      -if VR(UR) falls outside of the reordering window:
   //          -set VR(UR) to (VR(UH) – UM_Window_Size);
   if (rlc_um_in_reordering_window(ctxt_pP, rlc_pP, sn) < 0) {
-#if TRACE_RLC_UM_DAR
-    LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" RX PDU  SN %d OUTSIDE REORDERING WINDOW VR(UH)=%d UM_Window_Size=%d\n",
-          PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-          sn,
-          rlc_pP->vr_uh,
-          rlc_pP->rx_um_window_size);
-#endif
     rlc_pP->vr_uh = (sn + 1) % rlc_pP->rx_sn_modulo;
 
     if (rlc_um_in_reordering_window(ctxt_pP, rlc_pP, rlc_pP->vr_ur) != 0) {
@@ -1100,12 +768,6 @@ rlc_um_receive_process_dar (
 
 
     if (rlc_um_in_reordering_window(ctxt_pP, rlc_pP, rlc_pP->vr_ur) < 0) {
-#if TRACE_RLC_UM_DAR
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" VR(UR) %d OUTSIDE REORDERING WINDOW SET TO VR(UH) – UM_Window_Size = %d\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-            rlc_pP->vr_ur,
-            in_window);
-#endif
       rlc_pP->vr_ur = in_window;
     }
   }
@@ -1136,13 +798,6 @@ rlc_um_receive_process_dar (
       in_window = rlc_um_in_reordering_window(ctxt_pP, rlc_pP, rlc_pP->vr_ux);
 
       if (in_window < 0) {
-#if TRACE_RLC_UM_DAR
-        LOG_D(RLC,
-              PROTOCOL_RLC_UM_CTXT_FMT" STOP and RESET t-Reordering because VR(UX) falls outside of the reordering window and VR(UX)=%d is not equal to VR(UH)=%d -or- VR(UX) <= VR(UR)\n",
-              PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-              rlc_pP->vr_ux,
-              rlc_pP->vr_uh);
-#endif
         rlc_um_stop_and_reset_timer_reordering(ctxt_pP, rlc_pP);
       }
     }
@@ -1152,13 +807,6 @@ rlc_um_receive_process_dar (
     in_window = rlc_um_in_window(ctxt_pP, rlc_pP, rlc_pP->vr_ur,  rlc_pP->vr_ux,  rlc_pP->vr_uh);
 
     if ((in_window == -2) || (in_window == 1)) {
-#if TRACE_RLC_UM_DAR
-      LOG_D(RLC,
-            PROTOCOL_RLC_UM_CTXT_FMT" STOP and RESET t-Reordering because VR(UX) falls outside of the reordering window and VR(UX)=%d is not equal to VR(UH)=%d\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-            rlc_pP->vr_ux,
-            rlc_pP->vr_uh);
-#endif
       rlc_um_stop_and_reset_timer_reordering(ctxt_pP, rlc_pP);
     }
   }
@@ -1174,11 +822,6 @@ rlc_um_receive_process_dar (
     if (in_window == 2) {
       rlc_um_start_timer_reordering(ctxt_pP, rlc_pP);
       rlc_pP->vr_ux = rlc_pP->vr_uh;
-#if TRACE_RLC_UM_DAR
-      LOG_D(RLC, PROTOCOL_RLC_UM_CTXT_FMT" RESTART t-Reordering set VR(UX) to VR(UH) =%d\n",
-            PROTOCOL_RLC_UM_CTXT_ARGS(ctxt_pP, rlc_pP),
-            rlc_pP->vr_ux);
-#endif
     }
   }
 

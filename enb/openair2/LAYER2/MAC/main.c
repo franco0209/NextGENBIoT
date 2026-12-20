@@ -29,21 +29,7 @@
 
  */
 
-#ifdef USER_MODE
 #include "LAYER2/register.h"
-#else
-#ifdef KERNEL2_6
-//#include <linux/config.h>
-#include <linux/slab.h>
-#endif
-
-#ifdef KERNEL2_4
-#include <linux/malloc.h>
-#include <linux/wrapper.h>
-#endif
-
-
-#endif //USER_MODE
 
 #include "defs.h"
 #include "proto.h"
@@ -57,9 +43,6 @@
 #include "RRC/LITE/defs.h"
 #include "UTIL/LOG/log.h"
 #include "RRC/L2_INTERFACE/openair_rrc_L2_interface.h"
-#ifdef PHY_EMUL
-#include "SIMULATION/simulation_defs.h"
-#endif //PHY_EMUL
 
 #include "SCHED/defs.h"
 
@@ -76,11 +59,7 @@ void dl_phy_sync_success(module_id_t   module_idP,
                          uint8_t            first_sync)   //init as MR
 {
   LOG_D(MAC,"[UE %d] Frame %d: PHY Sync to eNB_index %d successful \n", module_idP, frameP, eNB_index);
-#if defined(ENABLE_USE_MME)
   int mme_enabled=1;
-#else
-  int mme_enabled=0;
-#endif
 
   if (first_sync==1 && !(mme_enabled==1 && abstraction_flag==0)) {
     layer2_init_UE(module_idP);
@@ -154,9 +133,6 @@ int mac_top_init(int eMBMS_active, char *uecap_xer, uint8_t cba_group_active, ui
     UE_list->next[list_el]=-1;
     UE_list->next_ul[list_el]=-1;
 
-#ifdef PHY_EMUL
-    Mac_rlc_xface->Is_cluster_head[Mod_id]=2;//0: MR, 1: CH, 2: not CH neither MR
-#endif
     /*#if defined(Rel10) || defined(Rel14)
     int n;
     for (n=0;n<4096;n++)
@@ -170,19 +146,10 @@ int mac_top_init(int eMBMS_active, char *uecap_xer, uint8_t cba_group_active, ui
 
   if (Is_rrc_registered == 1) {
     LOG_I(MAC,"[MAIN] calling RRC\n");
-#ifndef CELLULAR //nothing to be done yet for cellular
     openair_rrc_top_init(eMBMS_active, uecap_xer, cba_group_active,HO_active);
-#endif
   } else {
     LOG_I(MAC,"[MAIN] Running without an RRC\n");
   }
-
-#ifndef USER_MODE
-#ifndef PHY_EMUL
-  LOG_I(MAC,"[MAIN] add openair2 proc\n");
-  ////  add_openair2_stats();
-#endif
-#endif
 
   //init_transport_channels(2);
 
@@ -205,28 +172,6 @@ int mac_top_init(int eMBMS_active, char *uecap_xer, uint8_t cba_group_active, ui
 
 
   //ICIC init param
-#ifdef ICIC
-  uint8_t SB_size;
-  SB_size=mac_xface->get_SB_size(mac_xface->frame_parms->N_RB_DL);
-
-  srand (time(NULL));
-
-  for(j=0; j<NB_eNB_INST; j++)
-    for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
-      eNB_mac_inst[j][CC_id].sbmap_conf.first_subframe=0;
-      eNB_mac_inst[j][CC_id].sbmap_conf.periodicity=10;
-      eNB_mac_inst[j][CC_id].sbmap_conf.sb_size=SB_size;
-      eNB_mac_inst[j][CC_id].sbmap_conf.nb_active_sb=1;
-
-      for(i=0; i<NUMBER_OF_SUBBANDS; i++) {
-        eNB_mac_inst[j][CC_id].sbmap_conf.sbmap[i]=1;
-      }
-
-      eNB_mac_inst[j][CC_id].sbmap_conf.sbmap[rand()%NUMBER_OF_SUBBANDS]=0;
-
-    }
-
-#endif
   //end ALU's algo
 
   LOG_I(MAC,"[MAIN][INIT] Init function finished\n");
@@ -287,11 +232,7 @@ LOG_I(MAC,"[MAIN] RLC interface setup and init\n");
   //MP: otherwise we call the initialization of the RRC NB-IoT module (see mac_init_global_param_NB_IoT)
 
 
-#ifdef USER_MODE
   pdcp_layer_init ();
-#else
-  pdcp_module_init ();
-#endif
 
   LOG_I(MAC,"[MAIN] Init Global Param Done\n");
 
@@ -311,18 +252,12 @@ int l2_init(LTE_DL_FRAME_PARMS *frame_parms,int eMBMS_active, char *uecap_xer,ui
   Is_rrc_registered=1;
 
   mac_xface->macphy_init = mac_top_init;
-#ifndef USER_MODE
-  mac_xface->macphy_exit = openair_sched_exit;
-#else
   mac_xface->macphy_exit=(void (*)(const char*)) exit;
-#endif
   LOG_I(MAC,"[MAIN] init eNB MAC functions  \n");
   //mac_xface->initiate_ra_proc          = init_RA_NB_IoT;
   //  mac_xface->get_SB_size               = Get_SB_size;
 
   LOG_I(MAC,"[MAIN] init UE MAC functions \n");
-#if defined(Rel10) || defined(Rel14)
-#endif
 
 
   LOG_I(MAC,"[MAIN] PHY Frame configuration \n");
@@ -334,13 +269,8 @@ int l2_init(LTE_DL_FRAME_PARMS *frame_parms,int eMBMS_active, char *uecap_xer,ui
   mac_xface->phy_config_sib2_eNB        = phy_config_sib2_eNB;
   mac_xface->phy_config_sib2_ue         = phy_config_sib2_ue;
   mac_xface->phy_config_afterHO_ue      = phy_config_afterHO_ue;
-#if defined(Rel10) || defined(Rel14)
   mac_xface->phy_config_sib13_eNB        = phy_config_sib13_eNB;
   mac_xface->phy_config_sib13_ue         = phy_config_sib13_ue;
-#endif
-#ifdef CBA
-  mac_xface->phy_config_cba_rnti         = phy_config_cba_rnti ;
-#endif
   mac_xface->phy_config_meas_ue          = phy_config_meas_ue;
   mac_xface->phy_reset_ue    = phy_reset_ue;
 
@@ -352,11 +282,8 @@ int l2_init(LTE_DL_FRAME_PARMS *frame_parms,int eMBMS_active, char *uecap_xer,ui
 
 
 
-#if defined(Rel10) || defined(Rel14)
   mac_xface->phy_config_dedicated_scell_eNB= phy_config_dedicated_scell_eNB;
   mac_xface->phy_config_dedicated_scell_ue= phy_config_dedicated_scell_ue;
-
-#endif
 
   LOG_D(MAC,"[MAIN] ALL INIT OK\n");
 

@@ -56,9 +56,7 @@
 #include "openair1/SCHED/IF_Module_L1_primitives_NB_IoT.h"
 #include "openair3/GTPV1-U/gtpv1u.h"
 
-#if defined(ENABLE_ITTI)
 # include "intertask_interface.h"
-#endif
 
 /* nextGeNBIot O10: se usaban sin declarar (sus cabeceras solo las muestran a los archivos del propio RLC AM) */
 signed int rlc_am_get_data_pdu_infos(const protocol_ctxt_t* const ctxt_pP, const rlc_am_entity_t * const rlc_pP,
@@ -261,11 +259,6 @@ boolean_t pdcp_data_req_NB_IoT(
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_PDCP_DATA_REQ,VCD_FUNCTION_IN);
   CHECK_CTXT_ARGS(ctxt_pP);
 
-#if T_TRACER
-  if (ctxt_pP->enb_flag != ENB_FLAG_NO)
-    T(T_ENB_PDCP_DL, T_INT(ctxt_pP->module_id), T_INT(ctxt_pP->rnti), T_INT(rb_idP), T_INT(sdu_buffer_sizeP));
-#endif
-
   if (sdu_buffer_sizeP == 0) {
     LOG_W(PDCP, "Handed SDU is of size 0! Ignoring...\n");
     return FALSE;
@@ -340,11 +333,6 @@ boolean_t pdcp_data_req_NB_IoT(
 
 	            memcpy(&pdcp_pdu_p->data[0], sdu_buffer_pP, sdu_buffer_sizeP);
 
-	      #if defined(DEBUG_PDCP_PAYLOAD)
-	            rlc_util_print_hex_octets(PDCP,
-	                                      (unsigned char*)&pdcp_pdu_p->data[0],
-	                                      sdu_buffer_sizeP);
-	      #endif
     /*          
 	      int x;
 	      printf("print the data in pdcp_data_req_NB_IoT\n");
@@ -360,11 +348,6 @@ boolean_t pdcp_data_req_NB_IoT(
 	         rlc_status = RLC_OP_STATUS_OUT_OF_RESSOURCES;
 	         LOG_W(PDCP,PROTOCOL_CTXT_FMT" PDCP_DATA_REQ SDU for SRB1bis DROPPED, OUT OF MEMORY \n",
 	               PROTOCOL_CTXT_ARGS(ctxt_pP));
-	   #if defined(STOP_ON_IP_TRAFFIC_OVERLOAD)
-	         AssertFatal(0, PROTOCOL_CTXT_FMT"[RB %u] PDCP_DATA_REQ for SRB1bis SDU DROPPED, OUT OF MEMORY \n",
-	                     PROTOCOL_CTXT_ARGS(ctxt_pP),
-	                     rb_idP);
-	   #endif
 	   }
   }
   else { //not transparent mode (SRB1 or DRBs)
@@ -476,8 +459,6 @@ boolean_t pdcp_data_req_NB_IoT(
         pdcp_pdu_p->data[pdcp_header_len + sdu_buffer_sizeP + i] = 0x00;// pdu_header.mac_i[i];
       }
 
-#if defined(ENABLE_SECURITY)
-
       if ((pdcp_p->security_activated != 0) &&
           (((pdcp_p->cipheringAlgorithm) != 0) ||
            ((pdcp_p->integrityProtAlgorithm) != 0))) {
@@ -505,8 +486,6 @@ boolean_t pdcp_data_req_NB_IoT(
         }
       }
 
-#endif
-
       /* Print octets of outgoing data in hexadecimal form */
       LOG_D(PDCP, "Following content with size %d will be sent over RLC (PDCP PDU header is the first two bytes)\n",
             pdcp_pdu_size);
@@ -521,14 +500,6 @@ boolean_t pdcp_data_req_NB_IoT(
         stop_meas(&UE_pdcp_stats[ctxt_pP->module_id].data_req);
       }
 
-#if defined(STOP_ON_IP_TRAFFIC_OVERLOAD)
-      AssertFatal(0, "[FRAME %5u][%s][PDCP][MOD %u/%u][RB %u] PDCP_DATA_REQ SDU DROPPED, OUT OF MEMORY \n",
-                  ctxt_pP->frame,
-                  (ctxt_pP->enb_flag) ? "eNB" : "UE",
-                  ctxt_pP->enb_module_id,
-                  ctxt_pP->ue_module_id,
-                  rb_idP);
-#endif
       VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_PDCP_DATA_REQ,VCD_FUNCTION_OUT);
       return FALSE;
     }
@@ -537,16 +508,6 @@ boolean_t pdcp_data_req_NB_IoT(
      * Ask sublayer to transmit data and check return value
      * to see if RLC succeeded
      */
-#ifdef PDCP_MSG_PRINT
-    int i=0;
-    LOG_F(PDCP,"[MSG] PDCP DL %s PDU on rb_id %d\n", (srb_flagP)? "CONTROL" : "DATA", rb_idP);
-
-    for (i = 0; i < pdcp_pdu_size; i++) {
-      LOG_F(PDCP,"%02x ", ((uint8_t*)pdcp_pdu_p->data)[i]);
-    }
-
-    LOG_F(PDCP,"\n");
-#endif
     rlc_status = rlc_data_req_NB_IoT(ctxt_pP, srb_flagP,rb_idP, muiP, confirmP, pdcp_pdu_size, pdcp_pdu_p);
 
   }
@@ -619,10 +580,7 @@ rlc_op_status_t rlc_data_req_NB_IoT (const protocol_ctxt_t* const ctxt_pP,
   hashtable_rc_t         h_rc;
   //int x;
 
-#if defined(Rel10) || defined(Rel14)
-
  //logical_chan_id_t      log_ch_id  = 0;
-#endif
 #ifdef DEBUG_RLC_DATA_REQ
   LOG_D(RLC,PROTOCOL_CTXT_FMT"rlc_data_req:  rb_id %u (MAX %d), muip %d, confirmP %d, sdu_sizeP %d, sdu_pP %p\n",
         PROTOCOL_CTXT_ARGS(ctxt_pP),
@@ -632,20 +590,6 @@ rlc_op_status_t rlc_data_req_NB_IoT (const protocol_ctxt_t* const ctxt_pP,
         confirmP,
         sdu_sizeP,
         sdu_pP);
-#endif
-#if defined(Rel10) || defined(Rel14)
-#else
-  //AssertFatal(MBMS_flagP == 0, "MBMS_flagP %u", MBMS_flagP);
-#endif
-#ifdef OAI_EMU
-
-  CHECK_CTXT_ARGS(ctxt_pP)
-
-#endif
-
-#if T_TRACER
-  if (ctxt_pP->enb_flag)
-    T(T_ENB_RLC_DL, T_INT(ctxt_pP->module_id), T_INT(ctxt_pP->rnti), T_INT(rb_idP), T_INT(sdu_sizeP));
 #endif
 
 //  if (MBMS_flagP) {
@@ -657,13 +601,7 @@ rlc_op_status_t rlc_data_req_NB_IoT (const protocol_ctxt_t* const ctxt_pP,
   DevAssert(sdu_pP != NULL);
   DevCheck(sdu_sizeP > 0, sdu_sizeP, 0, 0);
 
-#if !defined(Rel10) && !defined(Rel14)
- // DevCheck(MBMS_flagP == 0, MBMS_flagP, 0, 0);
-#endif
-
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_RLC_DATA_REQ,VCD_FUNCTION_IN);
-
-#if defined(Rel10) || defined(Rel14)
 
 //  if (MBMS_flagP == TRUE) {
 //    if (ctxt_pP->enb_flag) {
@@ -676,7 +614,6 @@ rlc_op_status_t rlc_data_req_NB_IoT (const protocol_ctxt_t* const ctxt_pP,
 //
 //    key = RLC_COLL_KEY_MBMS_VALUE(ctxt_pP->module_id, ctxt_pP->rnti, ctxt_pP->enb_flag, mbms_id_p->service_id, mbms_id_p->session_id);
 //  } else
-#endif
   {
     key = RLC_COLL_KEY_VALUE(ctxt_pP->module_id, ctxt_pP->rnti, ctxt_pP->enb_flag, rb_idP, srb_flagP);
   }
@@ -696,9 +633,6 @@ rlc_op_status_t rlc_data_req_NB_IoT (const protocol_ctxt_t* const ctxt_pP,
     LOG_D(RLC, PROTOCOL_CTXT_FMT"[RB %u] Display of rlc_data_req:\n",
           PROTOCOL_CTXT_ARGS(ctxt_pP),
           rb_idP);
-#if defined(TRACE_RLC_PAYLOAD)
-    rlc_util_print_hex_octets(RLC, (unsigned char*)sdu_pP->data, sdu_sizeP);
-#endif
 
 #ifdef DEBUG_RLC_DATA_REQ
     LOG_D(RLC,"RLC_TYPE : %d\n", rlc_mode);

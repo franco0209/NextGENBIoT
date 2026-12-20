@@ -62,11 +62,9 @@
 #        endif
 #    endif
 //-----------------------------------------------------------------------------
-#ifndef NON_ACCESS_STRATUM
 #include "UTIL/MEM/mem_block.h"
 #include "UTIL/LISTS/list.h"
 #include "COMMON/mac_rrc_primitives.h"
-#endif //NON_ACCESS_STRATUM
 //-----------------------------------------------------------------------------
 #include "COMMON/platform_constants.h"
 #include "COMMON/platform_types.h"
@@ -74,10 +72,8 @@
 #include "DRB-ToAddModList.h"
 #include "SRB-ToAddMod.h"
 #include "SRB-ToAddModList.h"
-#if defined(Rel10) || defined(Rel14)
 #include "MBMS-SessionInfoList-r9.h"
 #include "PMCH-InfoList-r9.h"
-#endif
 
 
 extern pthread_t       pdcp_thread;
@@ -184,12 +180,10 @@ typedef struct pdcp_s {
 
 } pdcp_t;
 
-#if defined(Rel10) || defined(Rel14)
 typedef struct pdcp_mbms_s {
   boolean_t instanciated_instance;
   rb_id_t   rb_id;
 } pdcp_mbms_t;
-#endif
 /*
  * Following symbolic constant alters the behaviour of PDCP
  * and makes it linked to PDCP test code under targets/TEST/PDCP/
@@ -284,9 +278,7 @@ public_pdcp(
     uint8_t                  *const kRRCenc,
     uint8_t                  *const kRRCint,
     uint8_t                  *const kUPenc
-#if defined(Rel10) || defined(Rel14)
     ,PMCH_InfoList_r9_t  *pmch_InfoList_r9
-#endif
     ,rb_id_t                 *const defaultDRB 
   ));
 
@@ -359,10 +351,6 @@ public_pdcp(int pdcp_module_init     (void);)
 public_pdcp(void pdcp_module_cleanup (void);)
 public_pdcp(void pdcp_layer_init     (void);)
 public_pdcp(void pdcp_layer_cleanup  (void);)
-#if defined(PDCP_USE_NETLINK_QUEUES)
-public_pdcp(int pdcp_netlink_init    (void);)
-
-#endif
 #define PDCP2NW_DRIVER_FIFO 21
 #define NW_DRIVER2PDCP_FIFO 22
 
@@ -409,16 +397,6 @@ struct pdcp_netlink_element_s {
   uint8_t *data;
 };
 
-#if 0
-/*
- * Missing PDU information struct, a copy of this will be enqueued
- * into pdcp.missing_pdus for every missing PDU
- */
-typedef struct pdcp_missing_pdu_info_t {
-  pdcp_sn_t sequence_number;
-} pdcp_missing_pdu_info_t;
-#endif
-
 /*
  * PDCP limit values
  */
@@ -454,10 +432,8 @@ public_pdcp(pdcp_stats_t              eNB_pdcp_stats[NUMBER_OF_eNB_MAX];)
 protected_pdcp(rnti_t                 pdcp_UE_UE_module_id_to_rnti[NUMBER_OF_UE_MAX];)
 protected_pdcp(rnti_t                 pdcp_eNB_UE_instance_to_rnti[NUMBER_OF_UE_MAX];) // for noS1 mode
 protected_pdcp(unsigned int           pdcp_eNB_UE_instance_to_rnti_index;)
-#if defined(Rel10) || defined(Rel14)
 public_pdcp(pdcp_mbms_t               pdcp_mbms_array_ue[NUMBER_OF_UE_MAX][maxServiceCount][maxSessionPerPMCH];)   // some constants from openair2/RRC/LITE/MESSAGES/asn1_constants.h
 public_pdcp(pdcp_mbms_t               pdcp_mbms_array_eNB[NUMBER_OF_eNB_MAX][maxServiceCount][maxSessionPerPMCH];) // some constants from openair2/RRC/LITE/MESSAGES/asn1_constants.h
-#endif
 protected_pdcp(sdu_size_t             pdcp_output_sdu_bytes_to_write;)
 protected_pdcp(sdu_size_t             pdcp_output_header_bytes_to_write;)
 protected_pdcp(list_t                 pdcp_sdu_list;)

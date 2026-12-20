@@ -34,10 +34,6 @@
 #include "SCHED/defs.h"
 #include "SCHED/extern.h"
 
-#ifdef LOCALIZATION
-#include <sys/time.h>
-#endif
-
 uint8_t Np6[4]= {0,1,3,5};
 uint8_t Np15[4]= {0,3,8,13};
 uint8_t Np25[4]= {0,5,13,22};
@@ -128,9 +124,6 @@ lte_subframe_t get_subframe_direction(uint8_t Mod_id,uint8_t CC_id,uint8_t subfr
 
 }
 
-#ifdef LOCALIZATION
-#endif
-
 int8_t find_ue(uint16_t rnti, PHY_VARS_eNB *eNB)
 {
 
@@ -143,17 +136,6 @@ int8_t find_ue(uint16_t rnti, PHY_VARS_eNB *eNB)
       return(i);
     }
   }
-
-#ifdef CBA
-
-  for (i=0; i<NUM_MAX_CBA_GROUP; i++) {
-    if ((eNB->ulsch[i]) && // ue J is the representative of group j
-        (eNB->ulsch[i]->num_active_cba_groups) &&
-        (eNB->ulsch[i]->cba_rnti[i]== rnti))
-      return(i);
-  }
-
-#endif
 
   return(-1);
 }

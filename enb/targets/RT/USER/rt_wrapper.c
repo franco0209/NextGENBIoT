@@ -162,12 +162,3 @@ int fill_modeled_runtime_table(uint16_t runtime_phy_rx[29][6],
   // int runtime_phy_rx[29][6]; // SISO [MCS 0-28][RBs 0-5 : 6, 15, 25, 50, 75, 100] 
   // int runtime_phy_tx[29][6]
 
-#ifdef DEADLINE_SCHEDULER
-int sched_setattr(pid_t pid, const struct sched_attr *attr, unsigned int flags)
-{
-
-  return syscall(__NR_sched_setattr, pid, attr, flags);
-}
-
-#endif
-

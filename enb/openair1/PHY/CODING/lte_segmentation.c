@@ -54,9 +54,6 @@ int lte_segmentation(unsigned char *input_buffer,
       *C=*C+1;
 
     Bprime = B+((*C)*L);
-#ifdef DEBUG_SEGMENTATION
-    printf("Bprime %d\n",Bprime);
-#endif
   }
 
   if ((*C)>MAX_NUM_DLSCH_SEGMENTS) {
@@ -66,9 +63,6 @@ int lte_segmentation(unsigned char *input_buffer,
 
   // Find K+
   Bprime_by_C  = Bprime/(*C);
-#ifdef DEBUG_SEGMENTATION
-  printf("Bprime_by_C %d\n",Bprime_by_C);
-#endif
   //  Bprime = Bprime_by_C>>3;
 
   if (Bprime_by_C <= 40) {
@@ -94,16 +88,10 @@ int lte_segmentation(unsigned char *input_buffer,
   } else if (Bprime_by_C <=6144 ) { // increase by 8 bytes til here
 
     *Kplus = (Bprime_by_C>>6)<<6;
-#ifdef DEBUG_SEGMENTATION
-    printf("Bprime_by_C_by_C %d , Kplus %d\n",Bprime_by_C,*Kplus);
-#endif
 
     if (*Kplus < Bprime_by_C)
       *Kplus = *Kplus + 64;
 
-#ifdef DEBUG_SEGMENTATION
-    printf("Bprime_by_C_by_C %d , Kplus2 %d\n",Bprime_by_C,*Kplus);
-#endif
     *Kminus = (*Kplus - 64);
   } else {
     msg("lte_segmentation.c: Illegal codeword size !!!\n");
@@ -125,9 +113,6 @@ int lte_segmentation(unsigned char *input_buffer,
 
 
   *F = ((*Cplus)*(*Kplus) + (*Cminus)*(*Kminus) - (Bprime));
-#ifdef DEBUG_SEGMENTATION
-  printf("C %d, Cplus %d, Cminus %d, Kplus %d, Kminus %d, Bprime_bytes %d, Bprime %d, F %d\n",*C,*Cplus,*Cminus,*Kplus,*Kminus,Bprime>>3,Bprime,*F);
-#endif
 
   if ((input_buffer) && (output_buffers)) {
 
@@ -156,9 +141,6 @@ int lte_segmentation(unsigned char *input_buffer,
         output_buffers[r][(Kr-24)>>3] = ((uint8_t*)&crc)[2];
         output_buffers[r][1+((Kr-24)>>3)] = ((uint8_t*)&crc)[1];
         output_buffers[r][2+((Kr-24)>>3)] = ((uint8_t*)&crc)[0];
-#ifdef DEBUG_SEGMENTATION
-        printf("Segment %d : CRC %x\n",r,crc);
-#endif
       }
 
       k=0;
@@ -170,16 +152,3 @@ int lte_segmentation(unsigned char *input_buffer,
 
 
 
-#ifdef MAIN
-main()
-{
-
-  unsigned int Kplus,Kminus,C,Cplus,Cminus,F,Bbytes;
-
-  for (Bbytes=5; Bbytes<2*768; Bbytes++) {
-    lte_segmentation(0,0,Bbytes<<3,&C,&Cplus,&Cminus,&Kplus,&Kminus,&F);
-    printf("Bbytes %d : C %d, Cplus %d, Cminus %d, Kplus %d, Kminus %d, F %d\n",
-           Bbytes, C, Cplus, Cminus, Kplus, Kminus, F);
-  }
-}
-#endif

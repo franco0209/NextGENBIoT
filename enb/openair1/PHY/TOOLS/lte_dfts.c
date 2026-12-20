@@ -19,27 +19,15 @@
  *      contact@openairinterface.org
  */
 
-#ifdef USER_MODE
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#endif
 
 #include <stdint.h>
 
-#ifndef MR_MAIN
 #include "PHY/defs.h"
 #include "PHY/extern.h"
 #include "defs.h"
-#else
-#include "time_meas.h"
-#include <math.h>
-
-#define debug_msg
-#define ONE_OVER_SQRT2_Q15 23170
-
-
-#endif
 
 #define ONE_OVER_SQRT3_Q15 18919
 
@@ -56,7 +44,6 @@ const static int16_t conjugatedft[32] __attribute__((aligned(32))) = {-1,1,-1,1,
 
 const static int16_t reflip[32]  __attribute__((aligned(32))) = {1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1};
 
-#if defined(__x86_64__) || defined(__i386__)
 static inline void cmac(__m128i a,__m128i b, __m128i *re32, __m128i *im32) __attribute__((always_inline));
 static inline void cmac(__m128i a,__m128i b, __m128i *re32, __m128i *im32)
 {
@@ -263,160 +250,6 @@ static inline __m256i packed_cmult2_256(__m256i a,__m256i b,__m256i b2)
 }
 #endif
 
-#elif defined (__arm__)
-static inline void cmac(int16x8_t a,int16x8_t b, int32x4_t *re32, int32x4_t *im32) __attribute__((always_inline));
-static inline void cmac(int16x8_t a,int16x8_t b, int32x4_t *re32, int32x4_t *im32)
-{
-
-  
-  int32x4_t ab_re0,ab_re1,ab_im0,ab_im1;
-  int16x8_t bflip = vrev32q_s16(b);
-  int16x8_t bconj = vmulq_s16(b,*(int16x8_t *)reflip);
-
-  ab_re0 = vmull_s16(((int16x4_t*)&a)[0],((int16x4_t*)&bconj)[0]);
-  ab_re1 = vmull_s16(((int16x4_t*)&a)[1],((int16x4_t*)&bconj)[1]);
-  ab_im0 = vmull_s16(((int16x4_t*)&a)[0],((int16x4_t*)&bflip)[0]);
-  ab_im1 = vmull_s16(((int16x4_t*)&a)[1],((int16x4_t*)&bflip)[1]);
-  *re32 = vqaddq_s32(*re32,vcombine_s32(vpadd_s32(((int32x2_t*)&ab_re0)[0],((int32x2_t*)&ab_re0)[1]),
-					vpadd_s32(((int32x2_t*)&ab_re1)[0],((int32x2_t*)&ab_re1)[1])));
-  *im32 = vqaddq_s32(*im32,vcombine_s32(vpadd_s32(((int32x2_t*)&ab_im0)[0],((int32x2_t*)&ab_im0)[1]),
-					vpadd_s32(((int32x2_t*)&ab_im1)[0],((int32x2_t*)&ab_im1)[1])));
-}
-
-static inline void cmacc(int16x8_t a,int16x8_t b, int32x4_t *re32, int32x4_t *im32) __attribute__((always_inline));
-static inline void cmacc(int16x8_t a,int16x8_t b, int32x4_t *re32, int32x4_t *im32)
-{
-  int32x4_t ab_re0,ab_re1,ab_im0,ab_im1;
-  int16x8_t bconj = vmulq_s16(b,*(int16x8_t *)reflip);
-  int16x8_t bflip = vrev32q_s16(bconj);
-
-  ab_re0 = vmull_s16(((int16x4_t*)&a)[0],((int16x4_t*)&b)[0]);
-  ab_re1 = vmull_s16(((int16x4_t*)&a)[1],((int16x4_t*)&b)[1]);
-  ab_im0 = vmull_s16(((int16x4_t*)&a)[0],((int16x4_t*)&bflip)[0]);
-  ab_im1 = vmull_s16(((int16x4_t*)&a)[1],((int16x4_t*)&bflip)[1]);
-  *re32 = vqaddq_s32(*re32,vcombine_s32(vpadd_s32(((int32x2_t*)&ab_re0)[0],((int32x2_t*)&ab_re0)[1]),
-					vpadd_s32(((int32x2_t*)&ab_re1)[0],((int32x2_t*)&ab_re1)[1])));
-  *im32 = vqaddq_s32(*im32,vcombine_s32(vpadd_s32(((int32x2_t*)&ab_im0)[0],((int32x2_t*)&ab_im0)[1]),
-					vpadd_s32(((int32x2_t*)&ab_im1)[0],((int32x2_t*)&ab_im1)[1])));
-
-}
-
-static inline void cmult(int16x8_t a,int16x8_t b, int32x4_t *re32, int32x4_t *im32) __attribute__((always_inline));
-static inline void cmult(int16x8_t a,int16x8_t b, int32x4_t *re32, int32x4_t *im32)
-{
-  int32x4_t ab_re0,ab_re1,ab_im0,ab_im1;
-  int16x8_t bflip = vrev32q_s16(b);
-  int16x8_t bconj = vmulq_s16(b,*(int16x8_t *)reflip);
-  int16x4_t al,ah,bcl,bch,bfl,bfh;
-  int32x2_t abr0l,abr0h,abr1l,abr1h,abi0l,abi0h,abi1l,abi1h;
-
-  al  = vget_low_s16(a);      ah = vget_high_s16(a);
-  bcl = vget_low_s16(bconj);  bch = vget_high_s16(bconj);
-  bfl = vget_low_s16(bflip);  bfh = vget_high_s16(bflip);
-
-  ab_re0 = vmull_s16(al,bcl);
-  ab_re1 = vmull_s16(ah,bch);
-  ab_im0 = vmull_s16(al,bfl);
-  ab_im1 = vmull_s16(ah,bfh);
-  abr0l = vget_low_s32(ab_re0); abr0h = vget_high_s32(ab_re0);
-  abr1l = vget_low_s32(ab_re1); abr1h = vget_high_s32(ab_re1);
-  abi0l = vget_low_s32(ab_im0); abi0h = vget_high_s32(ab_im0);
-  abi1l = vget_low_s32(ab_im1); abi1h = vget_high_s32(ab_im1);
-
-  *re32 = vcombine_s32(vpadd_s32(abr0l,abr0h),
-                       vpadd_s32(abr1l,abr1h));
-  *im32 = vcombine_s32(vpadd_s32(abi0l,abi0h),
-                       vpadd_s32(abi1l,abi1h));
-}
-
-static inline void cmultc(int16x8_t a,int16x8_t b, int32x4_t *re32, int32x4_t *im32) __attribute__((always_inline));
-
-static inline void cmultc(int16x8_t a,int16x8_t b, int32x4_t *re32, int32x4_t *im32)
-{
-  int32x4_t ab_re0,ab_re1,ab_im0,ab_im1;
-  int16x8_t bconj = vmulq_s16(b,*(int16x8_t *)reflip);
-  int16x8_t bflip = vrev32q_s16(bconj);
-  int16x4_t al,ah,bl,bh,bfl,bfh; 
-  int32x2_t abr0l,abr0h,abr1l,abr1h,abi0l,abi0h,abi1l,abi1h;
-  al  = vget_low_s16(a);     ah = vget_high_s16(a);
-  bl  = vget_low_s16(b);     bh = vget_high_s16(b);
-  bfl = vget_low_s16(bflip); bfh = vget_high_s16(bflip);
-
-  ab_re0 = vmull_s16(al,bl);
-  ab_re1 = vmull_s16(ah,bh);
-  ab_im0 = vmull_s16(al,bfl);
-  ab_im1 = vmull_s16(ah,bfh);
-
-  abr0l = vget_low_s32(ab_re0); abr0h = vget_high_s32(ab_re0);
-  abr1l = vget_low_s32(ab_re1); abr1h = vget_high_s32(ab_re1);
-  abi0l = vget_low_s32(ab_im0); abi0h = vget_high_s32(ab_im0);
-  abi1l = vget_low_s32(ab_im1); abi1h = vget_high_s32(ab_im1);
-
-  *re32 = vcombine_s32(vpadd_s32(abr0l,abr0h),
-		       vpadd_s32(abr1l,abr1h));
-  *im32 = vcombine_s32(vpadd_s32(abi0l,abi0h),
-		       vpadd_s32(abi1l,abi1h));
-
-}
-
-
-static inline int16x8_t cpack(int32x4_t xre,int32x4_t xim) __attribute__((always_inline));
-
-static inline int16x8_t cpack(int32x4_t xre,int32x4_t xim)
-{
-  int32x4x2_t xtmp;
-
-  xtmp = vzipq_s32(xre,xim);
-  return(vcombine_s16(vqshrn_n_s32(xtmp.val[0],15),vqshrn_n_s32(xtmp.val[1],15)));
-
-}
-
-
-static inline void packed_cmult(int16x8_t a,int16x8_t b, int16x8_t *c) __attribute__((always_inline));
-
-static inline void packed_cmult(int16x8_t a,int16x8_t b, int16x8_t *c)
-{
-
-  int32x4_t cre,cim;
-  cmult(a,b,&cre,&cim);
-  *c = cpack(cre,cim);
-
-}
-
-
-static inline void packed_cmultc(int16x8_t a,int16x8_t b, int16x8_t *c) __attribute__((always_inline));
-
-static inline void packed_cmultc(int16x8_t a,int16x8_t b, int16x8_t *c)
-{
-
-  int32x4_t cre,cim;
-
-  cmultc(a,b,&cre,&cim);
-  *c = cpack(cre,cim);
-
-}
-
-static inline int16x8_t packed_cmult2(int16x8_t a,int16x8_t b,  int16x8_t b2) __attribute__((always_inline));
-
-static inline int16x8_t packed_cmult2(int16x8_t a,int16x8_t b,  int16x8_t b2)
-{
-
-int32x4_t ab_re0,ab_re1,ab_im0,ab_im1,cre,cim;
-  
-  ab_re0 = vmull_s16(((int16x4_t*)&a)[0],((int16x4_t*)&b)[0]);
-  ab_re1 = vmull_s16(((int16x4_t*)&a)[1],((int16x4_t*)&b)[1]);
-  ab_im0 = vmull_s16(((int16x4_t*)&a)[0],((int16x4_t*)&b2)[0]);
-  ab_im1 = vmull_s16(((int16x4_t*)&a)[1],((int16x4_t*)&b2)[1]);
-  cre = vcombine_s32(vpadd_s32(((int32x2_t*)&ab_re0)[0],((int32x2_t*)&ab_re0)[1]),
-		     vpadd_s32(((int32x2_t*)&ab_re1)[0],((int32x2_t*)&ab_re1)[1]));
-  cim = vcombine_s32(vpadd_s32(((int32x2_t*)&ab_im0)[0],((int32x2_t*)&ab_im0)[1]),
-		     vpadd_s32(((int32x2_t*)&ab_im1)[0],((int32x2_t*)&ab_im1)[1]));
-  return(cpack(cre,cim));
-
-}
-
-#endif
-
 const static int16_t W0s[16]__attribute__((aligned(32))) = {32767,0,32767,0,32767,0,32767,0,32767,0,32767,0,32767,0,32767,0};
 
 const static int16_t W13s[16]__attribute__((aligned(32))) = {-16384,-28378,-16384,-28378,-16384,-28378,-16384,-28378,-16384,-28378,-16384,-28378,-16384,-28378,-16384,-28378};
@@ -427,7 +260,6 @@ const static int16_t W25s[16]__attribute__((aligned(32))) = {-26509,-19260,-2650
 const static int16_t W35s[16]__attribute__((aligned(32))) = {-26510,19260,-26510,19260,-26510,19260,-26510,19260,-26510,19260,-26510,19260,-26510,19260,-26510,19260};
 const static int16_t W45s[16]__attribute__((aligned(32))) = {10126,31163,10126,31163,10126,31163,10126,31163,10126,31163,10126,31163,10126,31163,10126,31163};
 
-#if defined(__x86_64__) || defined(__i386__)
 const __m128i *W0 = (__m128i *)W0s;
 const __m128i *W13 = (__m128i *)W13s;
 const __m128i *W23 = (__m128i *)W23s;
@@ -446,15 +278,6 @@ const __m256i *W35_256 = (__m256i *)W35s;
 const __m256i *W45_256 = (__m256i *)W45s;
 #endif
 
-#elif defined(__arm__)
-int16x8_t *W0  = (int16x8_t *)W0s;
-int16x8_t *W13 = (int16x8_t *)W13s;
-int16x8_t *W23 = (int16x8_t *)W23s;
-int16x8_t *W15 = (int16x8_t *)W15s;
-int16x8_t *W25 = (int16x8_t *)W25s;
-int16x8_t *W35 = (int16x8_t *)W35s;
-int16x8_t *W45 = (int16x8_t *)W45s;
-#endif
 const static int16_t dft_norm_table[16] = {9459,  //12
 					   6689,//24
 					   5461,//36
@@ -474,7 +297,6 @@ const static int16_t dft_norm_table[16] = {9459,  //12
 }; //sqrt(5) //300
 
 
-#if defined(__x86_64__) || defined(__i386__)
 static inline void bfly2(__m128i *x0, __m128i *x1,__m128i *y0, __m128i *y1,__m128i *tw)__attribute__((always_inline));
 
 static inline void bfly2(__m128i *x0, __m128i *x1,__m128i *y0, __m128i *y1,__m128i *tw)
@@ -531,31 +353,6 @@ static inline void bfly2_256(__m256i *x0, __m256i *x1,__m256i *y0, __m256i *y1,_
 
 #endif
 
-#elif defined(__arm__)
-
-static inline void bfly2(int16x8_t *x0, int16x8_t *x1,int16x8_t *y0, int16x8_t *y1,int16x8_t *tw)__attribute__((always_inline));
-
-static inline void bfly2(int16x8_t *x0, int16x8_t *x1,int16x8_t *y0, int16x8_t *y1,int16x8_t *tw)
-{
-
-  int32x4_t x0r_2,x0i_2,x1r_2,x1i_2,dy0r,dy1r,dy0i,dy1i;
-
-  cmult(*(x0),*(W0),&x0r_2,&x0i_2);
-  cmult(*(x1),*(tw),&x1r_2,&x1i_2);
-
-  dy0r = vqaddq_s32(x0r_2,x1r_2);
-  dy1r = vqsubq_s32(x0r_2,x1r_2);
-  dy0i = vqaddq_s32(x0i_2,x1i_2);
-  dy1i = vqsubq_s32(x0i_2,x1i_2);
-
-  *y0 = cpack(dy0r,dy0i);
-  *y1 = cpack(dy1r,dy1i);
-}
-
-
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
 static inline void bfly2_tw1(__m128i *x0, __m128i *x1, __m128i *y0, __m128i *y1)__attribute__((always_inline));
 
 static inline void bfly2_tw1(__m128i *x0, __m128i *x1, __m128i *y0, __m128i *y1)
@@ -565,21 +362,6 @@ static inline void bfly2_tw1(__m128i *x0, __m128i *x1, __m128i *y0, __m128i *y1)
   *y1  = _mm_subs_epi16(*x0,*x1);
 
 }
-
-#elif defined(__arm__)
-
-static inline void bfly2_tw1(int16x8_t *x0, int16x8_t *x1, int16x8_t *y0, int16x8_t *y1)__attribute__((always_inline));
-
-static inline void bfly2_tw1(int16x8_t *x0, int16x8_t *x1, int16x8_t *y0, int16x8_t *y1)
-{
-
-  *y0  = vqaddq_s16(*x0,*x1);
-  *y1  = vqsubq_s16(*x0,*x1);
-
-}
-#endif
- 
-#if defined(__x86_64__) || defined(__i386__)
 
 static inline void bfly2_16(__m128i *x0, __m128i *x1, __m128i *y0, __m128i *y1, __m128i *tw, __m128i *twb)__attribute__((always_inline));
 
@@ -628,20 +410,6 @@ static inline void bfly2_16_256(__m256i *x0, __m256i *x1, __m256i *y0, __m256i *
 #endif
 
 
-#elif defined(__arm__)
-
-static inline void bfly2_16(int16x8_t *x0, int16x8_t *x1, int16x8_t *y0, int16x8_t *y1, int16x8_t *tw, int16x8_t *twb)__attribute__((always_inline));
-
-static inline void bfly2_16(int16x8_t *x0, int16x8_t *x1, int16x8_t *y0, int16x8_t *y1, int16x8_t *tw, int16x8_t *twb)
-{
-
-  *y0  = vqaddq_s16(*x0,*x1);
-  *y1  = vqsubq_s16(*x0,*x1);
-
-}
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
 static inline void ibfly2(__m128i *x0, __m128i *x1,__m128i *y0, __m128i *y1,__m128i *tw)__attribute__((always_inline));
 
 static inline void ibfly2(__m128i *x0, __m128i *x1,__m128i *y0, __m128i *y1,__m128i *tw)
@@ -696,30 +464,7 @@ static inline void ibfly2_256(__m256i *x0, __m256i *x1,__m256i *y0, __m256i *y1,
 }
 #endif
 
-#elif defined(__arm__)
-static inline void ibfly2(int16x8_t *x0, int16x8_t *x1,int16x8_t *y0, int16x8_t *y1,int16x8_t *tw)
-{
-
-  int32x4_t x0r_2,x0i_2,x1r_2,x1i_2,dy0r,dy1r,dy0i,dy1i;
-
-  cmultc(*(x0),*(W0),&x0r_2,&x0i_2);
-  cmultc(*(x1),*(tw),&x1r_2,&x1i_2);
-
-  dy0r = vqaddq_s32(x0r_2,x1r_2);
-  dy1r = vqsubq_s32(x0r_2,x1r_2);
-  dy0i = vqaddq_s32(x0i_2,x1i_2);
-  dy1i = vqsubq_s32(x0i_2,x1i_2);
-
-  *y0 = cpack(dy0r,dy0i);
-  *y1 = cpack(dy1r,dy1i);
-
-}
-
-#endif
-
 // This is the radix-3 butterfly (fft)
-
-#if defined(__x86_64__) || defined(__i386__)
 
 static inline void bfly3(__m128i *x0,__m128i *x1,__m128i *x2,
                          __m128i *y0,__m128i *y1,__m128i *y2,
@@ -753,35 +498,6 @@ static inline void bfly3_256(__m256i *x0,__m256i *x1,__m256i *x2,
 
 #endif
 
-#elif defined(__arm__)
-static inline void bfly3(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,
-                         int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,
-                         int16x8_t *tw1,int16x8_t *tw2) __attribute__((always_inline));
-
-static inline void bfly3(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,
-                         int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,
-                         int16x8_t *tw1,int16x8_t *tw2)
-{
-
-  int32x4_t tmpre,tmpim;
-  int16x8_t x1_2,x2_2;
-
-  packed_cmult(*(x1),*(tw1),&x1_2);
-  packed_cmult(*(x2),*(tw2),&x2_2);
-  *(y0)  = vqaddq_s16(*(x0),vqaddq_s16(x1_2,x2_2));
-  cmult(x1_2,*(W13),&tmpre,&tmpim);
-  cmac(x2_2,*(W23),&tmpre,&tmpim);
-  *(y1) = cpack(tmpre,tmpim);
-  *(y1) = vqaddq_s16(*(x0),*(y1));
-  cmult(x1_2,*(W23),&tmpre,&tmpim);
-  cmac(x2_2,*(W13),&tmpre,&tmpim);
-  *(y2) = cpack(tmpre,tmpim);
-  *(y2) = vqaddq_s16(*(x0),*(y2));
-}
-
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
 static inline void ibfly3(__m128i *x0,__m128i *x1,__m128i *x2,
 			  __m128i *y0,__m128i *y1,__m128i *y2,
 			  __m128i *tw1,__m128i *tw2) __attribute__((always_inline));
@@ -814,34 +530,6 @@ static inline void ibfly3_256(__m256i *x0,__m256i *x1,__m256i *x2,
 
 #endif
 
-#elif defined(__arm__)
-static inline void ibfly3(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,
-			  int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,
-			  int16x8_t *tw1,int16x8_t *tw2) __attribute__((always_inline));
-
-static inline void ibfly3(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,
-			  int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,
-			  int16x8_t *tw1,int16x8_t *tw2)
-{
-
-  int32x4_t tmpre,tmpim;
-  int16x8_t x1_2,x2_2;
-
-  packed_cmultc(*(x1),*(tw1),&x1_2);
-  packed_cmultc(*(x2),*(tw2),&x2_2);
-  *(y0)  = vqaddq_s16(*(x0),vqaddq_s16(x1_2,x2_2));
-  cmultc(x1_2,*(W13),&tmpre,&tmpim);
-  cmacc(x2_2,*(W23),&tmpre,&tmpim);
-  *(y1) = cpack(tmpre,tmpim);
-  *(y1) = vqaddq_s16(*(x0),*(y1));
-  cmultc(x1_2,*(W23),&tmpre,&tmpim);
-  cmacc(x2_2,*(W13),&tmpre,&tmpim);
-  *(y2) = cpack(tmpre,tmpim);
-  *(y2) = vqaddq_s16(*(x0),*(y2));
-}
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
 static inline void bfly3_tw1(__m128i *x0,__m128i *x1,__m128i *x2,
                              __m128i *y0,__m128i *y1,__m128i *y2) __attribute__((always_inline));
 
@@ -869,31 +557,6 @@ static inline void bfly3_tw1_256(__m256i *x0,__m256i *x1,__m256i *x2,
 
 #endif
 
-#elif defined(__arm__)
-static inline void bfly3_tw1(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,
-                             int16x8_t *y0,int16x8_t *y1,int16x8_t *y2) __attribute__((always_inline));
-
-static inline void bfly3_tw1(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,
-                             int16x8_t *y0,int16x8_t *y1,int16x8_t *y2)
-{
-
-  int32x4_t tmpre,tmpim;
-
-  *(y0) = vqaddq_s16(*(x0),vqaddq_s16(*(x1),*(x2)));
-  cmult(*(x1),*(W13),&tmpre,&tmpim);
-  cmac(*(x2),*(W23),&tmpre,&tmpim);
-  *(y1) = cpack(tmpre,tmpim);
-  *(y1) = vqaddq_s16(*(x0),*(y1));
-  cmult(*(x1),*(W23),&tmpre,&tmpim);
-  cmac(*(x2),*(W13),&tmpre,&tmpim);
-  *(y2) = cpack(tmpre,tmpim);
-  *(y2) = vqaddq_s16(*(x0),*(y2));
-
-}
-
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
 static inline void bfly4(__m128i *x0,__m128i *x1,__m128i *x2,__m128i *x3,
                          __m128i *y0,__m128i *y1,__m128i *y2,__m128i *y3,
                          __m128i *tw1,__m128i *tw2,__m128i *tw3)__attribute__((always_inline));
@@ -977,51 +640,7 @@ static inline void bfly4_256(__m256i *x0,__m256i *x1,__m256i *x2,__m256i *x3,
   *(y3) = _mm256_add_epi16(*(x0),cpack_256(dy3r,dy3i));
 }
 #endif
-#elif defined(__arm__)
-static inline void bfly4(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-                         int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3,
-                         int16x8_t *tw1,int16x8_t *tw2,int16x8_t *tw3)__attribute__((always_inline));
 
-static inline void bfly4(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-                         int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3,
-                         int16x8_t *tw1,int16x8_t *tw2,int16x8_t *tw3)
-{
-
-  int32x4_t x1r_2,x1i_2,x2r_2,x2i_2,x3r_2,x3i_2,dy0r,dy0i,dy1r,dy1i,dy2r,dy2i,dy3r,dy3i;
-
-  //  cmult(*(x0),*(W0),&x0r_2,&x0i_2);
-  cmult(*(x1),*(tw1),&x1r_2,&x1i_2);
-  cmult(*(x2),*(tw2),&x2r_2,&x2i_2);
-  cmult(*(x3),*(tw3),&x3r_2,&x3i_2);
-  //  dy0r = _mm_add_epi32(x0r_2,_mm_add_epi32(x1r_2,_mm_add_epi32(x2r_2,x3r_2)));
-  //  dy0i = _mm_add_epi32(x0i_2,_mm_add_epi32(x1i_2,_mm_add_epi32(x2i_2,x3i_2)));
-  //  *(y0)  = cpack(dy0r,dy0i);
-  dy0r = vqaddq_s32(x1r_2,vqaddq_s32(x2r_2,x3r_2));
-  dy0i = vqaddq_s32(x1i_2,vqaddq_s32(x2i_2,x3i_2));
-  *(y0)  = vqaddq_s16(*(x0),cpack(dy0r,dy0i));
-  //  dy1r = _mm_add_epi32(x0r_2,_mm_sub_epi32(x1i_2,_mm_add_epi32(x2r_2,x3i_2)));
-  //  dy1i = _mm_sub_epi32(x0i_2,_mm_add_epi32(x1r_2,_mm_sub_epi32(x2i_2,x3r_2)));
-  //  *(y1)  = cpack(dy1r,dy1i);
-  dy1r = vqsubq_s32(x1i_2,vqaddq_s32(x2r_2,x3i_2));
-  dy1i = vqsubq_s32(vqsubq_s32(x3r_2,x2i_2),x1r_2);
-  *(y1)  = vqaddq_s16(*(x0),cpack(dy1r,dy1i));
-  //  dy2r = _mm_sub_epi32(x0r_2,_mm_sub_epi32(x1r_2,_mm_sub_epi32(x2r_2,x3r_2)));
-  //  dy2i = _mm_sub_epi32(x0i_2,_mm_sub_epi32(x1i_2,_mm_sub_epi32(x2i_2,x3i_2)));
-  //  *(y2)  = cpack(dy2r,dy2i);
-  dy2r = vqsubq_s32(vqsubq_s32(x2r_2,x3r_2),x1r_2);
-  dy2i = vqsubq_s32(vqsubq_s32(x2i_2,x3i_2),x1i_2);
-  *(y2)  = vqaddq_s16(*(x0),cpack(dy2r,dy2i));
-  //  dy3r = _mm_sub_epi32(x0r_2,_mm_add_epi32(x1i_2,_mm_sub_epi32(x2r_2,x3i_2)));
-  //  dy3i = _mm_add_epi32(x0i_2,_mm_sub_epi32(x1r_2,_mm_add_epi32(x2i_2,x3r_2)));
-  //  *(y3) = cpack(dy3r,dy3i);
-  dy3r = vqsubq_s32(vqsubq_s32(x3i_2,x2r_2),x1i_2);
-  dy3i = vqsubq_s32(x1r_2,vqaddq_s32(x2i_2,x3r_2));
-  *(y3) = vqaddq_s16(*(x0),cpack(dy3r,dy3i));
-}
-
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
 static inline void ibfly4(__m128i *x0,__m128i *x1,__m128i *x2,__m128i *x3,
                           __m128i *y0,__m128i *y1,__m128i *y2,__m128i *y3,
                           __m128i *tw1,__m128i *tw2,__m128i *tw3)__attribute__((always_inline));
@@ -1085,41 +704,6 @@ static inline void ibfly4_256(__m256i *x0,__m256i *x1,__m256i *x2,__m256i *x3,
 }
 
 #endif
-#elif defined(__arm__)
-
-static inline void ibfly4(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-                          int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3,
-                          int16x8_t *tw1,int16x8_t *tw2,int16x8_t *tw3)__attribute__((always_inline));
-
-static inline void ibfly4(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-                          int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3,
-                          int16x8_t *tw1,int16x8_t *tw2,int16x8_t *tw3)
-{
-
-  int32x4_t x1r_2,x1i_2,x2r_2,x2i_2,x3r_2,x3i_2,dy0r,dy0i,dy1r,dy1i,dy2r,dy2i,dy3r,dy3i;
-
-
-  cmultc(*(x1),*(tw1),&x1r_2,&x1i_2);
-  cmultc(*(x2),*(tw2),&x2r_2,&x2i_2);
-  cmultc(*(x3),*(tw3),&x3r_2,&x3i_2);
-
-  dy0r  = vqaddq_s32(x1r_2,vqaddq_s32(x2r_2,x3r_2));
-  dy0i  = vqaddq_s32(x1i_2,vqaddq_s32(x2i_2,x3i_2));
-  *(y0) = vqaddq_s16(*(x0),cpack(dy0r,dy0i));
-  dy3r  = vqsubq_s32(x1i_2,vqaddq_s32(x2r_2,x3i_2));
-  dy3i  = vqsubq_s32(vqsubq_s32(x3r_2,x2i_2),x1r_2);
-  *(y3) = vqaddq_s16(*(x0),cpack(dy3r,dy3i));
-  dy2r  = vqsubq_s32(vqsubq_s32(x2r_2,x3r_2),x1r_2);
-  dy2i  = vqsubq_s32(vqsubq_s32(x2i_2,x3i_2),x1i_2);
-  *(y2) = vqaddq_s16(*(x0),cpack(dy2r,dy2i));
-  dy1r  = vqsubq_s32(vqsubq_s32(x3i_2,x2r_2),x1i_2);
-  dy1i  = vqsubq_s32(x1r_2,vqaddq_s32(x2i_2,x3r_2));
-  *(y1) = vqaddq_s16(*(x0),cpack(dy1r,dy1i));
-}
-
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
 
 static inline void bfly4_tw1(__m128i *x0,__m128i *x1,__m128i *x2,__m128i *x3,
                              __m128i *y0,__m128i *y1,__m128i *y2,__m128i *y3)__attribute__((always_inline));
@@ -1162,40 +746,9 @@ static inline void bfly4_tw1_256(__m256i *x0,__m256i *x1,__m256i *x2,__m256i *x3
 
 #endif
 
-#elif defined(__arm__)
-
-static inline void bfly4_tw1(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-                             int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3)__attribute__((always_inline));
-
-static inline void bfly4_tw1(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-                             int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3)
-{
-
-  register int16x8_t x1_flip,x3_flip;
-
-  *(y0) = vqaddq_s16(*(x0),vqaddq_s16(*(x1),vqaddq_s16(*(x2),*(x3))));
-  x1_flip = vrev32q_s16(vmulq_s16(*(x1),*(int16x8_t*)conjugatedft));
-  x3_flip = vrev32q_s16(vmulq_s16(*(x3),*(int16x8_t*)conjugatedft));
-  *(y1)   = vqaddq_s16(*(x0),vqsubq_s16(x1_flip,vqaddq_s16(*(x2),x3_flip)));
-  *(y2)   = vqsubq_s16(*(x0),vqsubq_s16(*(x1),vqsubq_s16(*(x2),*(x3))));
-  *(y3)   = vqsubq_s16(*(x0),vqaddq_s16(x1_flip,vqsubq_s16(*(x2),x3_flip)));
-}
-
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
-
 static inline void ibfly4_tw1(__m128i *x0,__m128i *x1,__m128i *x2,__m128i *x3,
                               __m128i *y0,__m128i *y1,__m128i *y2,__m128i *y3)__attribute__((always_inline));
 
-#elif defined(__arm__)
-static inline void ibfly4_tw1(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-			      int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3)__attribute__((always_inline));
-
-
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
 static inline void bfly4_16(__m128i *x0,__m128i *x1,__m128i *x2,__m128i *x3,
                             __m128i *y0,__m128i *y1,__m128i *y2,__m128i *y3,
                             __m128i *tw1,__m128i *tw2,__m128i *tw3,
@@ -1286,40 +839,6 @@ static inline void bfly4_16_256(__m256i *x0,__m256i *x1,__m256i *x2,__m256i *x3,
 
 #endif
 
-#elif defined(__arm__)
-
-static inline void bfly4_16(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-                            int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3,
-                            int16x8_t *tw1,int16x8_t *tw2,int16x8_t *tw3,
-                            int16x8_t *tw1b,int16x8_t *tw2b,int16x8_t *tw3b)__attribute__((always_inline));
-
-static inline void bfly4_16(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-                            int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3,
-                            int16x8_t *tw1,int16x8_t *tw2,int16x8_t *tw3,
-                            int16x8_t *tw1b,int16x8_t *tw2b,int16x8_t *tw3b)
-{
-
-  register int16x8_t x1t,x2t,x3t,x02t,x13t;
-  register int16x8_t x1_flip,x3_flip;
-
-  x1t = packed_cmult2(*(x1),*(tw1),*(tw1b));
-  x2t = packed_cmult2(*(x2),*(tw2),*(tw2b));
-  x3t = packed_cmult2(*(x3),*(tw3),*(tw3b));
-
-x02t  = vqaddq_s16(*(x0),x2t);
-  x13t  = vqaddq_s16(x1t,x3t);
-  *(y0)   = vqaddq_s16(x02t,x13t);
-  *(y2)   = vqsubq_s16(x02t,x13t);
-  x1_flip = vrev32q_s16(vmulq_s16(x1t,*(int16x8_t*)conjugatedft));
-  x3_flip = vrev32q_s16(vmulq_s16(x3t,*(int16x8_t*)conjugatedft));
-  x02t  = vqsubq_s16(*(x0),x2t);
-  x13t  = vqsubq_s16(x1_flip,x3_flip);
-  *(y1)   = vqaddq_s16(x02t,x13t);  // x0 + x1f - x2 - x3f
-  *(y3)   = vqsubq_s16(x02t,x13t);  // x0 - x1f - x2 + x3f
-}
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
 static inline void ibfly4_16(__m128i *x0,__m128i *x1,__m128i *x2,__m128i *x3,
                              __m128i *y0,__m128i *y1,__m128i *y2,__m128i *y3,
                              __m128i *tw1,__m128i *tw2,__m128i *tw3,
@@ -1409,40 +928,6 @@ static inline void ibfly4_16_256(__m256i *x0,__m256i *x1,__m256i *x2,__m256i *x3
 }
 #endif
 
-#elif defined(__arm__)
-static inline void ibfly4_16(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-			     int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3,
-			     int16x8_t *tw1,int16x8_t *tw2,int16x8_t *tw3,
-			     int16x8_t *tw1b,int16x8_t *tw2b,int16x8_t *tw3b)__attribute__((always_inline));
-
-static inline void ibfly4_16(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-			     int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3,
-			     int16x8_t *tw1,int16x8_t *tw2,int16x8_t *tw3,
-			     int16x8_t *tw1b,int16x8_t *tw2b,int16x8_t *tw3b)
-{
-
-  register int16x8_t x1t,x2t,x3t,x02t,x13t;
-  register int16x8_t x1_flip,x3_flip;
-
-  x1t = packed_cmult2(*(x1),*(tw1),*(tw1b));
-  x2t = packed_cmult2(*(x2),*(tw2),*(tw2b));
-  x3t = packed_cmult2(*(x3),*(tw3),*(tw3b));
-
-  x02t    = vqaddq_s16(*(x0),x2t);
-  x13t    = vqaddq_s16(x1t,x3t);
-  *(y0)   = vqaddq_s16(x02t,x13t);
-  *(y2)   = vqsubq_s16(x02t,x13t);
-  x1_flip = vrev32q_s16(vmulq_s16(x1t,*(int16x8_t*)conjugatedft));
-  x3_flip = vrev32q_s16(vmulq_s16(x3t,*(int16x8_t*)conjugatedft));
-  x02t    = vqsubq_s16(*(x0),x2t);
-  x13t    = vqsubq_s16(x1_flip,x3_flip);
-  *(y3)   = vqaddq_s16(x02t,x13t);  // x0 - x1f - x2 + x3f
-  *(y1)   = vqsubq_s16(x02t,x13t);  // x0 + x1f - x2 - x3f
-}
-
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
 static inline void bfly5(__m128i *x0, __m128i *x1, __m128i *x2, __m128i *x3,__m128i *x4,
                          __m128i *y0, __m128i *y1, __m128i *y2, __m128i *y3,__m128i *y4,
                          __m128i *tw1,__m128i *tw2,__m128i *tw3,__m128i *tw4)__attribute__((always_inline));
@@ -1499,60 +984,6 @@ static inline void bfly5_256(__m256i *x0, __m256i *x1, __m256i *x2, __m256i *x3,
 
 #endif
 
-#elif defined(__arm__)
-static inline void bfly5(int16x8_t *x0, int16x8_t *x1, int16x8_t *x2, int16x8_t *x3,int16x8_t *x4,
-                         int16x8_t *y0, int16x8_t *y1, int16x8_t *y2, int16x8_t *y3,int16x8_t *y4,
-                         int16x8_t *tw1,int16x8_t *tw2,int16x8_t *tw3,int16x8_t *tw4)__attribute__((always_inline));
-
-static inline void bfly5(int16x8_t *x0, int16x8_t *x1, int16x8_t *x2, int16x8_t *x3,int16x8_t *x4,
-                         int16x8_t *y0, int16x8_t *y1, int16x8_t *y2, int16x8_t *y3,int16x8_t *y4,
-                         int16x8_t *tw1,int16x8_t *tw2,int16x8_t *tw3,int16x8_t *tw4)
-{
-
-int16x8_t x1_2,x2_2,x3_2,x4_2;
-  int32x4_t tmpre,tmpim;
-
-  packed_cmult(*(x1),*(tw1),&x1_2);
-  packed_cmult(*(x2),*(tw2),&x2_2);
-  packed_cmult(*(x3),*(tw3),&x3_2);
-  packed_cmult(*(x4),*(tw4),&x4_2);
-
-  *(y0)  = vqaddq_s16(*(x0),vqaddq_s16(x1_2,vqaddq_s16(x2_2,vqaddq_s16(x3_2,x4_2))));
-  cmult(x1_2,*(W15),&tmpre,&tmpim);
-  cmac(x2_2,*(W25),&tmpre,&tmpim);
-  cmac(x3_2,*(W35),&tmpre,&tmpim);
-  cmac(x4_2,*(W45),&tmpre,&tmpim);
-  *(y1) = cpack(tmpre,tmpim);
-  *(y1) = vqaddq_s16(*(x0),*(y1));
-
-  cmult(x1_2,*(W25),&tmpre,&tmpim);
-  cmac(x2_2,*(W45),&tmpre,&tmpim);
-  cmac(x3_2,*(W15),&tmpre,&tmpim);
-  cmac(x4_2,*(W35),&tmpre,&tmpim);
-  *(y2) = cpack(tmpre,tmpim);
-  *(y2) = vqaddq_s16(*(x0),*(y2));
-
-  cmult(x1_2,*(W35),&tmpre,&tmpim);
-  cmac(x2_2,*(W15),&tmpre,&tmpim);
-  cmac(x3_2,*(W45),&tmpre,&tmpim);
-  cmac(x4_2,*(W25),&tmpre,&tmpim);
-  *(y3) = cpack(tmpre,tmpim);
-  *(y3) = vqaddq_s16(*(x0),*(y3));
-
-  cmult(x1_2,*(W45),&tmpre,&tmpim);
-  cmac(x2_2,*(W35),&tmpre,&tmpim);
-  cmac(x3_2,*(W25),&tmpre,&tmpim);
-  cmac(x4_2,*(W15),&tmpre,&tmpim);
-  *(y4) = cpack(tmpre,tmpim);
-  *(y4) = vqaddq_s16(*(x0),*(y4));
-
-
-}
-
-
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
 static inline void bfly5_tw1(__m128i *x0, __m128i *x1, __m128i *x2, __m128i *x3,__m128i *x4,
                              __m128i *y0, __m128i *y1, __m128i *y2, __m128i *y3,__m128i *y4) __attribute__((always_inline));
 
@@ -1594,56 +1025,12 @@ static inline void bfly5_tw1_256(__m256i *x0, __m256i *x1, __m256i *x2, __m256i 
 				 __m256i *y0, __m256i *y1, __m256i *y2, __m256i *y3,__m256i *y4) __attribute__((always_inline));
 
 #endif
-#elif defined(__arm__)
-static inline void bfly5_tw1(int16x8_t *x0, int16x8_t *x1, int16x8_t *x2, int16x8_t *x3,int16x8_t *x4,
-                             int16x8_t *y0, int16x8_t *y1, int16x8_t *y2, int16x8_t *y3,int16x8_t *y4) __attribute__((always_inline));
-
-static inline void bfly5_tw1(int16x8_t *x0, int16x8_t *x1, int16x8_t *x2, int16x8_t *x3,int16x8_t *x4,
-                             int16x8_t *y0, int16x8_t *y1, int16x8_t *y2, int16x8_t *y3,int16x8_t *y4)
-{
-
-  int32x4_t tmpre,tmpim;
-
-  *(y0) = vqaddq_s16(*(x0),vqaddq_s16(*(x1),vqaddq_s16(*(x2),vqaddq_s16(*(x3),*(x4)))));
-  cmult(*(x1),*(W15),&tmpre,&tmpim);
-  cmac(*(x2),*(W25),&tmpre,&tmpim);
-  cmac(*(x3),*(W35),&tmpre,&tmpim);
-  cmac(*(x4),*(W45),&tmpre,&tmpim);
-  *(y1) = cpack(tmpre,tmpim);
-  *(y1) = vqaddq_s16(*(x0),*(y1));
-  cmult(*(x1),*(W25),&tmpre,&tmpim);
-  cmac(*(x2),*(W45),&tmpre,&tmpim);
-  cmac(*(x3),*(W15),&tmpre,&tmpim);
-  cmac(*(x4),*(W35),&tmpre,&tmpim);
-  *(y2) = cpack(tmpre,tmpim);
-  *(y2) = vqaddq_s16(*(x0),*(y2));
-  cmult(*(x1),*(W35),&tmpre,&tmpim);
-  cmac(*(x2),*(W15),&tmpre,&tmpim);
-  cmac(*(x3),*(W45),&tmpre,&tmpim);
-  cmac(*(x4),*(W25),&tmpre,&tmpim);
-  *(y3) = cpack(tmpre,tmpim);
-  *(y3) = vqaddq_s16(*(x0),*(y3));
-  cmult(*(x1),*(W45),&tmpre,&tmpim);
-  cmac(*(x2),*(W35),&tmpre,&tmpim);
-  cmac(*(x3),*(W25),&tmpre,&tmpim);
-  cmac(*(x4),*(W15),&tmpre,&tmpim);
-  *(y4) = cpack(tmpre,tmpim);
-  *(y4) = vqaddq_s16(*(x0),*(y4));
-}
-
-#endif
 // performs 4x4 transpose of input x (complex interleaved) using 128bit SIMD intrinsics
 // i.e. x = [x0r x0i x1r x1i ... x15r x15i], y = [x0r x0i x4r x4i x8r x8i x12r x12i x1r x1i x5r x5i x9r x9i x13r x13i x2r x2i ... x15r x15i]
 
-#if defined(__x86_64__) || defined(__i386__)
 static inline void transpose16(__m128i *x,__m128i *y) __attribute__((always_inline));
 
-#elif defined(__arm__)
-static inline void transpose16(int16x8_t *x,int16x8_t *y) __attribute__((always_inline));
-
-# endif
 // same as above but output is offset by off
-#if defined(__x86_64__) || defined(__i386__)
 static inline void transpose16_ooff(__m128i *x,__m128i *y,int off) __attribute__((always_inline));
 
 static inline void transpose16_ooff(__m128i *x,__m128i *y,int off)
@@ -1692,29 +1079,6 @@ static inline void transpose16_ooff_simd256(__m256i *x,__m256i *y,int off)
 }
 #endif
 
-#elif defined(__arm__)
-static inline void transpose16_ooff(int16x8_t *x,int16x8_t *y,int off) __attribute__((always_inline));
-
-static inline void transpose16_ooff(int16x8_t *x,int16x8_t *y,int off)
-{
-  int16x8_t *y2=y;
-  register uint32x4x2_t ytmp0,ytmp1;
-
-  ytmp0 = vtrnq_u32((uint32x4_t)(x[0]),(uint32x4_t)(x[1]));
-  ytmp1 = vtrnq_u32((uint32x4_t)(x[2]),(uint32x4_t)(x[3]));
-
-  *y2   = (int16x8_t)vcombine_s16(vget_low_s16((int16x8_t)ytmp0.val[0]),vget_low_s16((int16x8_t)ytmp1.val[0])); y2+=off;
-  *y2   = (int16x8_t)vcombine_s16(vget_low_s16((int16x8_t)ytmp0.val[1]),vget_low_s16((int16x8_t)ytmp1.val[1])); y2+=off;
-  *y2   = (int16x8_t)vcombine_s16(vget_high_s16((int16x8_t)ytmp0.val[0]),vget_high_s16((int16x8_t)ytmp1.val[0])); y2+=off;
-  *y2   = (int16x8_t)vcombine_s16(vget_high_s16((int16x8_t)ytmp0.val[1]),vget_high_s16((int16x8_t)ytmp1.val[1]));
-
-
-}
-
-#endif
-
-#if defined(__x86_64__) || defined(__i386__)
-
 static inline void transpose4_ooff(__m64 *x,__m64 *y,int off)__attribute__((always_inline));
 static inline void transpose4_ooff(__m64 *x,__m64 *y,int off)
 {
@@ -1742,18 +1106,6 @@ static inline void transpose4_ooff_simd256(__m256i *x,__m256i *y,int off)
   y[0]   = _mm256_insertf128_si256(perm_tmp0,_mm256_extracti128_si256(perm_tmp1,0),1);
   y[off] = _mm256_insertf128_si256(perm_tmp1,_mm256_extracti128_si256(perm_tmp0,1),0);
 }
-#endif
-#elif (__arm__)
-
-static inline void transpose4_ooff(int16x4_t *x,int16x4_t *y,int off)__attribute__((always_inline));
-static inline void transpose4_ooff(int16x4_t *x,int16x4_t *y,int off)
-{
-  uint32x2x2_t ytmp = vtrn_u32((uint32x2_t)x[0],(uint32x2_t)x[1]);
-
-  y[0]   = (int16x4_t)ytmp.val[0];
-  y[off] = (int16x4_t)ytmp.val[1];
-}
-
 #endif
 
 // 16-point optimized DFT kernel
@@ -1802,8 +1154,6 @@ static inline void dft16(int16_t *x,int16_t *y) __attribute__((always_inline));
 
 static inline void dft16(int16_t *x,int16_t *y)
 {
-
-#if defined(__x86_64__) || defined(__i386__)
 
   __m128i *tw16a_128=(__m128i *)tw16a,*tw16b_128=(__m128i *)tw16b,*x128=(__m128i *)x,*y128=(__m128i *)y;
 
@@ -1865,77 +1215,8 @@ static inline void dft16(int16_t *x,int16_t *y)
   y128[1] = _mm_adds_epi16(x02t,x13t);  // x0 + x1f - x2 - x3f
   y128[3] = _mm_subs_epi16(x02t,x13t);  // x0 - x1f - x2 + x3f
 
-#elif defined(__arm__)
-
-  int16x8_t *tw16a_128=(int16x8_t *)tw16a,*tw16b_128=(int16x8_t *)tw16b,*x128=(int16x8_t *)x,*y128=(int16x8_t *)y;
-
-  /*  This is the original version before unrolling
-
-  bfly4_tw1(x128,x128+1,x128+2,x128+3,
-      y128,y128+1,y128+2,y128+3);
-
-  transpose16(y128,ytmp);
-
-  bfly4_16(ytmp,ytmp+1,ytmp+2,ytmp+3,
-     y128,y128+1,y128+2,y128+3,
-     tw16_128,tw16_128+1,tw16_128+2);
-  */
-
-  register int16x8_t x1_flip,x3_flip,x02t,x13t;
-  register int16x8_t xtmp0,xtmp1,xtmp2,xtmp3;
-  register uint32x4x2_t ytmp0,ytmp1;
-  register int16x8_t ytmp0b,ytmp1b,ytmp2b,ytmp3b;
-
-  // First stage : 4 Radix-4 butterflies without input twiddles
-  
-  x02t    = vqaddq_s16(x128[0],x128[2]);
-  x13t    = vqaddq_s16(x128[1],x128[3]);
-  xtmp0   = vqaddq_s16(x02t,x13t);
-  xtmp2   = vqsubq_s16(x02t,x13t);
-  x1_flip = vrev32q_s16(vmulq_s16(x128[1],*(int16x8_t*)conjugatedft));
-  x3_flip = vrev32q_s16(vmulq_s16(x128[3],*(int16x8_t*)conjugatedft));
-  x02t    = vqsubq_s16(x128[0],x128[2]);
-  x13t    = vqsubq_s16(x1_flip,x3_flip);
-  xtmp1   = vqaddq_s16(x02t,x13t);  // x0 + x1f - x2 - x3f
-  xtmp3   = vqsubq_s16(x02t,x13t);  // x0 - x1f - x2 + x3f
-
-  ytmp0  = vtrnq_u32((uint32x4_t)(xtmp0),(uint32x4_t)(xtmp1));
-// y0[0] = [x00 x10 x02 x12], y0[1] = [x01 x11 x03 x13]
-  ytmp1  = vtrnq_u32((uint32x4_t)(xtmp2),(uint32x4_t)(xtmp3));
-// y1[0] = [x20 x30 x22 x32], y1[1] = [x21 x31 x23 x33]
-
-
-  ytmp0b = vcombine_s16(vget_low_s16((int16x8_t)ytmp0.val[0]),vget_low_s16((int16x8_t)ytmp1.val[0]));
-// y0 = [x00 x10 x20 x30] 
-  ytmp1b = vcombine_s16(vget_low_s16((int16x8_t)ytmp0.val[1]),vget_low_s16((int16x8_t)ytmp1.val[1]));
-// t1 = [x01 x11 x21 x31] 
-  ytmp2b = vcombine_s16(vget_high_s16((int16x8_t)ytmp0.val[0]),vget_high_s16((int16x8_t)ytmp1.val[0]));
-// t2 = [x02 x12 x22 x32]
-  ytmp3b = vcombine_s16(vget_high_s16((int16x8_t)ytmp0.val[1]),vget_high_s16((int16x8_t)ytmp1.val[1]));
-// t3 = [x03 x13 x23 x33]
-
-
-  // Second stage : 4 Radix-4 butterflies with input twiddles
-  xtmp1 = packed_cmult2(ytmp1b,tw16a_128[0],tw16b_128[0]);
-  xtmp2 = packed_cmult2(ytmp2b,tw16a_128[1],tw16b_128[1]);
-  xtmp3 = packed_cmult2(ytmp3b,tw16a_128[2],tw16b_128[2]);
-
-  x02t    = vqaddq_s16(ytmp0b,xtmp2);
-  x13t    = vqaddq_s16(xtmp1,xtmp3);
-  y128[0] = vqaddq_s16(x02t,x13t);
-  y128[2] = vqsubq_s16(x02t,x13t);
-  x1_flip = vrev32q_s16(vmulq_s16(xtmp1,*(int16x8_t*)conjugatedft));
-  x3_flip = vrev32q_s16(vmulq_s16(xtmp3,*(int16x8_t*)conjugatedft));
-  x02t    = vqsubq_s16(ytmp0b,xtmp2);
-  x13t    = vqsubq_s16(x1_flip,x3_flip);
-  y128[1] = vqaddq_s16(x02t,x13t);  // x0 + x1f - x2 - x3f
-  y128[3] = vqsubq_s16(x02t,x13t);  // x0 - x1f - x2 + x3f
-
-
-#endif
 }
 
-#if defined(__x86_64__) || defined(__i386__)
 #ifdef __AVX2__
 // Does two 16-point DFTS (x[0 .. 15] is 128 LSBs of input vector, x[16..31] is in 128 MSBs) 
 static inline void dft16_simd256(int16_t *x,int16_t *y) __attribute__((always_inline));
@@ -2018,13 +1299,11 @@ static inline void dft16_simd256(int16_t *x,int16_t *y)
 }
 
 #endif  
-#endif
 static inline void idft16(int16_t *x,int16_t *y) __attribute__((always_inline));
 
 static inline void idft16(int16_t *x,int16_t *y)
 {
 
-#if defined(__x86_64__) || defined(__i386__)
   __m128i *tw16a_128=(__m128i *)tw16,*tw16b_128=(__m128i *)tw16c,*x128=(__m128i *)x,*y128=(__m128i *)y;
 
   /*
@@ -2083,74 +1362,8 @@ static inline void idft16(int16_t *x,int16_t *y)
   y128[3] = _mm_adds_epi16(x02t,x13t);  // x0 + x1f - x2 - x3f
   y128[1] = _mm_subs_epi16(x02t,x13t);  // x0 - x1f - x2 + x3f
 
-#elif defined(__arm__)
-  int16x8_t *tw16a_128=(int16x8_t *)tw16,*tw16b_128=(int16x8_t *)tw16c,*x128=(int16x8_t *)x,*y128=(int16x8_t *)y;
-
-  /*  This is the original version before unrolling
-
-  bfly4_tw1(x128,x128+1,x128+2,x128+3,
-      y128,y128+1,y128+2,y128+3);
-
-  transpose16(y128,ytmp);
-
-  bfly4_16(ytmp,ytmp+1,ytmp+2,ytmp+3,
-     y128,y128+1,y128+2,y128+3,
-     tw16_128,tw16_128+1,tw16_128+2);
-  */
-
-  register int16x8_t x1_flip,x3_flip,x02t,x13t;
-  register int16x8_t xtmp0,xtmp1,xtmp2,xtmp3;
-  register uint32x4x2_t ytmp0,ytmp1;
-  register int16x8_t ytmp0b,ytmp1b,ytmp2b,ytmp3b;
-
-  // First stage : 4 Radix-4 butterflies without input twiddles
-
-  x02t    = vqaddq_s16(x128[0],x128[2]);
-  x13t    = vqaddq_s16(x128[1],x128[3]);
-  xtmp0   = vqaddq_s16(x02t,x13t);
-  xtmp2   = vqsubq_s16(x02t,x13t);
-  x1_flip = vrev32q_s16(vmulq_s16(x128[1],*(int16x8_t*)conjugatedft));
-  x3_flip = vrev32q_s16(vmulq_s16(x128[3],*(int16x8_t*)conjugatedft));
-  x02t    = vqsubq_s16(x128[0],x128[2]);
-  x13t    = vqsubq_s16(x1_flip,x3_flip);
-  xtmp3   = vqaddq_s16(x02t,x13t);  // x0 + x1f - x2 - x3f
-  xtmp1   = vqsubq_s16(x02t,x13t);  // x0 - x1f - x2 + x3f
-
-  ytmp0  = vtrnq_u32((uint32x4_t)(xtmp0),(uint32x4_t)(xtmp1));
-// y0[0] = [x00 x10 x02 x12], y0[1] = [x01 x11 x03 x13]
-  ytmp1  = vtrnq_u32((uint32x4_t)(xtmp2),(uint32x4_t)(xtmp3));
-// y1[0] = [x20 x30 x22 x32], y1[1] = [x21 x31 x23 x33]
-
-
-  ytmp0b = vcombine_s16(vget_low_s16((int16x8_t)ytmp0.val[0]),vget_low_s16((int16x8_t)ytmp1.val[0]));
-// y0 = [x00 x10 x20 x30] 
-  ytmp1b = vcombine_s16(vget_low_s16((int16x8_t)ytmp0.val[1]),vget_low_s16((int16x8_t)ytmp1.val[1]));
-// t1 = [x01 x11 x21 x31] 
-  ytmp2b = vcombine_s16(vget_high_s16((int16x8_t)ytmp0.val[0]),vget_high_s16((int16x8_t)ytmp1.val[0]));
-// t2 = [x02 x12 x22 x32]
-  ytmp3b = vcombine_s16(vget_high_s16((int16x8_t)ytmp0.val[1]),vget_high_s16((int16x8_t)ytmp1.val[1]));
-// t3 = [x03 x13 x23 x33]
-
-  // Second stage : 4 Radix-4 butterflies with input twiddles
-  xtmp1 = packed_cmult2(ytmp1b,tw16a_128[0],tw16b_128[0]);
-  xtmp2 = packed_cmult2(ytmp2b,tw16a_128[1],tw16b_128[1]);
-  xtmp3 = packed_cmult2(ytmp3b,tw16a_128[2],tw16b_128[2]);
-
-  x02t    = vqaddq_s16(ytmp0b,xtmp2);
-  x13t    = vqaddq_s16(xtmp1,xtmp3);
-  y128[0] = vqaddq_s16(x02t,x13t);
-  y128[2] = vqsubq_s16(x02t,x13t);
-  x1_flip = vrev32q_s16(vmulq_s16(xtmp1,*(int16x8_t*)conjugatedft));
-  x3_flip = vrev32q_s16(vmulq_s16(xtmp3,*(int16x8_t*)conjugatedft));
-  x02t    = vqsubq_s16(ytmp0b,xtmp2);
-  x13t    = vqsubq_s16(x1_flip,x3_flip);
-  y128[3] = vqaddq_s16(x02t,x13t);  // x0 + x1f - x2 - x3f
-  y128[1] = vqsubq_s16(x02t,x13t);  // x0 - x1f - x2 + x3f
-
-#endif
 }
 
-#if defined(__x86_64__) || defined(__i386__)
 #ifdef __AVX2__
 // Does two 16-point IDFTS (x[0 .. 15] is 128 LSBs of input vector, x[16..31] is in 128 MSBs) 
 static inline void idft16_simd256(int16_t *x,int16_t *y) __attribute__((always_inline));
@@ -2216,7 +1429,6 @@ static inline void idft16_simd256(int16_t *x,int16_t *y)
 
 }
 #endif  
-#endif
 
 // 64-point optimized DFT
 
@@ -2235,24 +1447,6 @@ const static int16_t tw64[96] __attribute__((aligned(32))) = {
 -30273,12539,-25330,20787,-18205,27244,-9512,31356
                                                 };
 
-#if 0
-/* this is defined but not used, let's comment */
-const static int16_t tw64rep[192] __attribute__((aligned(32))) = { 
-32767,0,32609,-3212,32137,-6393,31356,-9512,32767,0,32609,-3212,32137,-6393,31356,-9512,
-30272,-12540,28897,-15447,27244,-18205,25329,-20788,30272,-12540,28897,-15447,27244,-18205,25329,-20788,
-23169,-23170,20787,-25330,18204,-27245,15446,-28898,23169,-23170,20787,-25330,18204,-27245,15446,-28898,
-12539,-30273,9511,-31357,6392,-32138,3211,-32610,12539,-30273,9511,-31357,6392,-32138,3211,-32610,
-32767,0,32137,-6393,30272,-12540,27244,-18205,32767,0,32137,-6393,30272,-12540,27244,-18205,
-23169,-23170,18204,-27245,12539,-30273,6392,-32138,23169,-23170,18204,-27245,12539,-30273,6392,-32138,
-0,-32767,-6393,-32138,-12540,-30273,-18205,-27245,0,-32767,-6393,-32138,-12540,-30273,-18205,-27245,
--23170,-23170,-27245,-18205,-30273,-12540,-32138,-6393,-23170,-23170,-27245,-18205,-30273,-12540,-32138,-6393,
-32767,0,31356,-9512,27244,-18205,20787,-25330,32767,0,31356,-9512,27244,-18205,20787,-25330,
-12539,-30273,3211,-32610,-6393,-32138,-15447,-28898,12539,-30273,3211,-32610,-6393,-32138,-15447,-28898,
--23170,-23170,-28898,-15447,-32138,-6393,-32610,3211,-23170,-23170,-28898,-15447,-32138,-6393,-32610,3211,
--30273,12539,-25330,20787,-18205,27244,-9512,31356,-30273,12539,-25330,20787,-18205,27244,-9512,31356
-                                                };
-#endif
-
 const static int16_t tw64a[96] __attribute__((aligned(32))) = { 
 32767,0,32609,3212,32137,6393,31356,9512,
 30272,12540,28897,15447,27244,18205,25329,20788,
@@ -2267,23 +1461,6 @@ const static int16_t tw64a[96] __attribute__((aligned(32))) = {
 -23170,23170,-28898,15447,-32138,6393,-32610,-3211,
 -30273,-12539,-25330,-20787,-18205,-27244,-9512,-31356
                                                  };
-#if 0
-/* this is defined but not used, let's comment */
-const static int16_t tw64arep[192] __attribute__((aligned(32))) = { 
-32767,0,32609,3212,32137,6393,31356,9512,32767,0,32609,3212,32137,6393,31356,9512,
-30272,12540,28897,15447,27244,18205,25329,20788,30272,12540,28897,15447,27244,18205,25329,20788,
-23169,23170,20787,25330,18204,27245,15446,28898,23169,23170,20787,25330,18204,27245,15446,28898,
-12539,30273,9511,31357,6392,32138,3211,32610,12539,30273,9511,31357,6392,32138,3211,32610,
-32767,0,32137,6393,30272,12540,27244,18205,32767,0,32137,6393,30272,12540,27244,18205,
-23169,23170,18204,27245,12539,30273,6392,32138,23169,23170,18204,27245,12539,30273,6392,32138,
-0,32767,-6393,32138,-12540,30273,-18205,27245,0,32767,-6393,32138,-12540,30273,-18205,27245,
--23170,23170,-27245,18205,-30273,12540,-32138,6393,-23170,23170,-27245,18205,-30273,12540,-32138,6393,
-32767,0,31356,9512,27244,18205,20787,25330,32767,0,31356,9512,27244,18205,20787,25330,
-12539,30273,3211,32610,-6393,32138,-15447,28898,12539,30273,3211,32610,-6393,32138,-15447,28898,
--23170,23170,-28898,15447,-32138,6393,-32610,-3211,-23170,23170,-28898,15447,-32138,6393,-32610,-3211,
--30273,-12539,-25330,-20787,-18205,-27244,-9512,-31356,-30273,-12539,-25330,-20787,-18205,-27244,-9512,-31356
-                                                 };
-#endif
 
 const static int16_t tw64b[96] __attribute__((aligned(32))) = { 
 0,32767,-3212,32609,-6393,32137,-9512,31356,
@@ -2300,24 +1477,6 @@ const static int16_t tw64b[96] __attribute__((aligned(32))) = {
 12539,-30273,20787,-25330,27244,-18205,31356,-9512
                                                  };
 
-#if 0
-/* this is defined but not used, let's comment */
-const static int16_t tw64brep[192] __attribute__((aligned(32))) = { 
-0,32767,-3212,32609,-6393,32137,-9512,31356,0,32767,-3212,32609,-6393,32137,-9512,31356,
--12540,30272,-15447,28897,-18205,27244,-20788,25329,-12540,30272,-15447,28897,-18205,27244,-20788,25329,
--23170,23169,-25330,20787,-27245,18204,-28898,15446,-23170,23169,-25330,20787,-27245,18204,-28898,15446,
--30273,12539,-31357,9511,-32138,6392,-32610,3211,-30273,12539,-31357,9511,-32138,6392,-32610,3211,
-0,32767,-6393,32137,-12540,30272,-18205,27244,0,32767,-6393,32137,-12540,30272,-18205,27244,
--23170,23169,-27245,18204,-30273,12539,-32138,6392,-23170,23169,-27245,18204,-30273,12539,-32138,6392,
--32767,0,-32138,-6393,-30273,-12540,-27245,-18205,-32767,0,-32138,-6393,-30273,-12540,-27245,-18205,
--23170,-23170,-18205,-27245,-12540,-30273,-6393,-32138,-23170,-23170,-18205,-27245,-12540,-30273,-6393,-32138,
-0,32767,-9512,31356,-18205,27244,-25330,20787,0,32767,-9512,31356,-18205,27244,-25330,20787,
--30273,12539,-32610,3211,-32138,-6393,-28898,-15447,-30273,12539,-32610,3211,-32138,-6393,-28898,-15447,
--23170,-23170,-15447,-28898,-6393,-32138,3211,-32610,-23170,-23170,-15447,-28898,-6393,-32138,3211,-32610,
-12539,-30273,20787,-25330,27244,-18205,31356,-9512,12539,-30273,20787,-25330,27244,-18205,31356,-9512
-                                                 };
-#endif
-
 const static int16_t tw64c[96] __attribute__((aligned(32))) = { 
 0,32767,3212,32609,6393,32137,9512,31356,
 12540,30272,15447,28897,18205,27244,20788,25329,
@@ -2333,26 +1492,7 @@ const static int16_t tw64c[96] __attribute__((aligned(32))) = {
 -12539,-30273,-20787,-25330,-27244,-18205,-31356,-9512
                                                  };
 
-#if 0
-/* this is defined but not used, let's comment */
-const static int16_t tw64crep[192] __attribute__((aligned(32))) = { 
-0,32767,3212,32609,6393,32137,9512,31356,0,32767,3212,32609,6393,32137,9512,31356,
-12540,30272,15447,28897,18205,27244,20788,25329,12540,30272,15447,28897,18205,27244,20788,25329,
-23170,23169,25330,20787,27245,18204,28898,15446,23170,23169,25330,20787,27245,18204,28898,15446,
-30273,12539,31357,9511,32138,6392,32610,3211,30273,12539,31357,9511,32138,6392,32610,3211,
-0,32767,6393,32137,12540,30272,18205,27244,0,32767,6393,32137,12540,30272,18205,27244,
-23170,23169,27245,18204,30273,12539,32138,6392,23170,23169,27245,18204,30273,12539,32138,6392,
-32767,0,32138,-6393,30273,-12540,27245,-18205,32767,0,32138,-6393,30273,-12540,27245,-18205,
-23170,-23170,18205,-27245,12540,-30273,6393,-32138,23170,-23170,18205,-27245,12540,-30273,6393,-32138,
-0,32767,9512,31356,18205,27244,25330,20787,0,32767,9512,31356,18205,27244,25330,20787,
-30273,12539,32610,3211,32138,-6393,28898,-15447,30273,12539,32610,3211,32138,-6393,28898,-15447,
-23170,-23170,15447,-28898,6393,-32138,-3211,-32610,23170,-23170,15447,-28898,6393,-32138,-3211,-32610,
--12539,-30273,-20787,-25330,-27244,-18205,-31356,-9512,-12539,-30273,-20787,-25330,-27244,-18205,-31356,-9512
-                                                 };
-#endif
 
-
-#if defined(__x86_64__) || defined(__i386__)
 #define simd_q15_t __m128i
 #define simdshort_q15_t __m64
 #define shiftright_int16(a,shift) _mm_srai_epi16(a,shift)
@@ -2365,32 +1505,11 @@ const static int16_t tw64crep[192] __attribute__((aligned(32))) = {
 #define mulhi_int16_simd256(a,b) _mm256_slli_epi16(_mm256_mulhi_epi16(a,b),1);
 #endif
 
-#elif defined(__arm__)
-#define simd_q15_t int16x8_t
-#define simdshort_q15_t int16x4_t
-#define shiftright_int16(a,shift) vshrq_n_s16(a,shift)
-#define set1_int16(a) vdupq_n_s16(a)
-#define mulhi_int16(a,b) vqdmulhq_s16(a,b);
-#define _mm_empty() 
-#define _m_empty()
-
-#endif
-
 #ifndef __AVX2__
 void dft64(int16_t *x,int16_t *y,int scale)
 {
 
   simd_q15_t xtmp[16],ytmp[16],*tw64a_128=(simd_q15_t *)tw64a,*tw64b_128=(simd_q15_t *)tw64b,*x128=(simd_q15_t *)x,*y128=(simd_q15_t *)y;
-
-
-#ifdef D64STATS
-  time_stats_t ts_t,ts_d,ts_b;
-
-  reset_meas(&ts_t);
-  reset_meas(&ts_d);
-  reset_meas(&ts_b);
-  start_meas(&ts_t);
-#endif
 
 
   transpose16_ooff(x128,xtmp,4);
@@ -2414,11 +1533,6 @@ void dft64(int16_t *x,int16_t *y,int scale)
   // xtmp11 = xc2 xd2 xe2 xf2
   // xtmp15 = xc3 xd3 xe3 xf3
 
-#ifdef D64STATS
-  stop_meas(&ts_t);
-  start_meas(&ts_d);
-#endif
-
   // xtmp0  = x00 x10 x20 x30
   // xtmp1  = x40 x50 x60 x70
   // xtmp2  = x80 x90 xa0 xb0
@@ -2432,12 +1546,6 @@ void dft64(int16_t *x,int16_t *y,int scale)
   dft16((int16_t*)(xtmp+4),(int16_t*)(ytmp+4));
   dft16((int16_t*)(xtmp+8),(int16_t*)(ytmp+8));
   dft16((int16_t*)(xtmp+12),(int16_t*)(ytmp+12));
-
-
-#ifdef D64STATS
-  stop_meas(&ts_d);
-  start_meas(&ts_b);
-#endif
 
 
   bfly4_16(ytmp,ytmp+4,ytmp+8,ytmp+12,
@@ -2459,11 +1567,6 @@ void dft64(int16_t *x,int16_t *y,int scale)
            y128+3,y128+7,y128+11,y128+15,
            tw64a_128+3,tw64a_128+7,tw64a_128+11,
            tw64b_128+3,tw64b_128+7,tw64b_128+11);
-
-#ifdef D64STATS
-  stop_meas(&ts_b);
-  printf("t: %llu cycles, d: %llu cycles, b: %llu cycles\n",ts_t.diff,ts_d.diff,ts_b.diff);
-#endif
 
 
   if (scale>0) {
@@ -2499,19 +1602,6 @@ void dft64(int16_t *x,int16_t *y,int scale)
   simd256_q15_t const perm_mask = _mm256_set_epi32(7, 3, 5, 1, 6, 2, 4, 0);
 
 
-#ifdef D64STATS
-  time_stats_t ts_t,ts_d,ts_b;
-
-  reset_meas(&ts_t);
-  reset_meas(&ts_d);
-  reset_meas(&ts_b);
-  start_meas(&ts_t);
-#endif
-
-#ifdef D64STATS
-  stop_meas(&ts_t);
-  start_meas(&ts_d);
-#endif
   /*  
   print_shorts256("x2560",(int16_t*)x256);
   print_shorts256("x2561",(int16_t*)(x256+1));
@@ -2580,10 +1670,6 @@ void dft64(int16_t *x,int16_t *y,int scale)
   print_shorts256("ytmp6",(int16_t*)(ytmp+6));
   print_shorts256("ytmp7",(int16_t*)(ytmp+7));
   */
-#ifdef D64STATS
-  stop_meas(&ts_d);
-  start_meas(&ts_b);
-#endif
 
 
   bfly4_16_256(ytmp,ytmp+2,ytmp+4,ytmp+6,
@@ -2614,11 +1700,6 @@ void dft64(int16_t *x,int16_t *y,int scale)
   print_shorts256("y256_7",(int16_t*)&y256[7]);
   */
 
-#ifdef D64STATS
-  stop_meas(&ts_b);
-  printf("t: %llu cycles, d: %llu cycles, b: %llu cycles\n",ts_t.diff,ts_d.diff,ts_b.diff);
-#endif
-
 
   if (scale>0) {
     y256[0]  = shiftright_int16_simd256(y256[0],3);
@@ -2645,38 +1726,16 @@ void idft64(int16_t *x,int16_t *y,int scale)
   simd_q15_t xtmp[16],ytmp[16],*tw64a_128=(simd_q15_t *)tw64,*tw64b_128=(simd_q15_t *)tw64c,*x128=(simd_q15_t *)x,*y128=(simd_q15_t *)y;
 
 
-#ifdef D64STATS
-  time_stats_t ts_t,ts_d,ts_b;
-
-  reset_meas(&ts_t);
-  reset_meas(&ts_d);
-  reset_meas(&ts_b);
-  start_meas(&ts_t);
-#endif
-
-
   transpose16_ooff(x128,xtmp,4);
   transpose16_ooff(x128+4,xtmp+1,4);
   transpose16_ooff(x128+8,xtmp+2,4);
   transpose16_ooff(x128+12,xtmp+3,4);
 
 
-#ifdef D64STATS
-  stop_meas(&ts_t);
-  start_meas(&ts_d);
-#endif
-
-
   idft16((int16_t*)(xtmp),(int16_t*)ytmp);
   idft16((int16_t*)(xtmp+4),(int16_t*)(ytmp+4));
   idft16((int16_t*)(xtmp+8),(int16_t*)(ytmp+8));
   idft16((int16_t*)(xtmp+12),(int16_t*)(ytmp+12));
-
-
-#ifdef D64STATS
-  stop_meas(&ts_d);
-  start_meas(&ts_b);
-#endif
 
 
   ibfly4_16(ytmp,ytmp+4,ytmp+8,ytmp+12,
@@ -2697,11 +1756,6 @@ void idft64(int16_t *x,int16_t *y,int scale)
             y128+3,y128+7,y128+11,y128+15,
             tw64a_128+3,tw64a_128+7,tw64a_128+11,
             tw64b_128+3,tw64b_128+7,tw64b_128+11);
-
-#ifdef D64STATS
-  stop_meas(&ts_b);
-  printf("t: %llu cycles, d: %llu cycles, b: %llu cycles\n",ts_t.diff,ts_d.diff,ts_b.diff);
-#endif
 
 
   if (scale>0) {
@@ -2739,20 +1793,6 @@ void idft64(int16_t *x,int16_t *y,int scale)
   simd256_q15_t const perm_mask = _mm256_set_epi32(7, 3, 5, 1, 6, 2, 4, 0);
 
 
-#ifdef D64STATS
-  time_stats_t ts_t,ts_d,ts_b;
-
-  reset_meas(&ts_t);
-  reset_meas(&ts_d);
-  reset_meas(&ts_b);
-  start_meas(&ts_t);
-#endif
-
-#ifdef D64STATS
-  stop_meas(&ts_t);
-  start_meas(&ts_d);
-#endif
-
   xintl0 = _mm256_permutevar8x32_epi32(x256[0],perm_mask);  // x0  x4  x1  x5  x2  x6  x3  x7
   xintl1 = _mm256_permutevar8x32_epi32(x256[1],perm_mask);  // x8  x12 x9  x13 x10 x14 x11 x15
   xintl2 = _mm256_permutevar8x32_epi32(x256[2],perm_mask);  // x16 x20 x17 x21 x18 x22 x19 x23
@@ -2784,11 +1824,6 @@ void idft64(int16_t *x,int16_t *y,int scale)
   // [y40 y41 y42 y43 y56 y57 y58 y59]
   // [y44 y45 y46 y47 y60 y61 y62 y63]
 
-#ifdef D64STATS
-  stop_meas(&ts_d);
-  start_meas(&ts_b);
-#endif
-
 
   ibfly4_16_256(ytmp,ytmp+2,ytmp+4,ytmp+6,
 		y256,y256+2,y256+4,y256+6,
@@ -2807,12 +1842,6 @@ void idft64(int16_t *x,int16_t *y,int scale)
   // [y24 y25 y26 y27 y28 y29 y30 y31]
   // [y40 y41 y42 y43 y44 y45 y46 y47]
   // [y56 y57 y58 y59 y60 y61 y62 y63]
-
-
-#ifdef D64STATS
-  stop_meas(&ts_b);
-  printf("t: %llu cycles, d: %llu cycles, b: %llu cycles\n",ts_t.diff,ts_d.diff,ts_b.diff);
-#endif
 
 
   if (scale>0) {
@@ -3195,14 +2224,6 @@ void dft256(int16_t *x,int16_t *y,int scale)
   simd_q15_t *ytmpp = &ytmp[0];
   int i;
 
-#ifdef D256STATS
-  time_stats_t ts_t,ts_d,ts_b;
-
-  reset_meas(&ts_t);
-  reset_meas(&ts_d);
-  reset_meas(&ts_b);
-  start_meas(&ts_t);
-#endif
   /*
   for (i=0,j=0;i<64;i+=4,j++) {
     transpose16_ooff(x128+i,xtmp+j,16);
@@ -3225,20 +2246,10 @@ void dft256(int16_t *x,int16_t *y,int scale)
   transpose16_ooff(x128+56,xtmp+14,16);
   transpose16_ooff(x128+60,xtmp+15,16);
 
-#ifdef D256STATS
-  stop_meas(&ts_t);
-  start_meas(&ts_d);
-#endif
-
   dft64((int16_t*)(xtmp),(int16_t*)(ytmp),1);
   dft64((int16_t*)(xtmp+16),(int16_t*)(ytmp+16),1);
   dft64((int16_t*)(xtmp+32),(int16_t*)(ytmp+32),1);
   dft64((int16_t*)(xtmp+48),(int16_t*)(ytmp+48),1);
-
-#ifdef D256STATS
-  stop_meas(&ts_d);
-  start_meas(&ts_b);
-#endif
 
   for (i=0; i<16; i+=4) {
     bfly4_16(ytmpp,ytmpp+16,ytmpp+32,ytmpp+48,
@@ -3262,11 +2273,6 @@ void dft256(int16_t *x,int16_t *y,int scale)
     y128p+=4;
     ytmpp+=4;
   }
-
-#ifdef D256STATS
-  stop_meas(&ts_b);
-  printf("t: %llu cycles, d: %llu cycles, b: %llu cycles\n",ts_t.diff,ts_d.diff,ts_b.diff);
-#endif
 
   if (scale>0) {
 
@@ -16568,645 +15574,3 @@ int16_t twc1200[4784] = { 32762,-515,32762,-515,32762,-515,32762,-515,
                           -515,32762,-515,32762,-515,32762,-515,32762
                         };
 
-#ifdef MR_MAIN
-#include <string.h>
-#include <stdio.h>
-
-
-int main(int argc, char**argv)
-{
-
-
-  time_stats_t ts;
-#ifdef __AVX2__
-  simd256_q15_t x[2048],y[2048],tw0,tw1,tw2,tw3;
-#else
-  simd_q15_t x[4096],y[4096],tw0,tw1,tw2,tw3;
-#endif
-  int i;
-  simd_q15_t *x128=x,*y128=y;
-
-  set_taus_seed(0);
-  opp_enabled = 1;
- /* 
-    ((int16_t *)&tw0)[0] = 32767;
-    ((int16_t *)&tw0)[1] = 0;
-    ((int16_t *)&tw0)[2] = 32767;
-    ((int16_t *)&tw0)[3] = 0;
-    ((int16_t *)&tw0)[4] = 32767;
-    ((int16_t *)&tw0)[5] = 0;
-    ((int16_t *)&tw0)[6] = 32767;
-    ((int16_t *)&tw0)[7] = 0;
-
-    ((int16_t *)&tw1)[0] = 32767;
-    ((int16_t *)&tw1)[1] = 0;
-    ((int16_t *)&tw1)[2] = 32767;
-    ((int16_t *)&tw1)[3] = 0;
-    ((int16_t *)&tw1)[4] = 32767;
-    ((int16_t *)&tw1)[5] = 0;
-    ((int16_t *)&tw1)[6] = 32767;
-    ((int16_t *)&tw1)[7] = 0;
-
-    ((int16_t *)&tw2)[0] = 32767;
-    ((int16_t *)&tw2)[1] = 0;
-    ((int16_t *)&tw2)[2] = 32767;
-    ((int16_t *)&tw2)[3] = 0;
-    ((int16_t *)&tw2)[4] = 32767;
-    ((int16_t *)&tw2)[5] = 0;
-    ((int16_t *)&tw2)[6] = 32767;
-    ((int16_t *)&tw2)[7] = 0;
-
-    ((int16_t *)&tw3)[0] = 32767;
-    ((int16_t *)&tw3)[1] = 0;
-    ((int16_t *)&tw3)[2] = 32767;
-    ((int16_t *)&tw3)[3] = 0;
-    ((int16_t *)&tw3)[4] = 32767;
-    ((int16_t *)&tw3)[5] = 0;
-    ((int16_t *)&tw3)[6] = 32767;
-    ((int16_t *)&tw3)[7] = 0;
- */
-    for (i=0;i<300;i++) {
-#if defined(__x86_64__) || defined(__i386__)
-#ifndef __AVX2__
-      x[i] = _mm_set1_epi32(taus());
-      x[i] = _mm_srai_epi16(x[i],4);
-#else
-      x[i] = _mm256_set1_epi32(taus());
-      x[i] = _mm256_srai_epi16(x[i],4);
-#endif
-#elif defined(__arm__)
-      x[i] = (int16x8_t)vdupq_n_s32(taus());
-      x[i] = vshrq_n_s16(x[i],4);
-#endif
-    }
-      /*
-    bfly2_tw1(x,x+1,y,y+1);
-    printf("(%d,%d) (%d,%d) => (%d,%d) (%d,%d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&y[0])[0],((int16_t*)&y[0])[1],((int16_t*)&y[1])[0],((int16_t*)&y[1])[1]);
-    printf("(%d,%d) (%d,%d) => (%d,%d) (%d,%d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&y[0])[2],((int16_t*)&y[0])[3],((int16_t*)&y[1])[2],((int16_t*)&y[1])[3]);
-    printf("(%d,%d) (%d,%d) => (%d,%d) (%d,%d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&y[0])[4],((int16_t*)&y[0])[5],((int16_t*)&y[1])[4],((int16_t*)&y[1])[5]);
-    printf("(%d,%d) (%d,%d) => (%d,%d) (%d,%d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&y[0])[6],((int16_t*)&y[0])[7],((int16_t*)&y[1])[6],((int16_t*)&y[1])[7]);
-    bfly2(x,x+1,y,y+1, &tw0);
-    printf("0(%d,%d) (%d,%d) => (%d,%d) (%d,%d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&y[0])[0],((int16_t*)&y[0])[1],((int16_t*)&y[1])[0],((int16_t*)&y[1])[1]);
-    printf("1(%d,%d) (%d,%d) => (%d,%d) (%d,%d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&y[0])[2],((int16_t*)&y[0])[3],((int16_t*)&y[1])[2],((int16_t*)&y[1])[3]);
-    printf("2(%d,%d) (%d,%d) => (%d,%d) (%d,%d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&y[0])[4],((int16_t*)&y[0])[5],((int16_t*)&y[1])[4],((int16_t*)&y[1])[5]);
-    printf("3(%d,%d) (%d,%d) => (%d,%d) (%d,%d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&y[0])[6],((int16_t*)&y[0])[7],((int16_t*)&y[1])[6],((int16_t*)&y[1])[7]);
-    bfly2(x,x+1,y,y+1, &tw0);
-
-    bfly3_tw1(x,x+1,x+2,y, y+1,y+2);
-    printf("0(%d,%d) (%d,%d) (%d %d) => (%d,%d) (%d,%d) (%d %d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&y[0])[0],((int16_t*)&y[0])[1],((int16_t*)&y[1])[0],((int16_t*)&y[1])[1],((int16_t*)&y[2])[0],((int16_t*)&y[2])[1]);
-    printf("1(%d,%d) (%d,%d) (%d %d) => (%d,%d) (%d,%d) (%d %d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&y[0])[2],((int16_t*)&y[0])[3],((int16_t*)&y[1])[2],((int16_t*)&y[1])[3],((int16_t*)&y[2])[2],((int16_t*)&y[2])[3]);
-    printf("2(%d,%d) (%d,%d) (%d %d) => (%d,%d) (%d,%d) (%d %d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&y[0])[4],((int16_t*)&y[0])[5],((int16_t*)&y[1])[4],((int16_t*)&y[1])[5],((int16_t*)&y[2])[4],((int16_t*)&y[2])[5]);
-    printf("3(%d,%d) (%d,%d) (%d %d) => (%d,%d) (%d,%d) (%d %d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&y[0])[6],((int16_t*)&y[0])[7],((int16_t*)&y[1])[6],((int16_t*)&y[1])[7],((int16_t*)&y[2])[6],((int16_t*)&y[2])[7]);
-    bfly3(x,x+1,x+2,y, y+1,y+2,&tw0,&tw1);
-
-    printf("0(%d,%d) (%d,%d) (%d %d) => (%d,%d) (%d,%d) (%d %d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&y[0])[0],((int16_t*)&y[0])[1],((int16_t*)&y[1])[0],((int16_t*)&y[1])[1],((int16_t*)&y[2])[0],((int16_t*)&y[2])[1]);
-    printf("1(%d,%d) (%d,%d) (%d %d) => (%d,%d) (%d,%d) (%d %d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&y[0])[2],((int16_t*)&y[0])[3],((int16_t*)&y[1])[2],((int16_t*)&y[1])[3],((int16_t*)&y[2])[2],((int16_t*)&y[2])[3]);
-    printf("2(%d,%d) (%d,%d) (%d %d) => (%d,%d) (%d,%d) (%d %d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&y[0])[4],((int16_t*)&y[0])[5],((int16_t*)&y[1])[4],((int16_t*)&y[1])[5],((int16_t*)&y[2])[4],((int16_t*)&y[2])[5]);
-    printf("3(%d,%d) (%d,%d) (%d %d) => (%d,%d) (%d,%d) (%d %d)\n",((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&y[0])[6],((int16_t*)&y[0])[7],((int16_t*)&y[1])[6],((int16_t*)&y[1])[7],((int16_t*)&y[2])[6],((int16_t*)&y[2])[7]);
-
-
-    bfly4_tw1(x,x+1,x+2,x+3,y, y+1,y+2,y+3);
-    printf("(%d,%d) (%d,%d) (%d %d) (%d,%d) => (%d,%d) (%d,%d) (%d %d) (%d,%d)\n",
-     ((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],
-     ((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&x[3])[0],((int16_t*)&x[3])[1],
-     ((int16_t*)&y[0])[0],((int16_t*)&y[0])[1],((int16_t*)&y[1])[0],((int16_t*)&y[1])[1],
-     ((int16_t*)&y[2])[0],((int16_t*)&y[2])[1],((int16_t*)&y[3])[0],((int16_t*)&y[3])[1]);
-
-    bfly4(x,x+1,x+2,x+3,y, y+1,y+2,y+3,&tw0,&tw1,&tw2);
-    printf("0(%d,%d) (%d,%d) (%d %d) (%d,%d) => (%d,%d) (%d,%d) (%d %d) (%d,%d)\n",
-     ((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],
-     ((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&x[3])[0],((int16_t*)&x[3])[1],
-     ((int16_t*)&y[0])[0],((int16_t*)&y[0])[1],((int16_t*)&y[1])[0],((int16_t*)&y[1])[1],
-     ((int16_t*)&y[2])[0],((int16_t*)&y[2])[1],((int16_t*)&y[3])[0],((int16_t*)&y[3])[1]);
-    printf("1(%d,%d) (%d,%d) (%d %d) (%d,%d) => (%d,%d) (%d,%d) (%d %d) (%d,%d)\n",
-     ((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],
-     ((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&x[3])[0],((int16_t*)&x[3])[1],
-     ((int16_t*)&y[0])[2],((int16_t*)&y[0])[3],((int16_t*)&y[1])[2],((int16_t*)&y[1])[3],
-     ((int16_t*)&y[2])[2],((int16_t*)&y[2])[3],((int16_t*)&y[3])[2],((int16_t*)&y[3])[3]);
-    printf("2(%d,%d) (%d,%d) (%d %d) (%d,%d) => (%d,%d) (%d,%d) (%d %d) (%d,%d)\n",
-     ((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],
-     ((int16_t*)&x[2])[0],((int16_t*)&x[2])[1],((int16_t*)&x[3])[0],((int16_t*)&x[3])[1],
-     ((int16_t*)&y[0])[4],((int16_t*)&y[0])[5],((int16_t*)&y[1])[4],((int16_t*)&y[1])[5],
-     ((int16_t*)&y[2])[4],((int16_t*)&y[2])[5],((int16_t*)&y[3])[4],((int16_t*)&y[3])[5]);
-    printf("3(%d,%d) (%d,%d) (%d %d) (%d,%d) => (%d,%d) (%d,%d) (%d %d) (%d,%d)\n",
-     ((int16_t*)&x[0])[0],((int16_t*)&x[0])[1],((int16_t*)&x[1])[0],((int16_t*)&x[1])[1],
-     ((int16_t*)&x[2])[6],((int16_t*)&x[2])[7],((int16_t*)&x[3])[6],((int16_t*)&x[3])[7],
-     ((int16_t*)&y[0])[6],((int16_t*)&y[0])[7],((int16_t*)&y[1])[6],((int16_t*)&y[1])[7],
-     ((int16_t*)&y[2])[0],((int16_t*)&y[2])[1],((int16_t*)&y[3])[0],((int16_t*)&y[3])[1]);
-
-    bfly5_tw1(x,x+1,x+2,x+3,x+4,y,y+1,y+2,y+3,y+4);
-
-    for (i=0;i<5;i++)
-      printf("%d,%d,",
-       ((int16_t*)&x[i])[0],((int16_t*)&x[i])[1]);
-    printf("\n");
-    for (i=0;i<5;i++)
-      printf("%d,%d,",
-       ((int16_t*)&y[i])[0],((int16_t*)&y[i])[1]);
-    printf("\n");
-
-    bfly5(x,x+1,x+2,x+3,x+4,y, y+1,y+2,y+3,y+4,&tw0,&tw1,&tw2,&tw3);
-    for (i=0;i<5;i++)
-      printf("%d,%d,",
-       ((int16_t*)&x[i])[0],((int16_t*)&x[i])[1]);
-    printf("\n");
-    for (i=0;i<5;i++)
-      printf("%d,%d,",
-       ((int16_t*)&y[i])[0],((int16_t*)&y[i])[1]);
-    printf("\n");
-
-
-    printf("\n\n12-point\n");
-    dft12f(x,
-     x+1,
-     x+2,
-     x+3,
-     x+4,
-     x+5,
-     x+6,
-     x+7,
-     x+8,
-     x+9,
-     x+10,
-     x+11,
-     y,
-     y+1,
-     y+2,
-     y+3,
-     y+4,
-     y+5,
-     y+6,
-     y+7,
-     y+8,
-     y+9,
-     y+10,
-     y+11);
-
-
-    printf("X: ");
-    for (i=0;i<12;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<12;i++)
-      printf("%d,%d,",((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-
-    dft24((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n24-point\n");
-    printf("X: ");
-    for (i=0;i<24;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<24;i++)
-      printf("%d,%d,",((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-
-    dft36((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n36-point\n");
-    printf("X: ");
-    for (i=0;i<36;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<36;i++)
-      printf("%d,%d,",((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-
-    dft48((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n48-point\n");
-    printf("X: ");
-    for (i=0;i<48;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<48;i++)
-      printf("%d,%d,",((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
- */
-    dft60((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n60-point\n");
-    printf("X: ");
-    for (i=0;i<60;i++)
-      printf("%d,%d,",((int16_t*)(&x128[i]))[0],((int16_t *)(&x128[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<60;i++)
-      printf("%d,%d,",((int16_t*)(&y128[i]))[0],((int16_t *)(&y128[i]))[1]);
-    printf("\n");
-    
-    dft72((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n72-point\n");
-    printf("X: ");
-    for (i=0;i<72;i++)
-      printf("%d,%d,",((int16_t*)(&x128[i]))[0],((int16_t *)(&x128[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<72;i++)
-      printf("%d: %d,%d\n",i,((int16_t*)(&y128[i]))[0],((int16_t *)(&y128[i]))[1]);
-    printf("\n");
-    /*
-    dft96((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n96-point\n");
-    printf("X: ");
-    for (i=0;i<96;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<96;i++)
-      printf("%d: %d,%d\n",i,((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-
-    dft108((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n108-point\n");
-    printf("X: ");
-    for (i=0;i<108;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<108;i++)
-      printf("%d: %d,%d\n",i,((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-    */
-    dft120((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n120-point\n");
-    printf("X: ");
-    for (i=0;i<120;i++)
-      printf("%d,%d,",((int16_t*)(&x128[i]))[0],((int16_t *)(&x128[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<120;i++)
-      printf("%d: %d,%d\n",i,((int16_t*)(&y128[i]))[0],((int16_t *)(&y128[i]))[1]);
-    printf("\n");
-    /*
-    dft144((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n144-point\n");
-    printf("X: ");
-    for (i=0;i<144;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<144;i++)
-      printf("%d: %d,%d\n",i,((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-
-    dft180((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n180-point\n");
-    printf("X: ");
-    for (i=0;i<180;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<180;i++)
-      printf("%d: %d,%d\n",i,((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-
-    dft192((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n192-point\n");
-    printf("X: ");
-    for (i=0;i<192;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<192;i++)
-      printf("%d: %d,%d\n",i,((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-
-    dft216((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n216-point\n");
-    printf("X: ");
-    for (i=0;i<216;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<216;i++)
-      printf("%d: %d,%d\n",i,((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-
-    dft240((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n240-point\n");
-    printf("X: ");
-    for (i=0;i<240;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<240;i++)
-      printf("%d: %d,%d\n",i,((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-
-    dft288((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n288-point\n");
-    printf("X: ");
-    for (i=0;i<288;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<288;i++)
-      printf("%d: %d,%d\n",i,((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-
-    dft300((int16_t *)x,(int16_t *)y,1);
-    printf("\n\n300-point\n");
-    printf("X: ");
-    for (i=0;i<300;i++)
-      printf("%d,%d,",((int16_t*)(&x[i]))[0],((int16_t *)(&x[i]))[1]);
-    printf("\nY:");
-    for (i=0;i<300;i++)
-      printf("%d: %d,%d\n",i,((int16_t*)(&y[i]))[0],((int16_t *)(&y[i]))[1]);
-    printf("\n");
-
-    for (i=0;i<32;i++) {
-      ((int16_t*)x)[i] = (int16_t)((taus()&0xffff))>>5;
-    }
-    memset((void*)&y[0],0,16*4);
-    idft16((int16_t *)x,(int16_t *)y);
-    printf("\n\n16-point\n");
-    printf("X: ");
-    for (i=0;i<4;i++)
-      printf("%d,%d,%d,%d,%d,%d,%d,%d,",((int16_t*)&x[i])[0],((int16_t *)&x[i])[1],((int16_t*)&x[i])[2],((int16_t *)&x[i])[3],((int16_t*)&x[i])[4],((int16_t*)&x[i])[5],((int16_t*)&x[i])[6],((int16_t*)&x[i])[7]);
-    printf("\nY:");
-
-    for (i=0;i<4;i++)
-      printf("%d,%d,%d,%d,%d,%d,%d,%d,",((int16_t*)&y[i])[0],((int16_t *)&y[i])[1],((int16_t*)&y[i])[2],((int16_t *)&y[i])[3],((int16_t*)&y[i])[4],((int16_t *)&y[i])[5],((int16_t*)&y[i])[6],((int16_t *)&y[i])[7]);
-    printf("\n");
- */
-  memset((void*)&x[0],0,2048*4);
-      
-  for (i=0; i<2048; i+=4) {
-     ((int16_t*)x)[i<<1] = 1024;
-     ((int16_t*)x)[1+(i<<1)] = 0;
-     ((int16_t*)x)[2+(i<<1)] = 0;
-     ((int16_t*)x)[3+(i<<1)] = 1024;
-     ((int16_t*)x)[4+(i<<1)] = -1024;
-     ((int16_t*)x)[5+(i<<1)] = 0;
-     ((int16_t*)x)[6+(i<<1)] = 0;
-     ((int16_t*)x)[7+(i<<1)] = -1024;
-     }
-  /*
-  for (i=0; i<2048; i+=2) {
-     ((int16_t*)x)[i<<1] = 1024;
-     ((int16_t*)x)[1+(i<<1)] = 0;
-     ((int16_t*)x)[2+(i<<1)] = -1024;
-     ((int16_t*)x)[3+(i<<1)] = 0;
-     }
-       
-  for (i=0;i<2048*2;i++) {
-    ((int16_t*)x)[i] = i/2;//(int16_t)((taus()&0xffff))>>5;
-  }
-     */
-  memset((void*)&x[0],0,64*sizeof(int32_t));
-  for (i=2;i<36;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  for (i=(128-36);i<128;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  idft64((int16_t *)x,(int16_t *)y,1);
-  
-
-  printf("64-point\n");
-  printf("X: ");
-  for (i=0;i<8;i++)
-    print_shorts256("",((int16_t *)x)+(i*16));
-
-  printf("\nY:");
-
-  for (i=0;i<8;i++)
-    print_shorts256("",((int16_t *)y)+(i*16));
-  printf("\n");
-
-idft64((int16_t *)x,(int16_t *)y,1);
-  idft64((int16_t *)x,(int16_t *)y,1);
-  idft64((int16_t *)x,(int16_t *)y,1);
-  reset_meas(&ts);
-
-  for (i=0; i<10000000; i++) {
-    start_meas(&ts);
-    idft64((int16_t *)x,(int16_t *)y,1);
-    stop_meas(&ts);
-
-  }
-
-  printf("\n\n64-point (%f cycles, #trials %d)\n",(double)ts.diff/(double)ts.trials,ts.trials);
-  //  write_output("x64.m","x64",x,64,1,1);
-  write_output("y64.m","y64",y,64,1,1);
-  write_output("x64.m","x64",x,64,1,1);
-
-/*
-  printf("X: ");
-  for (i=0;i<16;i++)
-    printf("%d,%d,%d,%d,%d,%d,%d,%d,",((int16_t*)&x[i])[0],((int16_t *)&x[i])[1],((int16_t*)&x[i])[2],((int16_t *)&x[i])[3],((int16_t*)&x[i])[4],((int16_t*)&x[i])[5],((int16_t*)&x[i])[6],((int16_t*)&x[i])[7]);
-  printf("\nY:");
-
-  for (i=0;i<16;i++)
-    printf("%d,%d,%d,%d,%d,%d,%d,%d,",((int16_t*)&y[i])[0],((int16_t *)&y[i])[1],((int16_t*)&y[i])[2],((int16_t *)&y[i])[3],((int16_t*)&y[i])[4],((int16_t *)&y[i])[5],((int16_t*)&y[i])[6],((int16_t *)&y[i])[7]);
-  printf("\n");
-
-  idft64((int16_t*)y,(int16_t*)x,1);
-  printf("X: ");
-  for (i=0;i<16;i++)
-    printf("%d,%d,%d,%d,%d,%d,%d,%d,",((int16_t*)&x[i])[0],((int16_t *)&x[i])[1],((int16_t*)&x[i])[2],((int16_t *)&x[i])[3],((int16_t*)&x[i])[4],((int16_t*)&x[i])[5],((int16_t*)&x[i])[6],((int16_t*)&x[i])[7]);
- 
-  for (i=0; i<256; i++) {
-    ((int16_t*)x)[i] = (int16_t)((taus()&0xffff))>>5;
-  }
-*/
-  
-  memset((void*)&x[0],0,128*4);
-  for (i=2;i<72;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  for (i=(256-72);i<256;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  reset_meas(&ts);
-
-  for (i=0; i<10000; i++) {
-    start_meas(&ts);
-    idft128((int16_t *)x,(int16_t *)y,1);
-    stop_meas(&ts);
-  }
-
-  printf("\n\n128-point(%f cycles)\n",(double)ts.diff/(double)ts.trials);
-  write_output("y128.m","y128",y,128,1,1);
-  write_output("x128.m","x128",x,128,1,1);
-/*
-  printf("X: ");
-   for (i=0;i<32;i++)
-     printf("%d,%d,%d,%d,%d,%d,%d,%d,",((int16_t*)&x[i])[0],((int16_t *)&x[i])[1],((int16_t*)&x[i])[2],((int16_t *)&x[i])[3],((int16_t*)&x[i])[4],((int16_t*)&x[i])[5],((int16_t*)&x[i])[6],((int16_t*)&x[i])[7]);
-   printf("\nY:");
-
-   for (i=0;i<32;i++)
-     printf("%d,%d,%d,%d,%d,%d,%d,%d,",((int16_t*)&y[i])[0],((int16_t *)&y[i])[1],((int16_t*)&y[i])[2],((int16_t *)&y[i])[3],((int16_t*)&y[i])[4],((int16_t *)&y[i])[5],((int16_t*)&y[i])[6],((int16_t *)&y[i])[7]);
-   printf("\n");
-*/
-
-  /*
-  for (i=0; i<512; i++) {
-    ((int16_t*)x)[i] = (int16_t)((taus()&0xffff))>>5;
-  }
-  
-  memset((void*)&y[0],0,256*4);
-  */
-  memset((void*)&x[0],0,256*sizeof(int32_t));
-  for (i=2;i<144;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  for (i=(512-144);i<512;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  reset_meas(&ts);
-
-  for (i=0; i<10000; i++) {
-    start_meas(&ts);
-    idft256((int16_t *)x,(int16_t *)y,1);
-    stop_meas(&ts);
-  }
-
-  printf("\n\n256-point(%f cycles)\n",(double)ts.diff/(double)ts.trials);
-  write_output("y256.m","y256",y,256,1,1);
-  write_output("x256.m","x256",x,256,1,1);
-
-  memset((void*)&x[0],0,512*sizeof(int32_t));
-  for (i=2;i<302;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  for (i=(1024-300);i<1024;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-
-  reset_meas(&ts);
-  for (i=0; i<10000; i++) {
-    start_meas(&ts);
-    idft512((int16_t *)x,(int16_t *)y,1);
-    stop_meas(&ts);
-  }
-
-  printf("\n\n512-point(%f cycles)\n",(double)ts.diff/(double)ts.trials);
-  write_output("y512.m","y512",y,512,1,1);
-  write_output("x512.m","x512",x,512,1,1);
-  /*
-  printf("X: ");
-  for (i=0;i<64;i++)
-    printf("%d,%d,%d,%d,%d,%d,%d,%d,",((int16_t*)&x[i])[0],((int16_t *)&x[i])[1],((int16_t*)&x[i])[2],((int16_t *)&x[i])[3],((int16_t*)&x[i])[4],((int16_t*)&x[i])[5],((int16_t*)&x[i])[6],((int16_t*)&x[i])[7]);
-  printf("\nY:");
-
-  for (i=0;i<64;i++)
-    printf("%d,%d,%d,%d,%d,%d,%d,%d,",((int16_t*)&y[i])[0],((int16_t *)&y[i])[1],((int16_t*)&y[i])[2],((int16_t *)&y[i])[3],((int16_t*)&y[i])[4],((int16_t *)&y[i])[5],((int16_t*)&y[i])[6],((int16_t *)&y[i])[7]);
-  printf("\n");
-  */
-
-  memset((void*)x,0,1024*sizeof(int32_t));
-  for (i=2;i<602;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  for (i=2*724;i<2048;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  reset_meas(&ts);
-
-  for (i=0; i<10000; i++) {
-    start_meas(&ts);
-    idft1024((int16_t *)x,(int16_t *)y,1);
-    stop_meas(&ts);
-  }
-
-  printf("\n\n1024-point(%f cycles)\n",(double)ts.diff/(double)ts.trials);
-  write_output("y1024.m","y1024",y,1024,1,1);
-  write_output("x1024.m","x1024",x,1024,1,1);
-
-  memset((void*)x,0,2048*sizeof(int32_t));
-  for (i=2;i<1202;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  for (i=2*(2048-600);i<4096;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  reset_meas(&ts);
-
-  for (i=0; i<10000; i++) {
-    start_meas(&ts);
-    idft2048((int16_t *)x,(int16_t *)y,1);
-    stop_meas(&ts);
-  }
-
-  printf("\n\n2048-point(%f cycles)\n",(double)ts.diff/(double)ts.trials);
-  write_output("y2048.m","y2048",y,2048,1,1);
-  write_output("x2048.m","x2048",x,2048,1,1);
-
-  memset((void*)x,0,2048*sizeof(int32_t));
-  for (i=2;i<2402;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  for (i=2*(4096-1200);i<8192;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  reset_meas(&ts);
-
-  for (i=0; i<10000; i++) {
-    start_meas(&ts);
-    idft4096((int16_t *)x,(int16_t *)y,1);
-    stop_meas(&ts);
-  }
-
-  printf("\n\n4096-point(%f cycles)\n",(double)ts.diff/(double)ts.trials);
-  write_output("y4096.m","y4096",y,4096,1,1);
-  write_output("x4096.m","x4096",x,4096,1,1);
-
-  memset((void*)x,0,8192*sizeof(int32_t));
-  for (i=2;i<4802;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  for (i=2*(4096-1200);i<8192;i++) {
-    if ((taus() & 1)==0)
-      ((int16_t*)x)[i] = 364;
-    else
-      ((int16_t*)x)[i] = -364;
-  }
-  reset_meas(&ts);
-  for (i=0; i<10000; i++) {
-    start_meas(&ts);
-    idft8192((int16_t *)x,(int16_t *)y,1);
-    stop_meas(&ts);
-  }
-
-  printf("\n\n8192-point(%f cycles)\n",(double)ts.diff/(double)ts.trials);
-  write_output("y8192.m","y8192",y,8192,1,1);
-  write_output("x8192.m","x8192",x,8192,1,1);
-
-  return(0);
-}
-
-
-#endif

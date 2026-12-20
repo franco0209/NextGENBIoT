@@ -32,9 +32,7 @@
 
 #ifndef __MAC_VARS_H__
 #define __MAC_VARS_H__
-#ifdef USER_MODE
 //#include "stdio.h"
-#endif //USER_MODE
 #include "PHY/defs.h"
 #include "defs.h"
 #include "defs_NB_IoT.h"
@@ -116,12 +114,10 @@ MAC_xface *mac_xface;
 
 uint8_t Is_rrc_registered;
 
-#ifdef OPENAIR2
 unsigned char NB_eNB_INST=0;
 unsigned char NB_UE_INST=0;
 unsigned char NB_RN_INST=0;
 unsigned char NB_INST=0;
-#endif
 
 
 DCI0_5MHz_TDD_1_6_t       UL_alloc_pdu;
@@ -133,9 +129,7 @@ DCI1A_5MHz_TDD_1_6_t      BCCH_alloc_pdu;
 DCI1A_5MHz_TDD_1_6_t      CCCH_alloc_pdu;
 DCI1_5MHz_TDD_t           DLSCH_alloc_pdu;
 
-#if defined(Rel10) || defined(Rel14)
 DCI1C_5MHz_t                 MCCH_alloc_pdu;
-#endif
 
 DCI0_5MHz_FDD_t       UL_alloc_pdu_fdd;
 

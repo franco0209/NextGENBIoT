@@ -34,9 +34,7 @@
 #include "PHY/defs.h"
 #include "dci.h"
 #include "uci.h"
-#ifndef STANDALONE_COMPILE
 #include "UTIL/LISTS/list.h"
-#endif
 
 #define MOD_TABLE_QPSK_OFFSET 1
 #define MOD_TABLE_16QAM_OFFSET 5
@@ -515,15 +513,6 @@ typedef struct {
   uint8_t num_active_cba_groups;
   /// allocated CBA RNTI for this ulsch
   uint16_t cba_rnti[4];//NUM_MAX_CBA_GROUP];
-#ifdef LOCALIZATION
-  /// epoch timestamp in millisecond
-  int32_t reference_timestamp_ms;
-  /// aggregate physical states every n millisecond
-  int32_t aggregation_period_ms;
-  /// a set of lists used for localization
-  struct list loc_rss_list[10], loc_rssi_list[10], loc_subcarrier_rss_list[10], loc_timing_advance_list[10], loc_timing_update_list[10];
-  struct list tot_loc_rss_list, tot_loc_rssi_list, tot_loc_subcarrier_rss_list, tot_loc_timing_advance_list, tot_loc_timing_update_list;
-#endif
 } LTE_eNB_ULSCH_t;
 
 typedef struct {
@@ -677,10 +666,6 @@ typedef struct {
   /// Bitrate on the PDSCH [bps]
   unsigned int dlsch_bitrate;
   //  unsigned int total_transmitted_bits;
-#ifdef LOCALIZATION
-  eNB_UE_estimated_distances distance;
-  int32_t *subcarrier_rssi;
-#endif
 } LTE_eNB_UE_stats;
 
 typedef struct {

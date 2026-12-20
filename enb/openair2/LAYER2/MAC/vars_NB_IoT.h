@@ -30,9 +30,7 @@
 
 #ifndef __MAC_VARS_NB_IOT_H__
 #define __MAC_VARS_NB_IOT_H__
-#ifdef USER_MODE
 //#include "stdio.h"
-#endif //USER_MODE
 
 #include "LAYER2/MAC/defs_NB_IoT.h"
 

@@ -42,10 +42,6 @@
 #include "UTIL/LOG/vcd_signal_dumper.h"
 #include "rrc_eNB_UE_context.h"
 
-#ifdef LOCALIZATION
-#include <sys/time.h>
-#endif
-
 #define DEBUG_RRC 1
 extern eNB_MAC_INST *eNB_mac_inst;
 extern UE_MAC_INST *UE_mac_inst;
@@ -107,9 +103,6 @@ rrc_init_global_param(
   return 0;
 }
 
-#ifndef NO_RRM
-#endif
-
 //-----------------------------------------------------------------------------
 void
 rrc_config_buffer(
@@ -152,7 +145,6 @@ openair_rrc_top_init(
       eNB_rrc_inst[module_id].HO_flag   = (uint8_t)HO_active;
     }
 
-#if defined(Rel10) || defined(Rel14)
     LOG_I(RRC,"[eNB] eMBMS active state is %d \n", eMBMS_active);
 
     for (module_id=0; module_id<NB_eNB_INST; module_id++) {
@@ -161,29 +153,6 @@ openair_rrc_top_init(
       }
     }
 
-#endif
-#ifdef CBA
-
-    for (module_id=0; module_id<NB_eNB_INST; module_id++) {
-      for (CC_id = 0; CC_id < MAX_NUM_CCs; CC_id++) {
-        eNB_rrc_inst[module_id].carrier[CC_id].num_active_cba_groups = cba_group_active;
-      }
-    }
-
-#endif
-#ifdef LOCALIZATION
-    /* later set this from xml or enb.config file*/
-    struct timeval ts; // time struct
-    gettimeofday(&ts, NULL); // get the current epoch timestamp
-
-    for (module_id=0; module_id<NB_eNB_INST; module_id++) {
-      eNB_rrc_inst[module_id].reference_timestamp_ms = ts.tv_sec * 1000 + ts.tv_usec / 1000;
-      initialize(&eNB_rrc_inst[module_id].loc_list);
-      eNB_rrc_inst[module_id].loc_type=0;
-      eNB_rrc_inst[module_id].aggregation_period_ms = 5000;
-    }
-
-#endif
     LOG_D(RRC,
           "ALLOCATE %d Bytes for eNB_RRC_INST @ %p\n", (unsigned int)(NB_eNB_INST*sizeof(eNB_RRC_INST)), eNB_rrc_inst);
   } else {
@@ -260,10 +229,6 @@ rrc_rx_tx(
   struct timeval ts;
   struct rrc_eNB_ue_context_s   *ue_context_p = NULL,*ue_to_be_removed = NULL;
 
-#ifdef LOCALIZATION
-  double                         estimated_distance;
-  protocol_ctxt_t                ctxt;
-#endif
   VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME(VCD_SIGNAL_DUMPER_FUNCTIONS_RRC_RX_TX,VCD_FUNCTION_IN);
 
   if(ctxt_pP->enb_flag == ENB_FLAG_NO) {
@@ -401,36 +366,6 @@ rrc_rx_tx(
     if (ue_to_be_removed)
       rrc_eNB_free_UE(ctxt_pP->module_id,ue_to_be_removed);
 
-#ifdef RRC_LOCALIZATION
-
-    /* for the localization, only primary CC_id might be relevant*/
-    gettimeofday(&ts, NULL);
-    current_timestamp_ms = ts.tv_sec * 1000 + ts.tv_usec / 1000;
-    ref_timestamp_ms = eNB_rrc_inst[ctxt_pP->module_id].reference_timestamp_ms;
-    RB_FOREACH(ue_context_p, rrc_ue_tree_s, &(eNB_rrc_inst[ctxt_pP->module_id].rrc_ue_head)) {
-      ctxt = *ctxt_pP;
-      ctxt.rnti = ue_context_p->ue_context.rnti;
-      estimated_distance = rrc_get_estimated_ue_distance(
-                             &ctxt,
-                             CC_id,
-                             eNB_rrc_inst[ctxt_pP->module_id].loc_type);
-
-      if ((current_timestamp_ms - ref_timestamp_ms > eNB_rrc_inst[ctxt_pP->module_id].aggregation_period_ms) &&
-          estimated_distance != -1) {
-        LOG_D(LOCALIZE, " RRC [UE/id %d -> eNB/id %d] timestamp %d frame %d estimated r = %f\n",
-              ctxt.rnti,
-              ctxt_pP->module_id,
-              current_timestamp_ms,
-              ctxt_pP->frame,
-              estimated_distance);
-        LOG_D(LOCALIZE, " RRC status %d\n", ue_context_p->ue_context.Status);
-        push_front(&eNB_rrc_inst[ctxt_pP->module_id].loc_list,
-                   estimated_distance);
-        eNB_rrc_inst[ctxt_pP->module_id].reference_timestamp_ms = current_timestamp_ms;
-      }
-    }
-
-#endif
     (void)ts; /* remove gcc warning "unused variable" */
     (void)ref_timestamp_ms; /* remove gcc warning "unused variable" */
     (void)current_timestamp_ms; /* remove gcc warning "unused variable" */

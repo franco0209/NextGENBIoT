@@ -62,10 +62,6 @@ ccodelte_encode (int32_t numbits,
   uint16_t next_last_byte=0;
   uint32_t crc=0;
 
-#ifdef DEBUG_CCODE
-  uint32_t  dummy=0;
-#endif //DEBUG_CCODE
-
   /* The input bit is shifted in position 8 of the state.
      Shiftbit will take values between 1 and 8 */
   state = 0;
@@ -76,14 +72,8 @@ ccodelte_encode (int32_t numbits,
     c = (uint8_t)(crc>>24);
   } else if (add_crc == 2) {
     crc = crc16(inPtr,numbits);
-#ifdef DEBUG_CCODE
-    printf("ccode_lte : crc %x\n",crc);
-#endif
     // scramble with RNTI
     crc ^= (((uint32_t)rnti)<<16);
-#ifdef DEBUG_CCODE
-    printf("ccode_lte : crc %x (rnti %x)\n",crc,rnti);
-#endif
     first_bit      = 2;
     c = (uint8_t)((crc>>16)&0xff);
   } else {
@@ -91,10 +81,6 @@ ccodelte_encode (int32_t numbits,
     first_bit      = (numbits-6)&7;
     c = inPtr[next_last_byte-1];
   }
-
-#ifdef DEBUG_CCODE
-  printf("next_last_byte %x (numbits %d, %d)\n",c,numbits,next_last_byte);
-#endif
 
   // Perform Tail-biting
 
@@ -104,10 +90,6 @@ ccodelte_encode (int32_t numbits,
     if ((c&(1<<(7-first_bit-shiftbit))) != 0)
       state |= (1<<shiftbit);
 
-#ifdef DEBUG_CCODE
-    printf("shiftbit %d, %d -> %d \n",shiftbit,c&(1<<(7-first_bit-shiftbit)),state);
-    dummy+=3;
-#endif
   }
 
   // get bits from next to last byte of input (not when crc is added)
@@ -122,19 +104,11 @@ ccodelte_encode (int32_t numbits,
       if ((c&(1<<shiftbit)) != 0)
         state |= 64;
 
-#ifdef DEBUG_CCODE
-      printf("shiftbit %d, %d: %d -> %d \n",shiftbit,state>>6,dummy,state);
-      dummy+=3;
-#endif
     }
   }
 
   state = state & 0x3f;   // true initial state of Tail-biting CCode
   state<<=1;              // because of loop structure in CCode
-#ifdef DEBUG_CCODE
-  printf("Initial state %d\n",state);
-  dummy = 0;
-#endif //DEBUG_CCODE
   /* Do not increment inPtr until we read the next octet */
 
 
@@ -143,9 +117,6 @@ ccodelte_encode (int32_t numbits,
   while (numbits > 0) {
 
     c = *inPtr++;
-#ifdef DEBUG_CCODE
-    printf("** %x **\n",c);
-#endif //DEBUG_CCODE
 
 
     //    for (shiftbit = 0; (shiftbit<8) && (numbits>0);shiftbit++,numbits--) {
@@ -161,11 +132,6 @@ ccodelte_encode (int32_t numbits,
       *outPtr++ = out  & 1;
       *outPtr++ = (out>>1)&1;
       *outPtr++ = (out>>2)&1;
-
-#ifdef DEBUG_CCODE
-      printf("numbits %d, input %d, outbit %d: %d -> %d (%d%d%d)\n",numbits,state>>6,dummy,state,out,out&1,(out>>1)&1,(out>>2)&1);
-      dummy+=3;
-#endif //DEBUG_CCODE      
 
     }
 
@@ -190,11 +156,6 @@ ccodelte_encode (int32_t numbits,
       *outPtr++ = (out>>1)&1;
       *outPtr++ = (out>>2)&1;
 
-#ifdef DEBUG_CCODE
-      printf("crc bit %d input %d, outbit %d: %d -> %d (%d)\n",shiftbit,state>>6,dummy,state,out,ccodelte_table[state]);
-      dummy+=3;
-#endif //DEBUG_CCODE      
-
     }
   }
 
@@ -216,11 +177,6 @@ ccodelte_encode (int32_t numbits,
       *outPtr++ = out  & 1;
       *outPtr++ = (out>>1)&1;
       *outPtr++ = (out>>2)&1;
-
-#ifdef DEBUG_CCODE
-      printf("crc bit %d input %d, outbit %d: %d -> %d (%d)\n",shiftbit,state>>6,dummy,state,out,ccodelte_table[state]);
-      dummy+=3;
-#endif //DEBUG_CCODE      
 
     }
   }
@@ -330,31 +286,5 @@ void ccodedab_init_inv(void)
   Test program
 
 ******************************************************************/
-
-#ifdef CCODE_MAIN
-#include <stdio.h>
-
-main()
-{
-  unsigned char test[] = "Thebigredfox";
-  unsigned char output[512], *inPtr, *outPtr;
-  unsigned int i;
-
-  test[0] = 128;
-  test[1] = 0;
-
-
-  ccodelte_init();
-
-  inPtr = test;
-  outPtr = output;
-
-  ccodelte_encode(21, inPtr, outPtr);
-
-  for (i = 0; i < 21*3; i++) printf("%x ", output[i]);
-
-  printf("\n");
-}
-#endif
 
 /** @}*/

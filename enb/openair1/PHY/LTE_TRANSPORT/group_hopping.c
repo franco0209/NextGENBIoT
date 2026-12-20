@@ -45,9 +45,6 @@ void generate_grouphop(LTE_DL_FRAME_PARMS *frame_parms)
   uint32_t fss_pucch = frame_parms->Nid_cell;
 
   x2 = frame_parms->Nid_cell/30;
-#ifdef DEBUG_GROUPHOP
-  printf("[PHY] GroupHop:");
-#endif
 
   for (ns=0; ns<20; ns++) {
     if (frame_parms->pusch_config_common.ul_ReferenceSignalsPUSCH.groupHoppingEnabled == 0)
@@ -65,14 +62,8 @@ void generate_grouphop(LTE_DL_FRAME_PARMS *frame_parms)
       frame_parms->pucch_config_common.grouphop[ns]                          = (((uint8_t*)&s)[ns&3]+fss_pucch)%30;
     }
 
-#ifdef DEBUG_GROUPHOP
-    printf("%d.",frame_parms->pusch_config_common.ul_ReferenceSignalsPUSCH.grouphop[ns]);
-#endif
   }
 
-#ifdef DEBUG_GROUPHOP
-  printf("\n");
-#endif
 }
 
 void generate_seqhop(LTE_DL_FRAME_PARMS *frame_parms)
@@ -86,9 +77,6 @@ void generate_seqhop(LTE_DL_FRAME_PARMS *frame_parms)
   x2 = (32*(frame_parms->Nid_cell/30) + fss_pusch)%30;
 
   s = lte_gold_generic(&x1,&x2,reset);
-#ifdef DEBUG_GROUPHOP
-  printf("[PHY] SeqHop:");
-#endif
 
   for (ns=0; ns<20; ns++) {
     if ((frame_parms->pusch_config_common.ul_ReferenceSignalsPUSCH.groupHoppingEnabled == 0) &&
@@ -97,14 +85,8 @@ void generate_seqhop(LTE_DL_FRAME_PARMS *frame_parms)
     else
       frame_parms->pusch_config_common.ul_ReferenceSignalsPUSCH.seqhop[ns] = 0;
 
-#ifdef DEBUG_GROUPHOP
-    printf("%d.",frame_parms->pusch_config_common.ul_ReferenceSignalsPUSCH.seqhop[ns]);
-#endif
   }
 
-#ifdef DEBUG_GROUPHOP
-  printf("\n");
-#endif
 }
 
 void generate_nPRS(LTE_DL_FRAME_PARMS *frame_parms)
@@ -122,9 +104,6 @@ void generate_nPRS(LTE_DL_FRAME_PARMS *frame_parms)
   uint32_t fss_pusch = (fss_pucch + frame_parms->pusch_config_common.ul_ReferenceSignalsPUSCH.groupAssignmentPUSCH) % 30;
 
   x2 = (32*(uint32_t)(frame_parms->Nid_cell/30)) + fss_pusch;
-#ifdef DEBUG_GROUPHOP
-  printf("[PHY] nPRS:");
-#endif
 
   for (n=0; n<(20*Nsymb_UL); n++) { //loop over total number of bytes to generate
     if ((n&3) == 0) {
@@ -135,17 +114,11 @@ void generate_nPRS(LTE_DL_FRAME_PARMS *frame_parms)
 
     if (n == next) {
       frame_parms->pusch_config_common.ul_ReferenceSignalsPUSCH.nPRS[ns] = ((uint8_t*)&s)[next&3];
-#ifdef DEBUG_GROUPHOP
-      printf("%d.",frame_parms->pusch_config_common.ul_ReferenceSignalsPUSCH.nPRS[ns]);
-#endif
       ns++;
       next+=Nsymb_UL;
     }
   }
 
-#ifdef DEBUG_GROUPHOP
-  printf("\n");
-#endif
 }
 
 void init_ul_hopping(LTE_DL_FRAME_PARMS *frame_parms)

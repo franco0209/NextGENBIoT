@@ -86,10 +86,6 @@
 #include "RRC/LITE/extern.h"
 #include "PHY_INTERFACE/extern.h"
 
-#ifdef SMBV
-#include "PHY/TOOLS/smbv.h"
-unsigned short config_frames[4] = {2,9,11,13};
-#endif
 #include "UTIL/LOG/log_extern.h"
 #include "UTIL/OTG/otg_tx.h"
 #include "UTIL/OTG/otg_externs.h"
@@ -99,18 +95,7 @@ unsigned short config_frames[4] = {2,9,11,13};
 #include "enb_config.h"
 //#include "PHY/TOOLS/time_meas.h"
 
-#ifndef OPENAIR2
-#include "UTIL/OTG/otg_extern.h"
-#endif
-
-#if defined(ENABLE_ITTI)
-# if defined(ENABLE_USE_MME)
 #   include "s1ap_eNB.h"
-#ifdef PDCP_USE_NETLINK
-#   include "SIMULATION/ETH_TRANSPORT/proto.h"
-#endif
-# endif
-#endif
 
 #include "T.h"
 
@@ -127,10 +112,8 @@ struct timing_info_t {
 // Fix per CC openair rf/if device update
 // extern openair0_device openair0;
 
-#if defined(ENABLE_ITTI)
 extern volatile int             start_eNB;
 extern volatile int             start_UE;
-#endif
 extern volatile int                    oai_exit;
 
 extern openair0_config_t openair0_cfg[MAX_CARDS];
@@ -190,27 +173,6 @@ static inline void thread_top_init(char *thread_name,
 
   MSC_START_USE();
 
-#ifdef DEADLINE_SCHEDULER
-  struct sched_attr attr;
-
-  unsigned int flags = 0;
-
-  attr.size = sizeof(attr);
-  attr.sched_flags = 0;
-  attr.sched_nice = 0;
-  attr.sched_priority = 0;
-
-  attr.sched_policy   = SCHED_DEADLINE;
-  attr.sched_runtime  = runtime;
-  attr.sched_deadline = deadline;
-  attr.sched_period   = period; 
-
-  if (sched_setattr(0, &attr, flags) < 0 ) {
-    perror("[SCHED] eNB tx thread: sched_setattr failed\n");
-    exit(1);
-  }
-
-#else //LOW_LATENCY
   int policy, s, j;
   struct sched_param sparam;
   char cpu_affinity[1024];
@@ -221,23 +183,6 @@ static inline void thread_top_init(char *thread_name,
   /* CPU 1 is reserved for all RX_TX threads */
   /* Enable CPU Affinity only if number of CPUs >2 */
   CPU_ZERO(&cpuset);
-
-#ifdef CPU_AFFINITY
-  if (get_nprocs() > 2)
-  {
-    if (affinity == 0)
-      CPU_SET(0,&cpuset);
-    else
-      for (j = 1; j < get_nprocs(); j++)
-        CPU_SET(j, &cpuset);
-    s = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
-    if (s != 0)
-    {
-      perror( "pthread_setaffinity_np");
-      exit_fun("Error setting processor affinity");
-    }
-  }
-#endif //CPU_AFFINITY
 
   /* Check the actual affinity mask assigned to the thread */
   s = pthread_getaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
@@ -275,8 +220,6 @@ static inline void thread_top_init(char *thread_name,
                    (policy == SCHED_OTHER) ? "SCHED_OTHER" :
                    "???",
                    sparam.sched_priority, cpu_affinity );
-
-#endif //LOW_LATENCY
 
   mlockall(MCL_CURRENT | MCL_FUTURE);
 
@@ -631,7 +574,6 @@ if (oai_exit) break;
   return &eNB_thread_rxtx_status;
 }
 
-#if defined(ENABLE_ITTI) && defined(ENABLE_USE_MME)
 /* Wait for eNB application initialization to be complete (eNB registration to MME) */
 static void wait_system_ready (char *message, volatile int *start_flag) {
   
@@ -648,7 +590,6 @@ static void wait_system_ready (char *message, volatile int *start_flag) {
   
   LOG_D(EMU,"\n");
 }
-#endif
 
 
 // asynchronous UL with IF5 (RCC,RAU,eNodeB_BBU)
@@ -1404,10 +1345,8 @@ static void* eNB_thread_FH( void* param ) {
 
   wait_sync("eNB_thread_FH");
 
-#if defined(ENABLE_ITTI) && defined(ENABLE_USE_MME)
   if (eNB->node_function < NGFI_RRU_IF5)
     wait_system_ready ("Waiting for eNB application to be ready %s\r", &start_eNB);
-#endif 
 
   // Start IF device if any
   if (eNB->start_if) 
@@ -1539,10 +1478,8 @@ static void* eNB_thread_single( void* param ) {
 
   wait_sync("eNB_thread_single");
 
-#if defined(ENABLE_ITTI) && defined(ENABLE_USE_MME)
   if ((eNB->node_function < NGFI_RRU_IF5) && (eNB->mac_enabled==1))
     wait_system_ready ("Waiting for eNB application to be ready %s\r", &start_eNB);
-#endif 
 
   // Start IF device if any
   if (eNB->start_if) 
@@ -1691,9 +1628,7 @@ void init_eNB_proc(int inst) {
 
   for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
     eNB = PHY_vars_eNB_g[inst][CC_id];
-#ifndef OCP_FRAMEWORK
     LOG_I(PHY,"Initializing eNB %d CC_id %d (%s,%s),\n",inst,CC_id,eNB_functions[eNB->node_function],eNB_timing[eNB->node_timing]);
-#endif
     proc = &eNB->proc;
 
     proc_rxtx = proc->proc_rxtx;
@@ -1735,7 +1670,6 @@ void init_eNB_proc(int inst) {
     pthread_attr_init( &proc->attr_te);
     pthread_attr_init( &proc_rxtx[0].attr_rxtx);
     pthread_attr_init( &proc_rxtx[1].attr_rxtx);
-#ifndef DEADLINE_SCHEDULER
     attr0       = &proc_rxtx[0].attr_rxtx;
     attr1       = &proc_rxtx[1].attr_rxtx;
     attr_FH     = &proc->attr_FH;
@@ -1746,7 +1680,6 @@ void init_eNB_proc(int inst) {
     attr_fep    = &proc->attr_fep;
     attr_td     = &proc->attr_td;
     attr_te     = &proc->attr_te; 
-#endif
 
     if (eNB->single_thread_flag==0) {
       //the two threads that manage tw consecutive subframes
@@ -1825,10 +1758,6 @@ void kill_eNB_proc(int inst) {
     
     proc = &eNB->proc;
     proc_rxtx = &proc->proc_rxtx[0];
-    
-#ifdef DEBUG_THREADS
-    printf( "Killing TX CC_id %d thread %d\n", CC_id, i );
-#endif
     
     proc_rxtx[0].instance_cnt_rxtx = 0; // FIXME data race!
     proc_rxtx[1].instance_cnt_rxtx = 0; // FIXME data race!
@@ -2006,9 +1935,7 @@ void init_eNB(eNB_func_t node_function[], eNB_timing_t node_timing[],int nb_inst
       LOG_I(PHY,"Registering with MAC interface module sucessfully\n");
 
 
-#ifndef OCP_FRAMEWORK
       LOG_I(PHY,"Initializing eNB %d CC_id %d : (%s,%s)\n",inst,CC_id,eNB_functions[node_function[CC_id]],eNB_timing[node_timing[CC_id]]);
-#endif
 
       switch (node_function[CC_id]) {
       case NGFI_RRU_IF5:

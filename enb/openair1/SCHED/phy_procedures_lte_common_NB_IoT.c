@@ -16,10 +16,6 @@
 //#include "SCHED/defs_nb_iot.h"
 //#include "SCHED/extern.h"
 
-#ifdef LOCALIZATION
-#include <sys/time.h>
-#endif
-
 /*
 void get_Msg3_alloc(LTE_DL_FRAME_PARMS *frame_parms,
                     unsigned char current_subframe,

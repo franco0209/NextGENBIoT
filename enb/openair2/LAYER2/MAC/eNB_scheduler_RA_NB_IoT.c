@@ -463,46 +463,6 @@ void schedule_msg3_retransimission_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs
 	int rep=1;
 	//sched_temp_UL_NB_IoT_t npusch_info;
 
-#if 0
-	//	msg3 retransmission pre-processor
-	RA_TEMPLATE_NB_IoT *iterator, *iterator1;
-	while((RA_TEMPLATE_NB_IoT *)0 != msg3_nodes){
-		if(msg3_nodes->wait_msg3_ack == 0){
-			iterator = msg3_nodes;
-			
-			while(iterator->prev != (RA_TEMPLATE_NB_IoT *)0 && iterator != mac_inst->RA_msg3_list.head){
-				if(iterator->prev->msg3_retransmit_count < iterator->msg3_retransmit_count){
-					//swap
-					iterator1 = iterator->prev;
-					
-					if(iterator->prev == mac_inst->RA_msg3_list.head || iterator1->prev == (RA_TEMPLATE_NB_IoT *)0){	
-						mac_inst->RA_msg3_list.head = iterator;
-						iterator1->prev = (RA_TEMPLATE_NB_IoT *)0;	//	b->prev
-					}else{	
-						iterator->prev->prev->next = iterator;	//	a*->next
-						iterator->prev = iterator1->prev;	//	b->prev
-					}
-					if(iterator == mac_inst->RA_msg3_list.tail || iterator->next == (RA_TEMPLATE_NB_IoT *)0){	
-						mac_inst->RA_msg3_list.tail = iterator1;
-						iterator1->next = (RA_TEMPLATE_NB_IoT *)0;		//	a->next
-					}else{	
-						iterator->next->prev = iterator->prev;	//b*->prev
-						iterator1->next = iterator->next;	//	a->next
-					}
-					
-					iterator1->prev = iterator;	//	a->prev
-				
-					iterator->next = iterator1;	//	b->next
-				
-				}else{
-					break;
-				}
-			}
-		}
-		msg3_nodes = msg3_nodes->next;
-	}
-#endif 
-
 	msg3_nodes = mac_inst->RA_msg3_list.head;
 	while((RA_TEMPLATE_NB_IoT *)0 != msg3_nodes){
 		if(msg3_nodes->wait_msg3_ack == 0){
@@ -701,45 +661,6 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 	int n_sf;
 
 
-#if 0
-	//	msg4 pre-processor
-	RA_TEMPLATE_NB_IoT *iterator, *iterator1;
-	while((RA_TEMPLATE_NB_IoT *)0 != msg4_nodes){
-		if(msg4_nodes->wait_msg4_ack == 0){
-			iterator = msg4_nodes;
-			
-			while(iterator->prev != (RA_TEMPLATE_NB_IoT *)0 && iterator != mac_inst->RA_msg4_list.head){
-				if(iterator->prev->msg4_retransmit_count < iterator->msg4_retransmit_count){
-					//swap
-					iterator1 = iterator->prev;
-					
-					if(iterator->prev == mac_inst->RA_msg4_list.head || iterator1->prev == (RA_TEMPLATE_NB_IoT *)0){	
-						mac_inst->RA_msg4_list.head = iterator;
-						iterator1->prev = (RA_TEMPLATE_NB_IoT *)0;	//	b->prev
-					}else{	
-						iterator->prev->prev->next = iterator;	//	a*->next
-						iterator->prev = iterator1->prev;	//	b->prev
-					}
-					if(iterator == mac_inst->RA_msg4_list.tail || iterator->next == (RA_TEMPLATE_NB_IoT *)0){	
-						mac_inst->RA_msg4_list.tail = iterator1;
-						iterator1->next = (RA_TEMPLATE_NB_IoT *)0;		//	a->next
-					}else{	
-						iterator->next->prev = iterator->prev;	//b*->prev
-						iterator1->next = iterator->next;	//	a->next
-					}
-					
-					iterator1->prev = iterator;	//	a->prev
-				
-					iterator->next = iterator1;	//	b->next
-				
-				}else{
-					break;
-				}
-			}
-		}
-		msg4_nodes = msg4_nodes->next;
-	}
-#endif
 	msg4_node = (available_resource_DL_t *)0;
 	msg4_nodes = mac_inst->RA_msg4_list.head;
 	while((RA_TEMPLATE_NB_IoT *)0 != msg4_nodes){

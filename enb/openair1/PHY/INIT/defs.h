@@ -32,9 +32,7 @@
 #include "TDD-Config.h"
 #include "MBSFN-SubframeConfigList.h"
 #include "MobilityControlInfo.h"
-#if defined(Rel10) || defined(Rel14)
 #include "SCellToAddMod-r10.h"
-#endif
 /** @addtogroup _PHY_STRUCTURES_
  * @{
  */
@@ -318,7 +316,6 @@ void lte_param_init(unsigned char N_tx_port_eNB,
                     uint8_t osf,
 		    uint32_t perfect_ce);
 
-#if defined(Rel10) || defined(Rel14)
 void phy_config_dedicated_scell_ue(uint8_t Mod_id,
                                    uint8_t eNB_index,
                                    SCellToAddMod_r10_t *sCellToAddMod_r10,
@@ -328,8 +325,6 @@ void phy_config_dedicated_scell_eNB(uint8_t Mod_id,
                                     uint16_t rnti,
                                     SCellToAddMod_r10_t *sCellToAddMod_r10,
                                     int CC_id);
-
-#endif
 
 
 

@@ -45,21 +45,7 @@
 #include "otg_config.h"
 
 
-#if STANDALONE==1
-#define LOG_G(c, x...) printf(x)
-#define LOG_A(c, x...) printf(x)
-#define LOG_C(c, x...) printf(x)
-#define LOG_E(c, x...) printf(x)
-#define LOG_W(c, x...) printf(x)
-#define LOG_N(c, x...) printf(x)
-#define LOG_I(c, x...) printf(x)
-#define LOG_D(c, x...) printf(x)
-#define LOG_F(c, x...) printf(x)
-#define LOG_T(c, x...) printf(x)
-typedef enum {MIN_NUM_COMPS=0, PHY, OMG, OCM, OTG, MAX_NUM_COMPS} comp_t;
-#else
 #include "../UTIL/LOG/log.h"
-#endif
 
 
 /*! \fn void init_all_otg(void)

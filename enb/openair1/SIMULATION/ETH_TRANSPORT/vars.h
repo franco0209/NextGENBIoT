@@ -28,11 +28,7 @@
 * \email: navid.nikaein@eurecom.fr
 */
 
-#ifndef USER_MODE
-#include <rtai_posix.h>
-#else
 #include <pthread.h>
-#endif
 #include "defs.h"
 
 #ifndef __BYPASS_SESSION_LAYER_VARS_H__
@@ -45,14 +41,12 @@ unsigned char emu_rx_status;
 //unsigned short Master_id;
 //unsigned int Is_primary_master;
 
-#if !defined(ENABLE_NEW_MULTICAST)
 pthread_mutex_t emul_low_mutex;
 pthread_cond_t emul_low_cond;
 char emul_low_mutex_var;
 pthread_mutex_t Tx_mutex;
 pthread_cond_t Tx_cond;
 char Tx_mutex_var;
-#endif
 
 /* Handlers for RX and TX */
 rx_handler_t rx_handler;

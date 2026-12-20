@@ -24,20 +24,12 @@
  * @{
  */
 
-#if HAVE_CONFIG_H_
-# include "config.h"
-#endif
-
 #ifndef S1AP_COMMON_H_
 #define S1AP_COMMON_H_
 
 /* Defined in asn_internal.h */
 // extern int asn_debug_indent;
 extern int asn_debug;
-
-#if defined(EMIT_ASN_DEBUG_EXTERN)
-inline void ASN_DEBUG(const char *fmt, ...);
-#endif
 
 #include "S1ap-Criticality.h"
 #include "S1ap-Presence.h"
@@ -333,7 +325,6 @@ inline void ASN_DEBUG(const char *fmt, ...);
 #include "S1ap-IE.h"
 #include "S1AP-PDU.h"
 
-#if defined (UPDATE_RELEASE_9)
 # include "S1ap-BroadcastCancelledAreaList.h"
 # include "S1ap-CancelledCellinEAI.h"
 # include "S1ap-CancelledCellinEAI-Item.h"
@@ -364,9 +355,7 @@ inline void ASN_DEBUG(const char *fmt, ...);
 # include "S1ap-UplinkUEAssociatedLPPaTransport.h"
 # include "S1ap-DownlinkNonUEAssociatedLPPaTransport.h"
 # include "S1ap-UplinkNonUEAssociatedLPPaTransport.h"
-#endif /* (UPDATE_RELEASE_9) */
 
-#if defined(UPDATE_RELEASE_10)
 # include "S1ap-PagingPriority.h"
 # include "S1ap-RelayNode-Indicator.h"
 # include "S1ap-GWContextReleaseIndication.h"
@@ -375,7 +364,6 @@ inline void ASN_DEBUG(const char *fmt, ...);
 # include "S1ap-PrivacyIndicator.h"
 # include "S1ap-TrafficLoadReductionIndication.h"
 # include "S1ap-GUMMEIList.h"
-#endif /* (UPDATE_RELEASE_10) */
 
 /* Checking version of ASN1C compiler */
 #if (ASN1C_ENVIRONMENT_VERSION < ASN1C_MINIMUM_VERSION)
@@ -394,7 +382,6 @@ inline void ASN_DEBUG(const char *fmt, ...);
 extern int asn_debug;
 extern int asn1_xer_print;
 
-#if defined(ENB_MODE)
 # include "UTIL/LOG/log.h"
 # include "s1ap_eNB_default_values.h"
 # define S1AP_ERROR(x, args...) LOG_E(S1AP, x, ##args)
@@ -402,14 +389,6 @@ extern int asn1_xer_print;
 # define S1AP_TRAF(x, args...)  LOG_I(S1AP, x, ##args)
 # define S1AP_INFO(x, args...) LOG_I(S1AP, x, ##args)
 # define S1AP_DEBUG(x, args...) LOG_I(S1AP, x, ##args)
-#else
-# include "mme_default_values.h"
-# define S1AP_ERROR(x, args...) do { fprintf(stdout, "[S1AP][E]"x, ##args); } while(0)
-# define S1AP_WARN(x, args...)  do { fprintf(stdout, "[S1AP][W]"x, ##args); } while(0)
-# define S1AP_TRAF(x, args...)  do { fprintf(stdout, "[S1AP][T]"x, ##args); } while(0)
-# define S1AP_INFO(x, args...) do { fprintf(stdout, "[S1AP][I]"x, ##args); } while(0)
-# define S1AP_DEBUG(x, args...) do { fprintf(stdout, "[S1AP][D]"x, ##args); } while(0)
-#endif
 
 //Forward declaration
 struct s1ap_message_s;

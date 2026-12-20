@@ -95,12 +95,3 @@ void lte_gold_mbsfn(LTE_DL_FRAME_PARMS *frame_parms,uint32_t lte_gold_mbsfn_tabl
 }
 
 
-#ifdef LTE_GOLD_MAIN
-main()
-{
-
-  lte_gold_mbsfn(423,0);
-
-}
-#endif
-

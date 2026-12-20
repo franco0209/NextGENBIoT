@@ -32,9 +32,6 @@
 #include "PHY/defs.h"
 #include "PHY/extern.h"
 #include "SCHED/defs.h"
-#ifdef DEBUG_DCI_TOOLS
-#include "PHY/vars.h"
-#endif
 #include "assertions.h"
 
 
@@ -837,9 +834,6 @@ switch (tpmi) {
                 dlsch1_harq->pmi_alloc   = pmi_alloc;
                 dlsch0_harq->pmi_alloc   = pmi_alloc^0x1555;
             }
-#ifdef DEBUG_HARQ
-              printf ("\n \n compute_precoding_info_2cw pmi_alloc_new = %d\n", dlsch0_harq->pmi_alloc);
-  #endif
           break;
           default:
           break;
@@ -878,9 +872,6 @@ switch (tpmi) {
               dlsch_harq->pmi_alloc   = pmi_alloc;//pmi_convert(frame_parms,dlsch0->pmi_alloc,1);
             break;
             }
-#ifdef DEBUG_HARQ
-              printf ("[DCI UE] I am calling from the UE side pmi_alloc_new = %d with tpmi %d\n", dlsch_harq->pmi_alloc, tpmi);
-#endif
 }
 
 void compute_precoding_info_format2A(uint8_t tpmi,
@@ -1016,10 +1007,6 @@ void prepare_dl_decoding_format2_2A(DCI_format_t dci_format,
         TB1_active=0;
       }
 
-#ifdef DEBUG_HARQ
-      printf("[DCI UE]: TB0 status %d , TB1 status %d\n", TB0_active, TB1_active);
-#endif
-
         dlsch0_harq->mcs      = mcs1;
         dlsch1_harq->mcs      = mcs2;
         dlsch0_harq->rvidx    = rv1;
@@ -1068,19 +1055,12 @@ void prepare_dl_decoding_format2_2A(DCI_format_t dci_format,
       if (TB0_active==0) {
         dlsch0_harq->status = SCH_IDLE;
         pdlsch0->active     = 0;
-  #ifdef DEBUG_HARQ
-        printf("[DCI UE]: TB0 is deactivated, retransmit TB1 transmit in TM6\n");
-  #endif
       }
 
       if (TB1_active==0) {
         dlsch1_harq->status = SCH_IDLE;
         pdlsch1->active     = 0;
       }
-
-#ifdef DEBUG_HARQ
-      printf("[DCI UE]: dlsch0_harq status %d , dlsch1_harq status %d\n", dlsch0_harq->status, dlsch1_harq->status);
-#endif
 
       // compute resource allocation
       if (TB0_active == 1){
@@ -1473,34 +1453,4 @@ uint32_t pmi_extend(LTE_DL_FRAME_PARMS *frame_parms,uint8_t wideband_pmi, uint8_
 
 //
 
-
-#ifdef DEBUG_DLSCH_TOOLS
-main()
-{
-
-  int i;
-  uint8_t rah;
-  uint32_t rballoc;
-
-  generate_RIV_tables();
-
-  rah = 0;
-  rballoc = 0x1fff;
-  printf("rballoc 0 %x => %x\n",rballoc,conv_rballoc(rah,rballoc));
-  rah = 1;
-
-  rballoc = 0x1678;
-  printf("rballoc 1 %x => %x\n",rballoc,conv_rballoc(rah,rballoc));
-
-  rballoc = 0xfffc;
-  printf("rballoc 1 %x => %x\n",rballoc,conv_rballoc(rah,rballoc));
-  rballoc = 0xfffd;
-  printf("rballoc 1 %x => %x\n",rballoc,conv_rballoc(rah,rballoc));
-  rballoc = 0xffff;
-  printf("rballoc 1 %x => %x\n",rballoc,conv_rballoc(rah,rballoc));
-  rballoc = 0xfffe;
-  printf("rballoc 1 %x => %x\n",rballoc,conv_rballoc(rah,rballoc));
-}
-
-#endif
 

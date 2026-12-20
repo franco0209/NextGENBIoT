@@ -31,11 +31,6 @@
 */
 
 
-#ifndef USER_MODE
-#define __NO_VERSION__
-
-#endif
-
 //#include "PHY/types.h"
 
 #include "defs.h"
@@ -181,23 +176,4 @@ crc8 (unsigned char * inptr, int bitlen)
 
   return crc;
 }
-
-#ifdef DEBUG_CRC
-/*******************************************************************/
-/**
-   Test code
-********************************************************************/
-
-#include <stdio.h>
-
-main()
-{
-  unsigned char test[] = "Thebigredfox";
-  crcTableInit();
-  printf("%x\n", crcbit(test, sizeof(test) - 1, poly24));
-  printf("%x\n", crc24(test, (sizeof(test) - 1)*8));
-  printf("%x\n", crcbit(test, sizeof(test) - 1, poly8));
-  printf("%x\n", crc8(test, (sizeof(test) - 1)*8));
-}
-#endif
 
