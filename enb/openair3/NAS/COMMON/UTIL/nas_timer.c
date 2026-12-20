@@ -173,54 +173,6 @@ static int _nas_timer_sub(const struct timeval *a, const struct timeval *b,
 /******************  E X P O R T E D    F U N C T I O N S  ******************/
 /****************************************************************************/
 
-/****************************************************************************
- **                                                                        **
- ** Name:    timer_init()                                              **
- **                                                                        **
- ** Description: Initializes internal data used to manage timers           **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:    None                                       **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    RETURNok, RETURNerror                      **
- **      Others:    _nas_timer_db                              **
- **                                                                        **
- ***************************************************************************/
-int nas_timer_init(void)
-{
-  /* Initialize the timer database */
-  _nas_timer_db_init();
-
-#if !defined(ENABLE_ITTI)
-  /* Setup the timer database handler */
-  struct sigaction act;
-
-  (void) memset (&act, 0, sizeof (act));
-  (void) sigfillset (&act.sa_mask);
-  (void) sigdelset (&act.sa_mask, SIGHUP);
-  (void) sigdelset (&act.sa_mask, SIGINT);
-  (void) sigdelset (&act.sa_mask, SIGTERM);
-  (void) sigdelset (&act.sa_mask, SIGILL);
-  (void) sigdelset (&act.sa_mask, SIGTRAP);
-  (void) sigdelset (&act.sa_mask, SIGIOT);
-# ifndef LINUX
-  (void) sigdelset (&act.sa_mask, SIGEMT);
-# endif
-  (void) sigdelset (&act.sa_mask, SIGFPE);
-  (void) sigdelset (&act.sa_mask, SIGBUS);
-  (void) sigdelset (&act.sa_mask, SIGSEGV);
-  (void) sigdelset (&act.sa_mask, SIGSYS);
-
-  act.sa_handler = _nas_timer_handler;
-
-  if ( sigaction (SIGALRM, &act, 0) < 0 ) {
-    return (RETURNerror);
-  }
-
-#endif
-  return (RETURNok);
-}
 
 /****************************************************************************
  **                                                                        **
@@ -382,13 +334,6 @@ int nas_timer_restart(int id)
  **                                                                        **
  ***************************************************************************/
 #if defined(ENABLE_ITTI)
-void nas_timer_handle_signal_expiry(long timer_id, void *arg_p)
-{
-  /* Get the timer entry for which the system timer expired */
-  nas_timer_entry_t *te = _nas_timer_db.head->entry;
-
-  te->cb(te->args);
-}
 #else
 static void _nas_timer_handler(int signal)
 {
@@ -424,28 +369,6 @@ static void _nas_timer_handler(int signal)
  *      Functions used to manage the timer database
  * -----------------------------------------------------------------------------
  */
-/****************************************************************************
- **                                                                        **
- ** Name:    _nas_timer_db_init()                                      **
- **                                                                        **
- ** Description: Initializes the timer database                            **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:    None                                       **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    None                                       **
- **      Others:    _nas_timer_db                              **
- **                                                                        **
- ***************************************************************************/
-static void _nas_timer_db_init(void)
-{
-  int i;
-
-  for (i = 0; i < TIMER_DATABASE_SIZE; i++) {
-    _nas_timer_db.tq[i].id = NAS_TIMER_INACTIVE_ID;
-  }
-}
 
 /****************************************************************************
  **                                                                        **

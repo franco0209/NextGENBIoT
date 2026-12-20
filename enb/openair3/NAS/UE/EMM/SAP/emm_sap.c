@@ -60,30 +60,6 @@ Description Defines the EMM Service Access Points at which the EPS
 /******************  E X P O R T E D    F U N C T I O N S  ******************/
 /****************************************************************************/
 
-/****************************************************************************
- **                                                                        **
- ** Name:    emm_sap_initialize()                                      **
- **                                                                        **
- ** Description: Initializes the EMM Service Access Points                 **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:    None                                       **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    None                                       **
- **      Others:    NONE                                       **
- **                                                                        **
- ***************************************************************************/
-void emm_sap_initialize(nas_user_t *user)
-{
-  LOG_FUNC_IN;
-
-  emm_reg_initialize(user);
-  emm_esm_initialize();
-  emm_as_initialize(user);
-
-  LOG_FUNC_OUT;
-}
 
 /****************************************************************************
  **                                                                        **

@@ -1,9 +1,5 @@
 #include "lfds611_freelist_internal.h"
 
-
-
-
-
 /****************************************************************************/
 int lfds611_freelist_new( struct lfds611_freelist_state **fs, lfds611_atom_t number_elements, int (*user_data_init_function)(void **user_data, void *user_state), void *user_state )
 {
@@ -43,27 +39,11 @@ int lfds611_freelist_new( struct lfds611_freelist_state **fs, lfds611_atom_t num
   return( rv );
 }
 
-
-
-
-
 /****************************************************************************/
 //#pragma warning( disable : 4100 )
 
-void lfds611_freelist_use( struct lfds611_freelist_state *fs )
-{
-  assert( fs != NULL );
-
-  LFDS611_BARRIER_LOAD;
-
-  return;
-}
 
 //#pragma warning( default : 4100 )
-
-
-
-
 
 /****************************************************************************/
 lfds611_atom_t lfds611_freelist_new_elements( struct lfds611_freelist_state *fs, lfds611_atom_t number_elements )
@@ -87,10 +67,6 @@ lfds611_atom_t lfds611_freelist_new_elements( struct lfds611_freelist_state *fs,
 
   return( count );
 }
-
-
-
-
 
 /****************************************************************************/
 lfds611_atom_t lfds611_freelist_internal_new_element( struct lfds611_freelist_state *fs, struct lfds611_freelist_element **fe )

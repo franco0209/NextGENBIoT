@@ -162,75 +162,6 @@ int fill_modeled_runtime_table(uint16_t runtime_phy_rx[29][6],
   // int runtime_phy_rx[29][6]; // SISO [MCS 0-28][RBs 0-5 : 6, 15, 25, 50, 75, 100] 
   // int runtime_phy_tx[29][6]
 
-double get_runtime_tx(int tx_subframe, uint16_t runtime_phy_tx[29][6], uint32_t mcs, int N_RB_DL,double cpuf,int nb_tx_antenna){
-   int i;	
-   double runtime;
-   //printf("cpuf =%lf  \n",cpuf);
-   switch(N_RB_DL){
-   case 6:
-     i = 0;
-     break;
-   case 15:
-     i = 1;
-     break;
-   case 25:
-     i = 2;
-     break;
-   case 50:
-     i = 3;
-     break;
-   case 75:
-     i = 4;
-     break;
-   case 100:
-     i = 5;
-     break;
-   default:
-     i = 3;
-     break;
-   }			
-   
-   runtime = ( (3.2/cpuf)*(double)runtime_phy_tx[mcs][i] + (3.2/cpuf)*(double)protocol_processing_dl[i])/1000 ;
-   printf("Setting tx %d runtime value (ms) = %lf\n",tx_subframe,runtime);
-   
-   return runtime;	
- }
- 
-double get_runtime_rx(int rx_subframe, uint16_t runtime_phy_rx[29][6], uint32_t mcs, int N_RB_DL,double cpuf,int nb_rx_antenna){
-   int i;	
-   double runtime;
-   
-   //printf("N_RB_DL=%d  cpuf =%lf  \n",N_RB_DL, cpuf);
-   switch(N_RB_DL){
-   case 6:
-     i = 0;
-     break;
-   case 15:
-     i = 1;
-     break;
-   case 25:
-     i = 2;
-     break;
-   case 50:
-     i = 3;
-     break;
-   case 75:
-     i = 4;
-     break;
-   case 100:
-     i = 5;
-     break;
-   default:
-     i = 3;
-     break;
-   }			
-   
-   runtime = ((3.2/cpuf)*(double)runtime_phy_rx[mcs][i] + (3.2/cpuf)*(double)protocol_processing_ul[i])/1000 ;
-   printf("Setting rx %d runtime value (ms) = %lf \n",rx_subframe, runtime);
-   
-   return runtime;	
-}
-
 #ifdef DEADLINE_SCHEDULER
 int sched_setattr(pid_t pid, const struct sched_attr *attr, unsigned int flags)
 {
@@ -238,16 +169,5 @@ int sched_setattr(pid_t pid, const struct sched_attr *attr, unsigned int flags)
   return syscall(__NR_sched_setattr, pid, attr, flags);
 }
 
-
-int sched_getattr(pid_t pid,struct sched_attr *attr,unsigned int size, unsigned int flags)
-{
-
-  return syscall(__NR_sched_getattr, pid, attr, size, flags);
-}
-
 #endif
-
-
-
-
 

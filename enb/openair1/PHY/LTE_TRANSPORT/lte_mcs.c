@@ -145,99 +145,6 @@ uint32_t get_TBS_UL(uint8_t mcs, uint16_t nb_rb)
   }
 }
 
-
-int adjust_G2(LTE_DL_FRAME_PARMS *frame_parms,uint32_t *rb_alloc,uint8_t mod_order,uint8_t subframe,uint8_t symbol)
-{
-
-  int rb,re_pbch_sss=0;
-  int rb_alloc_ind,nsymb;
-
-  nsymb = (frame_parms->Ncp==NORMAL) ? 14 : 12;
-
-  //      printf("adjust_G2 : symbol %d, subframe %d\n",symbol,subframe);
-  if ((subframe!=0) && (subframe!=5) && (subframe!=6))  // if not PBCH/SSS or SSS
-    return(0);
-
-  //first half of slot and TDD (no adjustments in first slot except for subframe 6 - PSS)
-  if ((symbol<(nsymb>>1))&&
-      (frame_parms->frame_type == TDD)&&
-      (subframe!=6))
-    return(0);
-
-  // after PBCH
-  if (frame_parms->frame_type==TDD) { //TDD
-    if ((symbol>((nsymb>>1)+3)) &&
-        (symbol!=(nsymb-1)))  ///SSS
-      return(0);
-
-    if ((subframe==5) && (symbol!=(nsymb-1))) ///SSS
-      return(0);
-
-    if ((subframe==6) && (symbol!=2)) /// PSS
-      return(0);
-  } else { // FDD
-    if ((symbol>((nsymb>>1)+3)) ||
-        (symbol<((nsymb>>1)-2)))
-      return(0);
-
-    if ((subframe==5) && (symbol!=((nsymb>>1)-1))&& (symbol!=((nsymb>>1)-2)))
-      return(0);
-
-    if (subframe==6)
-      return(0);
-  }
-
-  if ((frame_parms->N_RB_DL&1) == 1) { // ODD N_RB_DL
-
-    for (rb=((frame_parms->N_RB_DL>>1)-3);
-         rb<=((frame_parms->N_RB_DL>>1)+3);
-         rb++) {
-
-      if (rb < 32)
-        rb_alloc_ind = (rb_alloc[0]>>rb) & 1;
-      else if (rb < 64)
-        rb_alloc_ind = (rb_alloc[1]>>(rb-32)) & 1;
-      else if (rb < 96)
-        rb_alloc_ind = (rb_alloc[2]>>(rb-64)) & 1;
-      else if (rb < 100)
-        rb_alloc_ind = (rb_alloc[3]>>(rb-96)) & 1;
-      else
-        rb_alloc_ind = 0;
-
-      if (rb_alloc_ind==1) {
-        if ((rb==(frame_parms->N_RB_DL>>1)-3) ||
-            (rb==((frame_parms->N_RB_DL>>1)+3))) {
-          re_pbch_sss += 6;
-        } else
-          re_pbch_sss += 12;
-      }
-    }
-  } else {
-    for (rb=((frame_parms->N_RB_DL>>1)-3);
-         rb<((frame_parms->N_RB_DL>>1)+3);
-         rb++) {
-
-      if (rb < 32)
-        rb_alloc_ind = (rb_alloc[0]>>rb) & 1;
-      else if (rb < 64)
-        rb_alloc_ind = (rb_alloc[1]>>(rb-32)) & 1;
-      else if (rb < 96)
-        rb_alloc_ind = (rb_alloc[2]>>(rb-64)) & 1;
-      else if (rb < 100)
-        rb_alloc_ind = (rb_alloc[3]>>(rb-96)) & 1;
-      else
-        rb_alloc_ind = 0;
-
-      if (rb_alloc_ind==1) {
-        re_pbch_sss += 12;
-      }
-    }
-  }
-
-  //  printf("re_pbch_sss %d\n",re_pbch_sss);
-  return(re_pbch_sss);
-}
-
 int adjust_G(LTE_DL_FRAME_PARMS *frame_parms,uint32_t *rb_alloc,uint8_t mod_order,uint8_t subframe)
 {
 
@@ -399,17 +306,5 @@ unsigned char SE2I_TBS(float SE,
 }
 
 //added for ALU icic purpose
-
-uint8_t Get_SB_size(uint8_t n_rb_dl)
-{
-
-  if(n_rb_dl<27)
-    return 4;
-  else if(n_rb_dl<64)
-    return 6;
-  else
-    return 8;
-}
-
 
 //end ALU's algo

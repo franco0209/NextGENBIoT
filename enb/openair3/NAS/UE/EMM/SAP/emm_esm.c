@@ -71,28 +71,6 @@ static const char *_emm_esm_primitive_str[] = {
 /******************  E X P O R T E D    F U N C T I O N S  ******************/
 /****************************************************************************/
 
-/****************************************************************************
- **                                                                        **
- ** Name:    emm_esm_initialize()                                      **
- **                                                                        **
- ** Description: Initializes the EMMESM Service Access Point               **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:    None                                       **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    None                                       **
- **      Others:    NONE                                       **
- **                                                                        **
- ***************************************************************************/
-void emm_esm_initialize(void)
-{
-  LOG_FUNC_IN;
-
-  /* TODO: Initialize the EMMESM-SAP */
-
-  LOG_FUNC_OUT;
-}
 
 /****************************************************************************
  **                                                                        **

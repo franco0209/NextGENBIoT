@@ -77,9 +77,6 @@ create_new_table (int node_type)
   // table->data_store[i] = NULL;
 }
 
-
-
-
 /**
  * Function to add a key - value pair to the hash table, use HT_ADD macro
  * @param table hash table to add element to
@@ -196,10 +193,6 @@ hash_table_lookup (hash_table_t * table, int id)
   return temp;
 }
 
-
-
-
-
 /**
  * Function that returns a hash value for a given key and key_len
  * @param key pointer to the key
@@ -224,16 +217,3 @@ hash (int *key, int len)
 }
 
 
-/**
- * Function to resize the hash table store house
- * @param table hash table to be resized
- * @param len new length of the hash table
- * @returns -1 when no elements in hash table
- * @returns -2 when no emmory for new store house
- * @returns 0 when sucess
- */
-int
-hash_table_resize ()
-{
-  return 0; // FIXME
-}

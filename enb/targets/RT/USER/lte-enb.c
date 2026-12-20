@@ -524,127 +524,6 @@ void proc_tx_full(PHY_VARS_eNB *eNB,
   */
 }
 
-void proc_tx_rru_if4p5(PHY_VARS_eNB *eNB,
-		       eNB_rxtx_proc_t *proc,
-		       relaying_type_t r_type,
-		       PHY_VARS_RN *rn) {
-
-  uint32_t symbol_number=0;
-  uint32_t symbol_mask, symbol_mask_full;
-  uint16_t packet_type;
-
-  int offset = proc == &eNB->proc.proc_rxtx[0] ? 0 : 1;
-
-  VCD_SIGNAL_DUMPER_DUMP_VARIABLE_BY_NAME( VCD_SIGNAL_DUMPER_VARIABLES_FRAME_NUMBER_TX0_ENB+offset, proc->frame_tx );
-  VCD_SIGNAL_DUMPER_DUMP_VARIABLE_BY_NAME( VCD_SIGNAL_DUMPER_VARIABLES_SUBFRAME_NUMBER_TX0_ENB+offset, proc->subframe_tx );
-
-  /// **** recv_IF4 of txdataF from RCC **** ///             
-  symbol_number = 0;
-  symbol_mask = 0;
-  symbol_mask_full = (1<<eNB->frame_parms.symbols_per_tti)-1;
-  
-
-  do { 
-    recv_IF4p5(eNB, &proc->frame_tx, &proc->subframe_tx, &packet_type, &symbol_number);
-    symbol_mask = symbol_mask | (1<<symbol_number);
-  } while (symbol_mask != symbol_mask_full); 
-
-  do_OFDM_mod_rt(proc->subframe_tx, eNB);
-}
-
-void proc_tx_rru_if5(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc) {
-  int offset = proc == &eNB->proc.proc_rxtx[0] ? 0 : 1;
-
-  VCD_SIGNAL_DUMPER_DUMP_VARIABLE_BY_NAME( VCD_SIGNAL_DUMPER_VARIABLES_FRAME_NUMBER_TX0_ENB+offset, proc->frame_tx );
-  VCD_SIGNAL_DUMPER_DUMP_VARIABLE_BY_NAME( VCD_SIGNAL_DUMPER_VARIABLES_SUBFRAME_NUMBER_TX0_ENB+offset, proc->subframe_tx );
-  /// **** recv_IF5 of txdata from BBU **** ///       
-  recv_IF5(eNB, &proc->timestamp_tx, proc->subframe_tx, IF5_RRH_GW_DL);
-}
-
-int wait_CCs(eNB_rxtx_proc_t *proc) {
-
-  struct timespec wait;
-
-  wait.tv_sec=0;
-  wait.tv_nsec=5000000L;
-
-  if (pthread_mutex_timedlock(&sync_phy_proc.mutex_phy_proc_tx,&wait) != 0) {
-    LOG_E(PHY, "[SCHED][eNB] error locking PHY proc mutex for eNB TX\n");
-    exit_fun("nothing to add");
-    return(-1);
-  }
-  
-  // wait for our turn or oai_exit
-  while (sync_phy_proc.phy_proc_CC_id != proc->CC_id && !oai_exit) {
-    pthread_cond_wait(&sync_phy_proc.cond_phy_proc_tx,
-		      &sync_phy_proc.mutex_phy_proc_tx);
-  }
-  
-  if (pthread_mutex_unlock(&sync_phy_proc.mutex_phy_proc_tx) != 0) {
-    LOG_E(PHY, "[SCHED][eNB] error unlocking PHY proc mutex for eNB TX\n");
-    exit_fun("nothing to add");
-    return(-1);
-  }
-  return(0);
-}
-
-
-/*NB-IoT rxtx
- *
- * IMPORTANT When we run the rxtx thread for NB-IoT we should not run at the same time otherwise we fill the same buffers in PHY_Vars_eNB
- *
- * For the moment the NB-IoT implementation foresees a single thread implementation
- * */
-static inline int rxtx_NB_IoT(PHY_VARS_eNB_NB_IoT *eNB,eNB_rxtx_proc_t *proc, char *thread_name) {
-
-///////////////////////////////////////////////////// Remove comments after testing phase 1 //////////////////////////
-  //Allocate memory for the structures used by PHY and MAC
-
-  ///////////////////////////////////// for NB-IoT testing  ////////////////////////
-///  UL_IND_t *UL_INFO;
-///  Sched_Rsp_t *Sched_Rsp; 
-
-///  UL_INFO = (UL_IND_t*) malloc(sizeof(UL_IND_t));
-///  Sched_Rsp = (Sched_Rsp_t*) malloc(sizeof(Sched_Rsp_t)); 
-  /////////////////////////////////////// END ///////////////////////////////////////////
-  //start_meas(&softmodem_stats_rxtx_sf);
-
-  // ****************************************
-  // Common RX procedures subframe n
-
-  ///////////////////////////////////// for NB-IoT testing  ////////////////////////
-///  if ((eNB->do_prach)&&((eNB->node_function != NGFI_RCC_IF4p5_NB_IoT)))
-///    eNB->do_prach(eNB,proc->frame_rx,proc->subframe_rx);
-  ///////////////////////////////////////// END //////////////////////////////////////
-
-  /*UE-specific RX processing for subframe n*/
-
-
-  /*
-   * stored the Upink information in UL_info struct, process it and made it into FAPI style,
-   */
-
- ///  phy_procedures_eNB_uespec_RX_NB_IoT(eNB,proc,UL_INFO);
-
-  /*
-   * send the UL_Indication to higher layer that also provide a tick to the scheduler_dlsch_ulsch
-   * (on its turn the scheduler will trigger the phy_procedure_eNB_TX through schedule_responce function
-   */
-
-  /// if(if_inst->UL_indication) if_inst->UL_indication(UL_INFO);
-  
-
-  if (oai_exit) return(-1);
-  
-  
-  if (release_thread(&proc->mutex_rxtx,&proc->instance_cnt_rxtx,thread_name)<0) return(-1);
-
-  //stop_meas( &softmodem_stats_rxtx_sf );
-  
-  return(0);
-}
-
-
 static inline int rxtx(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc, char *thread_name) {
 
   ///start_meas(&softmodem_stats_rxtx_sf);
@@ -731,9 +610,7 @@ static void* eNB_thread_rxtx( void* param ) {
 
     VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME( VCD_SIGNAL_DUMPER_FUNCTIONS_eNB_PROC_RXTX0+(proc->subframe_rx&1), 1 );
 
-    
-  
-    if (oai_exit) break;
+if (oai_exit) break;
 
     if (eNB->CC_id==0)
     {
@@ -977,9 +854,7 @@ static void* eNB_thread_asynch_rxtx( void* param ) {
   eNB_proc_t *proc = (eNB_proc_t*)param;
   PHY_VARS_eNB *eNB = PHY_vars_eNB_g[0][proc->CC_id];
 
-
-
-  int subframe=0, frame=0; 
+int subframe=0, frame=0; 
 
   thread_top_init("thread_asynch",1,870000L,1000000L,1000000L);
 
@@ -1015,10 +890,6 @@ static void* eNB_thread_asynch_rxtx( void* param ) {
   eNB_thread_asynch_rxtx_status=0;
   return(&eNB_thread_asynch_rxtx_status);
 }
-
-
-
-
 
 static __thread int rf_tx_lead = 2;
 
@@ -1088,10 +959,8 @@ void rx_rf(PHY_VARS_eNB *eNB,int *frame,int *subframe) {
         LOG_D(HW,"[From Timestamp %"PRId64" to Timestamp %"PRId64"] RTT_RF: %"PRId64"; RTT_RF\n",start_rf_prev2_ts, end_rf_ts, clock_difftime_ns(start_rf_prev2, end_rf));
       }
       VCD_SIGNAL_DUMPER_DUMP_FUNCTION_BY_NAME( VCD_SIGNAL_DUMPER_FUNCTIONS_TRX_WRITE, 0 );
-      
-      
-      
-      if (txs !=  siglen) {
+
+if (txs !=  siglen) {
 	LOG_E(PHY,"TX : Timeout (sent %d/%d)\n",txs, fp->samples_per_tti);
 	exit_fun( "problem transmitting samples" );
         return;
@@ -1169,11 +1038,7 @@ void rx_rf(PHY_VARS_eNB *eNB,int *frame,int *subframe) {
   //printf("timestamp_rx %lu, frame %d(%d), subframe %d(%d)\n",proc->timestamp_rx,proc->frame_rx,frame,proc->subframe_rx,subframe);
   
   VCD_SIGNAL_DUMPER_DUMP_VARIABLE_BY_NAME( VCD_SIGNAL_DUMPER_VARIABLES_TRX_TS, proc->timestamp_rx&0xffffffff );
-  
 
-  
-
-  
 }
 
 void rx_fh_if5(PHY_VARS_eNB *eNB,int *frame, int *subframe) {
@@ -1202,9 +1067,7 @@ void rx_fh_if5(PHY_VARS_eNB *eNB,int *frame, int *subframe) {
     *subframe = proc->subframe_rx;        
   }      
 
-
-
-  proc->timestamp_tx = proc->timestamp_rx +  (4*fp->samples_per_tti);
+proc->timestamp_tx = proc->timestamp_rx +  (4*fp->samples_per_tti);
   
   VCD_SIGNAL_DUMPER_DUMP_VARIABLE_BY_NAME( VCD_SIGNAL_DUMPER_VARIABLES_TRX_TS, proc->timestamp_rx&0xffffffff );
 
@@ -1285,10 +1148,8 @@ void rx_fh_if4p5(PHY_VARS_eNB *eNB,int *frame,int *subframe) {
     *frame = proc->frame_rx;//(proc->frame_rx + proc->frame_offset)&1023;
     *subframe = proc->subframe_rx;        
   }
-  
 
-
-  if (eNB->CC_id==0) VCD_SIGNAL_DUMPER_DUMP_VARIABLE_BY_NAME( VCD_SIGNAL_DUMPER_VARIABLES_TRX_TS, proc->timestamp_rx&0xffffffff );
+if (eNB->CC_id==0) VCD_SIGNAL_DUMPER_DUMP_VARIABLE_BY_NAME( VCD_SIGNAL_DUMPER_VARIABLES_TRX_TS, proc->timestamp_rx&0xffffffff );
   
 }
 
@@ -1643,8 +1504,6 @@ static void* eNB_thread_prach( void* param ) {
   return &eNB_thread_prach_status;
 }
 
-
-
 static void* eNB_thread_single( void* param ) {
 
   static int eNB_thread_single_status;
@@ -1701,9 +1560,7 @@ static void* eNB_thread_single( void* param ) {
   pthread_mutex_unlock(&proc->mutex_asynch_rxtx);
   pthread_cond_signal(&proc->cond_asynch_rxtx);
 
-
-
-  // if this is a slave eNB, try to synchronize on the DL frequency
+// if this is a slave eNB, try to synchronize on the DL frequency
   if ((eNB->is_slave) &&
       ((eNB->node_function >= NGFI_RRU_IF5))) {
     // if FDD, switch RX on DL frequency
@@ -1818,9 +1675,6 @@ static void* eNB_thread_single( void* param ) {
   return &eNB_thread_single_status;
 
 }
-
-
-
 
 extern void init_fep_thread(PHY_VARS_eNB *, pthread_attr_t *);
 /*extern void init_td_thread(PHY_VARS_eNB *, pthread_attr_t *);
@@ -1956,8 +1810,6 @@ void init_eNB_proc(int inst) {
   pthread_cond_init(&sync_phy_proc.cond_phy_proc_tx, NULL);
   sync_phy_proc.phy_proc_CC_id = 0;
 }
-
-
 
 /*!
  * \brief Terminate eNB TX and RX threads.
@@ -2113,19 +1965,6 @@ void reset_opp_meas(void) {
   }
 }
 
-
-void print_opp_meas(void) {
-
-  int sfn=0;
-  print_meas(&softmodem_stats_mt, "Main ENB Thread", NULL, NULL);
-  print_meas(&softmodem_stats_hw, "HW Acquisation", NULL, NULL);
-  
-  for (sfn=0; sfn < 10; sfn++) {
-    print_meas(&softmodem_stats_rxtx_sf,"[eNB][total_phy_proc_rxtx]",NULL, NULL);
-    print_meas(&softmodem_stats_rx_sf,"[eNB][total_phy_proc_rx]",NULL,NULL);
-  }
-}
- 
 int start_if(PHY_VARS_eNB *eNB) {
   return(eNB->ifdevice.trx_start_func(&eNB->ifdevice));
 }

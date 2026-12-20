@@ -116,15 +116,6 @@ rlc_am_check_timer_poll_retransmit(
   }
 }
 //-----------------------------------------------------------------------------
-int
-rlc_am_is_timer_poll_retransmit_timed_out(
-  const protocol_ctxt_t* const ctxt_pP,
-  rlc_am_entity_t * const      rlc_pP
-)
-{
-  return rlc_pP->t_poll_retransmit.timed_out;
-}
-//-----------------------------------------------------------------------------
 void
 rlc_am_stop_and_reset_timer_poll_retransmit(
   const protocol_ctxt_t* const ctxt_pP,

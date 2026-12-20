@@ -210,30 +210,6 @@ nwGtpv1uGpduMsgNew( NW_IN NwGtpv1uStackHandleT hGtpuStackHandle,
   return NW_GTPV1U_FAILURE;
 }
 
-NwGtpv1uRcT
-nwGtpv1uMsgFromMsgNew( NW_IN NwGtpv1uStackHandleT hGtpuStackHandle,
-                       NW_IN NwGtpv1uMsgHandleT hMsg,
-                       NW_OUT NwGtpv1uMsgHandleT *phMsg)
-{
-  NwGtpv1uStackT *pStack = (NwGtpv1uStackT *) hGtpuStackHandle;
-  NwGtpv1uMsgT *pMsg;
-
-  if(gpGtpv1uMsgPool) {
-    pMsg = gpGtpv1uMsgPool;
-    gpGtpv1uMsgPool = gpGtpv1uMsgPool->next;
-  } else {
-    NW_GTPV1U_MALLOC(pStack, sizeof(NwGtpv1uMsgT), pMsg, NwGtpv1uMsgT *);
-  }
-
-
-  if(pMsg) {
-    memcpy(pMsg, (NwGtpv1uMsgT *)hMsg, sizeof(NwGtpv1uMsgT));
-    *phMsg = (NwGtpv1uMsgHandleT) pMsg;
-    return NW_GTPV1U_OK;
-  }
-
-  return NW_GTPV1U_FAILURE;
-}
 
 NwGtpv1uRcT
 nwGtpv1uMsgFromBufferNew( NW_IN NwGtpv1uStackHandleT hGtpuStackHandle,
@@ -325,13 +301,6 @@ nwGtpv1uMsgSetTeid(NW_IN NwGtpv1uMsgHandleT hMsg, uint32_t teid)
  * @param[in] seqNum: Flag boolean value.
  */
 
-NwGtpv1uRcT
-nwGtpv1uMsgSetSeqNumber(NW_IN NwGtpv1uMsgHandleT hMsg, uint32_t seqNum)
-{
-  NwGtpv1uMsgT *thiz = (NwGtpv1uMsgT *) hMsg;
-  thiz->seqNum = seqNum;
-  return NW_GTPV1U_OK;
-}
 
 /**
  * Get TEID present for gtpv1u message.
@@ -339,26 +308,12 @@ nwGtpv1uMsgSetSeqNumber(NW_IN NwGtpv1uMsgHandleT hMsg, uint32_t seqNum)
  * @param[in] hMsg : Message handle.
  */
 
-uint32_t
-nwGtpv1uMsgGetTeid(NW_IN NwGtpv1uMsgHandleT hMsg)
-{
-  NwGtpv1uMsgT *thiz = (NwGtpv1uMsgT *) hMsg;
-  return (thiz->teid);
-}
-
-
 /**
  * Get sequence number for gtpv1u message.
  *
  * @param[in] hMsg : Message handle.
  */
 
-uint32_t
-nwGtpv1uMsgGetSeqNumber(NW_IN NwGtpv1uMsgHandleT hMsg)
-{
-  NwGtpv1uMsgT *thiz = (NwGtpv1uMsgT *) hMsg;
-  return (thiz->seqNum);
-}
 
 /**
  * Get msg type for gtpv1u message.
@@ -392,22 +347,6 @@ nwGtpv1uMsgGetTpdu(NW_IN NwGtpv1uMsgHandleT hMsg, uint8_t *pTpduBuf,
   return NW_GTPV1U_OK;
 }
 
-uint8_t *
-nwGtpv1uMsgGetTpduHandle(NW_IN NwGtpv1uMsgHandleT hMsg)
-{
-  NwGtpv1uMsgT *thiz = (NwGtpv1uMsgT *) hMsg;
-  return (thiz->msgBuf + ((thiz->seqNumFlag || thiz->extHdrFlag
-                           || thiz->npduNumFlag) ? 12 : 8));
-}
-
-uint32_t
-nwGtpv1uMsgGetTpduLength(NW_IN NwGtpv1uMsgHandleT hMsg)
-{
-  NwGtpv1uMsgT *thiz = (NwGtpv1uMsgT *) hMsg;
-  return (thiz->msgLen - ((thiz->seqNumFlag || thiz->extHdrFlag
-                           || thiz->npduNumFlag) ? 12 : 8));
-}
-
 NwGtpv1uRcT
 nwGtpv1uMsgAddIeTV1(NW_IN NwGtpv1uMsgHandleT hMsg,
                     NW_IN uint8_t       type,
@@ -426,132 +365,9 @@ nwGtpv1uMsgAddIeTV1(NW_IN NwGtpv1uMsgHandleT hMsg,
   return NW_GTPV1U_OK;
 }
 
-NwGtpv1uRcT
-nwGtpv1uMsgAddIeTV2(NW_IN NwGtpv1uMsgHandleT hMsg,
-                    NW_IN uint8_t       type,
-                    NW_IN uint16_t      length,
-                    NW_IN uint16_t      value)
-{
-  NwGtpv1uMsgT *pMsg = (NwGtpv1uMsgT *) hMsg;
-  NwGtpv1uIeTv2T *pIe;
-
-  pIe = (NwGtpv1uIeTv2T *) (pMsg->msgBuf + pMsg->msgLen);
-
-  pIe->t        = type;
-  pIe->v        = htons(value);
-
-  pMsg->msgLen += sizeof(NwGtpv1uIeTv2T);
-
-  return NW_GTPV1U_OK;
-}
-
-NwGtpv1uRcT
-nwGtpv1uMsgAddIeTV4(NW_IN NwGtpv1uMsgHandleT hMsg,
-                    NW_IN uint8_t       type,
-                    NW_IN uint16_t      length,
-                    NW_IN uint32_t      value)
-{
-  NwGtpv1uMsgT *pMsg = (NwGtpv1uMsgT *) hMsg;
-  NwGtpv1uIeTv4T *pIe;
-
-  pIe = (NwGtpv1uIeTv4T *) (pMsg->msgBuf + pMsg->msgLen);
-
-  pIe->t        = type;
-  pIe->v        = htonl(value);
-
-  pMsg->msgLen += sizeof(NwGtpv1uIeTv4T);
-
-  return NW_GTPV1U_OK;
-}
-
-NwGtpv1uRcT
-nwGtpv1uMsgAddIe(NW_IN NwGtpv1uMsgHandleT hMsg,
-                 NW_IN uint8_t       type,
-                 NW_IN uint16_t      length,
-                 NW_IN uint8_t      *pVal)
-{
-  NwGtpv1uMsgT *pMsg = (NwGtpv1uMsgT *) hMsg;
-  NwGtpv1uIeTlvT *pIe;
-
-  pIe = (NwGtpv1uIeTlvT *) (pMsg->msgBuf + pMsg->msgLen);
-
-  pIe->t        = type;
-  pIe->l        = htons(length);
-
-  memcpy(pIe + 4, pVal, length);
-  pMsg->msgLen += (4 + length);
-
-  return NW_GTPV1U_OK;
-}
-
-NwGtpv1uRcT
-nwGtpv1uMsgHexDump(NwGtpv1uMsgHandleT hMsg, FILE *fp)
-{
-
-  NwGtpv1uMsgT *pMsg = (NwGtpv1uMsgT *) hMsg;
-  uint8_t *data = pMsg->msgBuf;
-  uint32_t size = pMsg->msgLen;
-
-  unsigned char *p = (unsigned char *)data;
-  unsigned char c;
-  int n;
-  char bytestr[4] = {0};
-  char addrstr[10] = {0};
-  char hexstr[ 16*3 + 5] = {0};
-  char charstr[16*1 + 5] = {0};
-  fprintf((FILE *)fp, "\n");
-
-  for(n=1; n<=size; n++) {
-    if (n%16 == 1) {
-      /* store address for this line */
-      snprintf(addrstr, sizeof(addrstr), "%.4lx",
-               (p-data) );
-    }
-
-    c = *p;
-
-    if (isalnum(c) == 0) {
-      c = '.';
-    }
-
-    /* store hex str (for left side) */
-    snprintf(bytestr, sizeof(bytestr), "%02X ", *p);
-    strncat(hexstr, bytestr, sizeof(hexstr)-strlen(hexstr)-1);
-
-    /* store char str (for right side) */
-    snprintf(bytestr, sizeof(bytestr), "%c", c);
-    strncat(charstr, bytestr, sizeof(charstr)-strlen(charstr)-1);
-
-    if(n%16 == 0) {
-      /* line completed */
-      fprintf((FILE *)fp, "[%4.4s]   %-50.50s  %s\n", addrstr, hexstr, charstr);
-      hexstr[0] = 0;
-      charstr[0] = 0;
-    } else if(n%8 == 0) {
-      /* half line: add whitespaces */
-      strncat(hexstr, "  ", sizeof(hexstr)-strlen(hexstr)-1);
-      strncat(charstr, " ", sizeof(charstr)-strlen(charstr)-1);
-    }
-
-    p++; /* next byte */
-  }
-
-  if (strlen(hexstr) > 0) {
-    /* print rest of buffer if not empty */
-    fprintf((FILE *)fp, "[%4.4s]   %-50.50s  %s\n", addrstr, hexstr, charstr);
-
-  }
-
-  fprintf((FILE *)fp, "\n");
-
-  return NW_GTPV1U_OK;
-}
-
 #ifdef __cplusplus
 }
 #endif
-
-
 
 /*--------------------------------------------------------------------------*
  *                          E N D   O F   F I L E                           *

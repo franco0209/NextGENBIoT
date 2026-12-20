@@ -301,34 +301,6 @@ nwGtpv1uSendUlpMessageIndication( NW_IN NwGtpv1uStackT *thiz,
   return rc;
 }
 
-NwGtpv1uRcT
-nwGtpv1uPeerRspTimeout(void *arg)
-{
-  NwGtpv1uRcT rc = NW_GTPV1U_OK;
-  NwGtpv1uTrxnT *thiz;
-  NwGtpv1uTimeoutInfoT *timeoutInfo = arg;
-
-  GTPU_WARNING( "Retransmission timer expired\n");
-
-  thiz = ((NwGtpv1uTrxnT *)timeoutInfo->timeoutArg);
-  rc = thiz->pStack->udp.udpDataReqCallback(thiz->pStack->udp.hUdp,
-       thiz->pMsg->msgBuf,
-       thiz->pMsg->msgLen,
-       thiz->pMsg->msgBufOffset,
-       thiz->peerIp,
-       thiz->peerPort);
-
-  if(thiz->maxRetries) {
-    rc = thiz->pStack->tmrMgr.tmrStartCallback(thiz->pStack->tmrMgr.tmrMgrHandle,
-         5, 0, NW_GTPV1U_TMR_TYPE_ONE_SHOT, (void *)timeoutInfo, &thiz->hRspTmr);
-    thiz->maxRetries--;
-  } else {
-    /* Inform session layer about path fialure */
-    GTPU_WARNING("Max retries over!\n");
-  }
-
-  return rc;
-}
 
 /*---------------------------------------------------------------------------
  * ULP API Processing Functions
@@ -719,22 +691,6 @@ nwGtpv1uInitialize( NW_INOUT NwGtpv1uStackHandleT *hGtpuStackHandle, uint32_t st
  * Destructor
  *--------------------------------------------------------------------------*/
 
-NwGtpv1uRcT
-nwGtpv1uFinalize( NW_IN  NwGtpv1uStackHandleT hGtpuStackHandle)
-{
-  NwGtpv1uRcT rc = NW_GTPV1U_FAILURE;
-
-  if(hGtpuStackHandle) {
-    free((void *)hGtpuStackHandle);
-    rc = NW_GTPV1U_OK;
-  } else {
-    rc = NW_GTPV1U_FAILURE;
-  }
-
-  return rc;
-}
-
-
 /*---------------------------------------------------------------------------
  * Configuration Get/Set
  *--------------------------------------------------------------------------*/
@@ -773,24 +729,6 @@ nwGtpv1uSetUdpEntity( NW_IN NwGtpv1uStackHandleT hGtpuStackHandle,
 
   return rc;
 }
-
-NwGtpv1uRcT
-nwGtpv1uSetMemMgrEntity( NW_IN NwGtpv1uStackHandleT hGtpuStackHandle,
-                         NW_IN NwGtpv1uMemMgrEntityT *pMemMgrEntity)
-{
-  NwGtpv1uRcT rc = NW_GTPV1U_FAILURE;
-  NwGtpv1uStackT *thiz = (NwGtpv1uStackT *) hGtpuStackHandle;
-
-  if(pMemMgrEntity) {
-    thiz->memMgr = *(pMemMgrEntity);
-    rc = NW_GTPV1U_OK;
-  } else {
-    rc = NW_GTPV1U_FAILURE;
-  }
-
-  return rc;
-}
-
 
 NwGtpv1uRcT
 nwGtpv1uSetTimerMgrEntity( NW_IN NwGtpv1uStackHandleT hGtpuStackHandle,

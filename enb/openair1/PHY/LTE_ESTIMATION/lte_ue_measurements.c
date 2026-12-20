@@ -332,9 +332,7 @@ void ue_rrc_measurements(PHY_VARS_UE *ue,
 
     nushift =  Nid_cell%6;
 
-
-
-    ue->measurements.rsrp[eNB_offset] = 0;
+ue->measurements.rsrp[eNB_offset] = 0;
 
 
     if (abstraction_flag == 0) {
@@ -824,14 +822,6 @@ void lte_ue_measurements(PHY_VARS_UE *ue,
 #endif
 }
 
-
-void lte_ue_measurements_emul(PHY_VARS_UE *ue,uint8_t subframe,uint8_t eNB_id)
-{
-
-  msg("[PHY] EMUL UE lte_ue_measurements_emul subframe %d, eNB_id %d\n",subframe,eNB_id);
-}
-
-
 uint8_t rank_estimation_tm3_tm4 (int *dl_ch_estimates_00, // please respect the order of channel estimates
                                  int *dl_ch_estimates_01,
                                  int *dl_ch_estimates_10,
@@ -1201,8 +1191,6 @@ void squared_matrix_element(int32_t *Hh_h_00,
   _m_empty();
 }
 
-
-
 void det_HhH(int32_t *after_mf_00,
              int32_t *after_mf_01,
              int32_t *after_mf_10,
@@ -1295,10 +1283,6 @@ void numer(int32_t *Hh_h_00_sq,
   _mm_empty();
   _m_empty();
 }
-
-
-
-
 
 void dlsch_channel_level_TM34_meas(int *ch00,
                                    int *ch01,

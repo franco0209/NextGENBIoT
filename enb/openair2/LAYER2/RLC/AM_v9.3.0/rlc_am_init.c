@@ -84,61 +84,6 @@ rlc_am_init(
     rlc_pP->initialized                  = TRUE;
   }
 }
-//-----------------------------------------------------------------------------
-void
-rlc_am_reestablish(
-  const protocol_ctxt_t* const  ctxt_pP,
-  rlc_am_entity_t* const        rlc_pP)
-{
-  /*
-   * RLC re-establishment is performed upon request by RRC, and the function
-   * is applicable for AM, UM and TM RLC entities.
-   * When RRC indicates that an RLC entity should be re-established, the RLC entity shall:
-   * - if it is an AM RLC entity:
-   *    - when possible, reassemble RLC SDUs from any byte segments of AMD PDUs with SN < VR(MR) in the
-   *       receiving side, remove RLC headers when doing so and deliver all reassembled RLC SDUs to upper layer in
-   *        ascending order of the RLC SN, if not delivered before;
-   *    - discard the remaining AMD PDUs and byte segments of AMD PDUs in the receiving side;
-   *    - discard all RLC SDUs and AMD PDUs in the transmitting side;
-   *    - discard all RLC control PDUs.
-   *    - stop and reset all timers;
-   *    - reset all state variables to their initial values.
-   */
-  LOG_D(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[AM REESTABLISH] RE-INIT STATE VARIABLES, BUFFERS, LISTS\n",
-        PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP));
-
-//#warning TODO when possible reassemble RLC SDUs from any byte segments of AMD PDUs with SN inf VR(MR)
-  list2_free(&rlc_pP->receiver_buffer);
-
-  list_free(&rlc_pP->pdus_to_mac_layer);
-  list_free(&rlc_pP->control_pdu_list);
-  list_free(&rlc_pP->segmentation_pdu_list);
-
-
-  // TX state variables
-  rlc_pP->vt_a    = 0;
-  rlc_pP->vt_ms   = rlc_pP->vt_a + RLC_AM_WINDOW_SIZE;
-  rlc_pP->vt_s    = 0;
-  rlc_pP->poll_sn = 0;
-
-  // TX counters
-  rlc_pP->c_pdu_without_poll  = 0;
-  rlc_pP->c_byte_without_poll = 0;
-
-  // RX state variables
-  rlc_pP->vr_r    = 0;
-  rlc_pP->vr_mr   = rlc_pP->vr_r + RLC_AM_WINDOW_SIZE;
-  rlc_pP->vr_x    = RLC_SN_UNDEFINED;
-  rlc_pP->vr_ms   = 0;
-  rlc_pP->vr_h    = 0;
-  rlc_pP->sn_status_triggered_delayed = RLC_SN_UNDEFINED;
-  rlc_pP->status_requested	= RLC_AM_STATUS_NOT_TRIGGERED;
-
-  rlc_pP->last_absolute_subframe_status_indication = 0xFFFFFFFF; // any value > 1
-
-  rlc_pP->initialized                  = TRUE;
-
-}
 
 //-----------------------------------------------------------------------------
 void

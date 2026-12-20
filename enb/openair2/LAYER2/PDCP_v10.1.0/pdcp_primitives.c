@@ -34,26 +34,6 @@
 
 extern boolean_t util_mark_nth_bit_of_octet(uint8_t* octet, uint8_t index);
 
-/*
- * Parses data/control field out of buffer of User Plane PDCP Data PDU with
- * long PDCP SN (12-bit)
- *
- * @param pdu_buffer PDCP PDU buffer
- * @return 1 bit dc
- */
-uint8_t pdcp_get_dc_filed(unsigned char* pdu_buffer)
-{
-  uint8_t dc = 0x00;
-
-  if (pdu_buffer == NULL) {
-    return 0;
-  }
-
-  dc = (uint8_t)pdu_buffer[0] & 0xF0; // Reset D/C field
-  dc >>= 8; // FIXME this is broken!!! returns 0 all the time
-
-  return dc;
-}
 
 /*
  * Parses sequence number out of buffer of User Plane PDCP Data PDU with
@@ -208,38 +188,4 @@ boolean_t pdcp_serialize_user_plane_data_pdu_with_short_sn_buffer(unsigned char*
   return TRUE;
 }
 
-/*
- * Fills the incoming PDU buffer with with given control PDU
- *
- * @param pdu_buffer The buffer that PDU will be serialized into
- * @param pdu A status report header
- * @return TRUE on success, FALSE otherwise
- */
-boolean_t pdcp_serialize_control_pdu_for_pdcp_status_report(unsigned char* pdu_buffer, \
-    uint8_t bitmap[512], pdcp_control_pdu_for_pdcp_status_report* pdu)
-{
-  if (pdu_buffer == NULL || pdu == NULL) {
-    return FALSE;
-  }
-
-  /*
-   * Data or Control field and PDU type (already 0x00, noop)
-   *
-   * Set leftmost bit to set this PDU as `Control PDU'
-   */
-  util_mark_nth_bit_of_octet(((uint8_t*)&pdu_buffer[0]), 1);
-
-  /*
-   * Fill `First Missing PDU SN' field
-   */
-  pdu_buffer[0] |= ((pdu->first_missing_sn >> 8) & 0xFF);
-  pdu_buffer[1] |= (pdu->first_missing_sn & 0xFF);
-
-  /*
-   * Append `bitmap'
-   */
-  memcpy(pdu_buffer + 2, bitmap, 512);
-
-  return TRUE;
-}
 

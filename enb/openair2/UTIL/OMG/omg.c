@@ -270,127 +270,6 @@ get_nodes_positions (int mobility_type, double cur_time)
 
 // get the position for a specific node
 
-node_struct *
-get_node_position (int node_type, int nid)
-{
-  node_list *tmp;
-
-  tmp = node_vector[node_type];
-
-  while (tmp != NULL) {
-    if (tmp->node->id == nid)
-      return tmp->node;
-
-    tmp = tmp->next;
-  }
-
-  return NULL;
-}
-
-
-/*set new mobility for a node*/
-void
-set_new_mob_type (int id, int node_t, int mob_t, double cur_time)
-{
-
-  int prev_mob;
-  node_list *tmp;
-  //job_list *tmp2, *prev_job;
-  pair_struct *pair;
-  double pause_p;
-
-  //find previous mobility type
-  tmp = node_vector[node_t];
-
-  while (tmp != NULL) {
-    if (tmp->node->id == id && tmp->node->type == node_t) {
-      prev_mob = tmp->node->generator;
-      break;
-    }
-
-    tmp = tmp->next;
-  }
-
-  //end
-
-  if (tmp != NULL && prev_mob != mob_t) {
-
-    //initialize node position
-    if (mob_t == STATIC || mob_t == RWP || mob_t == RWALK || mob_t == STEADY_RWP) {
-      tmp->node->x_pos =
-        (double) ((int)
-                  (randomgen
-                   (omg_param_list[node_t].min_x,
-                    omg_param_list[node_t].max_x) * 100)) / 100;
-      tmp->node->mob->x_from = tmp->node->x_pos;
-      tmp->node->mob->x_to = tmp->node->x_pos;
-      tmp->node->y_pos =
-        (double) ((int)
-                  (randomgen
-                   (omg_param_list[node_t].min_y,
-                    omg_param_list[node_t].max_y) * 100)) / 100;
-      tmp->node->mob->y_from = tmp->node->y_pos;
-      tmp->node->mob->y_to = tmp->node->y_pos;
-      tmp->node->mob->speed = 0.0;
-      tmp->node->generator = mob_t;
-
-      if (prev_mob != STATIC)
-        job_vector[prev_mob] =
-          remove_job (job_vector[prev_mob], id, node_t);
-    }
-
-    //end
-
-    switch (mob_t) {
-
-    case STATIC:
-
-      break;
-
-    case RWP:
-      pair = (pair_struct *) malloc (sizeof (struct pair_struct));
-      pair->b = tmp->node;
-      sleep_rwp_node (pair, cur_time);
-      job_vector[RWP] = addjob (pair, job_vector[RWP]);
-      break;
-
-    case RWALK:
-      pair = (pair_struct *) malloc (sizeof (struct pair_struct));
-      pair->b = tmp->node;
-      sleep_rwalk_node (pair, cur_time);
-      job_vector[RWALK] = addjob (pair, job_vector[RWALK]);
-      break;
-
-    case STEADY_RWP:
-      tmp->node->event_num = 0;
-      pair = (pair_struct *) malloc (sizeof (struct pair_struct));
-      pair->b = tmp->node;
-      pause_p = pause_probability (omg_param_list[node_t]);
-
-      if (randomgen (0, 1) < pause_p)
-        sleep_steadystaterwp_node (pair, cur_time);
-      else
-        move_steadystaterwp_node (pair, cur_time);
-
-      break;
-#ifdef SUMO_IF
-    case SUMO:
-      LOG_E (OMG, "not possible to change mobility type to sumo \n");
-      break;
-#endif
-    case TRACE:
-      LOG_E (OMG, "not possible to change mobility type to trace \n");
-      break;
-
-    default:
-      LOG_E (OMG, " Unsupported generator \n");
-    }
-
-  }
-
-
-}
-
 #ifdef STANDALONE
 
 /************************** get options ************************************/
@@ -440,8 +319,6 @@ usage (void)
            "\n\t-f: choose seed \n");
   exit (0);
 }
-
-
 
 int
 get_options (int argc, char *argv[])
@@ -872,9 +749,7 @@ main (int argc, char *argv[])
 
   }
 
-
-
-  init_mobility_generator (omg_param_list); //initialize choosen mobility generator
+init_mobility_generator (omg_param_list); //initialize choosen mobility generator
 
   // ****************init omv********************
   if (omv_enabled == 1) {
@@ -885,11 +760,7 @@ main (int argc, char *argv[])
     LOG_I (EMU, "Stating the OMV path %s pfd[0] %d pfd[1] %d \n", full_name,
            pfd[0], pfd[1]);
 
-
-
-
-
-    switch (fork ()) {
+switch (fork ()) {
     case -1:
       perror ("fork failed \n");
       break;

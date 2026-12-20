@@ -45,17 +45,6 @@ int decode_guti_type(GutiType *gutitype, uint8_t iei, uint8_t *buffer, uint32_t 
   return decoded;
 }
 
-int decode_u8_guti_type(GutiType *gutitype, uint8_t iei, uint8_t value, uint32_t len)
-{
-  int decoded = 0;
-  uint8_t *buffer = &value;
-  *gutitype = *buffer & 0x7;
-  decoded++;
-#if defined (NAS_DEBUG)
-  dump_guti_type_xml(gutitype, iei);
-#endif
-  return decoded;
-}
 
 int encode_guti_type(GutiType *gutitype, uint8_t iei, uint8_t *buffer, uint32_t len)
 {
@@ -71,21 +60,6 @@ int encode_guti_type(GutiType *gutitype, uint8_t iei, uint8_t *buffer, uint32_t 
   return encoded;
 }
 
-uint8_t encode_u8_guti_type(GutiType *gutitype)
-{
-  uint8_t bufferReturn;
-  uint8_t *buffer = &bufferReturn;
-  uint8_t encoded = 0;
-  uint8_t iei = 0;
-#if defined (NAS_DEBUG)
-  dump_guti_type_xml(gutitype, 0);
-#endif
-  *(buffer + encoded) = 0x00 | (iei & 0xf0) |
-                        (*gutitype & 0x7);
-  encoded++;
-
-  return bufferReturn;
-}
 
 void dump_guti_type_xml(GutiType *gutitype, uint8_t iei)
 {

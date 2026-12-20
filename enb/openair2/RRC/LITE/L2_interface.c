@@ -503,12 +503,6 @@ mac_rrc_data_ind(
 
 }
 
-//-------------------------------------------------------------------------------------------//
-// this function is Not USED anymore
-void mac_sync_ind(module_id_t Mod_idP,uint8_t Status)
-{
-  //-------------------------------------------------------------------------------------------//
-}
 
 //------------------------------------------------------------------------------
 uint8_t
@@ -768,33 +762,4 @@ void mac_eNB_rrc_ul_in_sync(const module_id_t Mod_instP,
           frameP, subframeP, rntiP);
   }
 }
-//------------------------------------------------------------------------------
-int
-mac_UE_get_rrc_status(
-  const module_id_t Mod_idP,
-  const uint8_t     indexP
-)
-//------------------------------------------------------------------------------
-{
-  return(UE_rrc_inst[Mod_idP].Info[indexP].State);
-}
 
-//-------------------------------------------------------------------------------------------//
-int mac_ue_ccch_success_ind(module_id_t Mod_idP, uint8_t eNB_index)
-{
-  //-------------------------------------------------------------------------------------------//
-#if defined(ENABLE_ITTI)
-  {
-    MessageDef *message_p;
-
-    message_p = itti_alloc_new_message (TASK_MAC_UE, RRC_MAC_CCCH_DATA_CNF);
-    RRC_MAC_CCCH_DATA_CNF (message_p).enb_index = eNB_index;
-
-    itti_send_msg_to_task (TASK_RRC_UE, UE_MODULE_ID_TO_INSTANCE(Mod_idP), message_p);
-  }
-#else
-  // reset the tx buffer to indicate RRC that ccch was successfully transmitted (for example if contention resolution succeeds)
-  UE_rrc_inst[Mod_idP].Srb0[eNB_index].Tx_buffer.payload_size=0;
-#endif
-  return 0;
-}

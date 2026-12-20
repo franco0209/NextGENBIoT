@@ -284,24 +284,6 @@ void f5star( u8 k_pP[16], u8 rand_pP[16],
 
   return;
 } /* end of function f5star */
-/*-------------------------------------------------------------------
- * Function to compute OPc from OP and K. Assumes key schedule has
-    already been performed.
- *-----------------------------------------------------------------*/
-void ComputeOPc(const u8 op[16], u8 op_c_pP[16])
-{
-  u8 i;
-  LOG_TRACE(DEBUG,
-            "USIM-API  - ComputeOPc : op[0..15]=%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X",
-            op[0],op[1],op[2], op[3], op[4], op[5], op[6], op[7],
-            op[8],op[9],op[10],op[11],op[12],op[13],op[14],op[15]);
-  RijndaelEncrypt( op, op_c_pP );
-
-  for (i=0; i<16; i++)
-    op_c_pP[i] ^= op[i];
-
-  return;
-} /* end of function ComputeOPc */
 /*-------------------- Rijndael round subkeys ---------------------*/
 u8 roundKeys[11][4][4];
 /*--------------------- Rijndael S box table ----------------------*/

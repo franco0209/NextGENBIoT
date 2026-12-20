@@ -108,61 +108,6 @@ rrc_init_global_param(
 }
 
 #ifndef NO_RRM
-//-----------------------------------------------------------------------------
-//NO more USED
-int
-L3_xface_init(
-  void
-)
-//-----------------------------------------------------------------------------
-{
-
-  int ret = 0;
-
-#ifdef USER_MODE
-
-  int sock;
-  LOG_D(RRC, "[L3_XFACE] init de l'interface \n");
-
-  if (open_socket (&S_rrc, RRC_RRM_SOCK_PATH, RRM_RRC_SOCK_PATH, 0) == -1) {
-    return (-1);
-  }
-
-  if (S_rrc.s == -1) {
-    return (-1);
-  }
-
-  socket_setnonblocking (S_rrc.s);
-  msg ("Interface Connected... RRM-RRC\n");
-  return 0;
-
-#else
-
-  //MP: rtf_create(fifo ID, size in bytes) --> for creating FIFO
-  ret=rtf_create(RRC2RRM_FIFO,32768);
-
-  if (ret < 0) {
-    msg("[openair][MAC][INIT] Cannot create RRC2RRM fifo %d (ERROR %d)\n",RRC2RRM_FIFO,ret);
-    return(-1);
-  } else {
-    msg("[openair][MAC][INIT] Created RRC2RRM fifo %d\n",RRC2RRM_FIFO);
-    rtf_reset(RRC2RRM_FIFO);
-  }
-
-  ret=rtf_create(RRM2RRC_FIFO,32768);
-
-  if (ret < 0) {
-    msg("[openair][MAC][INIT] Cannot create RRM2RRC fifo %d (ERROR %d)\n",RRM2RRC_FIFO,ret);
-    return(-1);
-  } else {
-    msg("[openair][MAC][INIT] Created RRC2RRM fifo %d\n",RRM2RRC_FIFO);
-    rtf_reset(RRM2RRC_FIFO);
-  }
-
-  return(0);
-
-#endif
-}
 #endif
 
 //-----------------------------------------------------------------------------
@@ -286,25 +231,6 @@ openair_rrc_top_init(
 //  Data_to_read = 0;
 //#endif //USER_MODE
 }
-
-//-----------------------------------------------------------------------------
-void
-rrc_top_cleanup(
-  void
-)
-//-----------------------------------------------------------------------------
-{
-
-  if (NB_UE_INST > 0) {
-    free (UE_rrc_inst);
-  }
-
-  if (NB_eNB_INST > 0) {
-    free (eNB_rrc_inst);
-
-  }
-}
-
 
 //-----------------------------------------------------------------------------
 void
@@ -541,47 +467,6 @@ rrc_rx_tx(
   return (RRC_OK);
 }
 
-//-----------------------------------------------------------------------------
-long
-binary_search_int(
-  int elements[],
-  long numElem,
-  int value
-)
-//-----------------------------------------------------------------------------
-{
-  long first, last, middle, search = -1;
-  first = 0;
-  last = numElem-1;
-  middle = (first+last)/2;
-
-  if(value < elements[0]) {
-    return first;
-  }
-
-  if(value > elements[last]) {
-    return last;
-  }
-
-  while (first <= last) {
-    if (elements[middle] < value) {
-      first = middle+1;
-    } else if (elements[middle] == value) {
-      search = middle+1;
-      break;
-    } else {
-      last = middle -1;
-    }
-
-    middle = (first+last)/2;
-  }
-
-  if (first > last) {
-    LOG_E(RRC,"Error in binary search!");
-  }
-
-  return search;
-}
 
 /* This is a binary search routine which operates on an array of floating
    point numbers and returns the index of the range the value lies in

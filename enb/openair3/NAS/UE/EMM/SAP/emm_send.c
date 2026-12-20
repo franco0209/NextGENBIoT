@@ -101,38 +101,6 @@ int emm_send_status(const emm_as_status_t *msg, emm_status_msg *emm_msg)
   LOG_FUNC_RETURN (size);
 }
 
-/****************************************************************************
- **                                                                        **
- ** Name:    emm_send_detach_accept()                                  **
- **                                                                        **
- ** Description: Builds Detach Accept message                              **
- **                                                                        **
- **      The Detach Accept message is sent by the UE or the net-   **
- **      work to indicate that the detach procedure has been com-  **
- **      pleted.                                                   **
- **                                                                        **
- ** Inputs:  msg:       The EMMAS-SAP primitive to process         **
- **      Others:    None                                       **
- **                                                                        **
- ** Outputs:     emm_msg:   The EMM message to be sent                 **
- **      Return:    The size of the EMM message                **
- **      Others:    None                                       **
- **                                                                        **
- ***************************************************************************/
-int emm_send_detach_accept(const emm_as_data_t *msg,
-                           detach_accept_msg *emm_msg)
-{
-  LOG_FUNC_IN;
-
-  int size = EMM_HEADER_MAXIMUM_LENGTH;
-
-  LOG_TRACE(INFO, "EMMAS-SAP - Send Detach Accept message");
-
-  /* Mandatory - Message type */
-  emm_msg->messagetype = DETACH_ACCEPT;
-
-  LOG_FUNC_RETURN (size);
-}
 
 /*
  * --------------------------------------------------------------------------

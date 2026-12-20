@@ -57,31 +57,6 @@ add_job (pair_struct * job, job_list * job_vector)
 
 //add_job2
 
-job_list *
-addjob (pair_struct * job, job_list * job_vector)
-{
-
-  job_list *tmp;
-  job_list *entry = (job_list *) malloc (sizeof (struct job_list_struct));
-  entry->pair = job;
-  entry->next = NULL;
-
-  if (job_vector == NULL) {
-    return entry;
-  } else {
-    tmp = job_vector;
-
-    while (tmp->next != NULL) {
-      tmp = tmp->next;
-    }
-
-    tmp->next = entry;
-  }
-
-  return job_vector;
-
-
-}
 
 // display list of jobs
 void
@@ -108,29 +83,6 @@ display_job_list (double curr_t, job_list * job_vector)
   }
 }
 
-//average nodes speed for each mobility type
-unsigned int
-nodes_avgspeed (job_list * job_vector)
-{
-  job_list *tmp = job_vector;
-  unsigned int avg = 0, cnt = 0;
-
-  if (tmp == NULL) {
-    LOG_D (OMG, "Empty Job_list\n");
-    return 0;
-  } else {
-    while (tmp != NULL) {
-      if ((tmp->pair != NULL)) {
-        avg += tmp->pair->b->mob->speed;
-        cnt++;
-      }
-
-      tmp = tmp->next;
-    }
-  }
-
-  return avg / cnt;
-}
 
 // quick sort of the linked list
 job_list *
@@ -171,31 +123,3 @@ quick_sort (job_list * list)
 }
 
 
-job_list *
-remove_job (job_list * list, int nid, int node_type)
-{
-
-  job_list *current, *previous;
-
-  current = list;
-  previous = NULL;
-
-  while (current != NULL) {
-    if (current->pair->b->id == nid && current->pair->b->type == node_type) {
-      if (current == list || previous == NULL)
-        list = current->next;
-      else
-        previous->next = current->next;
-
-      free (current);
-      break;
-
-    }
-
-    previous = current;
-    current = current->next;
-  }
-
-  return list;
-
-}

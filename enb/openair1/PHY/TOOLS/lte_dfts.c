@@ -98,39 +98,8 @@ static inline void cmacc(__m128i a,__m128i b, __m128i *re32, __m128i *im32)
 
 #ifdef __AVX2__
 static inline void cmac_256(__m256i a,__m256i b, __m256i *re32, __m256i *im32) __attribute__((always_inline));
-static inline void cmac_256(__m256i a,__m256i b, __m256i *re32, __m256i *im32)
-{
-
-  __m256i cmac_tmp,cmac_tmp_re32,cmac_tmp_im32;
-  __m256i imshuffle = _mm256_set_epi8(29,28,31,30,25,24,27,26,21,20,19,18,17,16,19,18,13,12,15,14,9,8,11,10,5,4,7,6,1,0,3,2);
-
-  cmac_tmp       = _mm256_sign_epi16(b,*(__m256i*)reflip);
-  cmac_tmp_re32  = _mm256_madd_epi16(a,cmac_tmp);
-
-  cmac_tmp       = _mm256_shuffle_epi8(b,imshuffle);
-  cmac_tmp_im32  = _mm256_madd_epi16(cmac_tmp,a);
-
-  *re32 = _mm256_add_epi32(*re32,cmac_tmp_re32);
-  *im32 = _mm256_add_epi32(*im32,cmac_tmp_im32);
-}
 
 static inline void cmacc_256(__m256i a,__m256i b, __m256i *re32, __m256i *im32) __attribute__((always_inline));
-static inline void cmacc_256(__m256i a,__m256i b, __m256i *re32, __m256i *im32)
-{
-
-  __m256i cmac_tmp,cmac_tmp_re32,cmac_tmp_im32;
-  __m256i imshuffle = _mm256_set_epi8(29,28,31,30,25,24,27,26,21,20,19,18,17,16,19,18,13,12,15,14,9,8,11,10,5,4,7,6,1,0,3,2);
-
-  cmac_tmp_re32   = _mm256_madd_epi16(a,b);
-
-
-  cmac_tmp        = _mm256_sign_epi16(b,*(__m256i*)reflip);
-  cmac_tmp        = _mm256_shuffle_epi8(b,imshuffle);
-  cmac_tmp_im32   = _mm256_madd_epi16(cmac_tmp,a);
-
-  *re32 = _mm256_add_epi32(*re32,cmac_tmp_re32);
-  *im32 = _mm256_add_epi32(*im32,cmac_tmp_im32);
-}
 
 #endif
 
@@ -243,14 +212,6 @@ static inline void packed_cmult(__m128i a,__m128i b, __m128i *c)
 #ifdef __AVX2__
 static inline void packed_cmult_256(__m256i a,__m256i b, __m256i *c) __attribute__((always_inline));
 
-static inline void packed_cmult_256(__m256i a,__m256i b, __m256i *c)
-{
-
-  __m256i cre,cim;
-  cmult_256(a,b,&cre,&cim);
-  *c = cpack_256(cre,cim);
-
-}
 #endif
 
 static inline void packed_cmultc(__m128i a,__m128i b, __m128i *c) __attribute__((always_inline));
@@ -268,15 +229,6 @@ static inline void packed_cmultc(__m128i a,__m128i b, __m128i *c)
 #ifdef __AVX2__
 static inline void packed_cmultc_256(__m256i a,__m256i b, __m256i *c) __attribute__((always_inline));
 
-static inline void packed_cmultc_256(__m256i a,__m256i b, __m256i *c)
-{
-
-  __m256i cre,cim;
-
-  cmultc_256(a,b,&cre,&cim);
-  *c = cpack_256(cre,cim);
-
-}
 #endif
 
 static inline __m128i packed_cmult2(__m128i a,__m128i b,__m128i b2) __attribute__((always_inline));
@@ -449,9 +401,7 @@ static inline int16x8_t packed_cmult2(int16x8_t a,int16x8_t b,  int16x8_t b2) __
 static inline int16x8_t packed_cmult2(int16x8_t a,int16x8_t b,  int16x8_t b2)
 {
 
-  
-
-  int32x4_t ab_re0,ab_re1,ab_im0,ab_im1,cre,cim;
+int32x4_t ab_re0,ab_re1,ab_im0,ab_im1,cre,cim;
   
   ab_re0 = vmull_s16(((int16x4_t*)&a)[0],((int16x4_t*)&b)[0]);
   ab_re1 = vmull_s16(((int16x4_t*)&a)[1],((int16x4_t*)&b)[1]);
@@ -631,8 +581,6 @@ static inline void bfly2_tw1(int16x8_t *x0, int16x8_t *x1, int16x8_t *y0, int16x
  
 #if defined(__x86_64__) || defined(__i386__)
 
-
-
 static inline void bfly2_16(__m128i *x0, __m128i *x1, __m128i *y0, __m128i *y1, __m128i *tw, __m128i *twb)__attribute__((always_inline));
 
 static inline void bfly2_16(__m128i *x0, __m128i *x1, __m128i *y0, __m128i *y1, __m128i *tw, __m128i *twb)
@@ -769,9 +717,6 @@ static inline void ibfly2(int16x8_t *x0, int16x8_t *x1,int16x8_t *y0, int16x8_t 
 
 #endif
 
-
-
-
 // This is the radix-3 butterfly (fft)
 
 #if defined(__x86_64__) || defined(__i386__)
@@ -806,25 +751,6 @@ static inline void bfly3_256(__m256i *x0,__m256i *x1,__m256i *x2,
 			     __m256i *y0,__m256i *y1,__m256i *y2,
 			     __m256i *tw1,__m256i *tw2) __attribute__((always_inline));
 
-static inline void bfly3_256(__m256i *x0,__m256i *x1,__m256i *x2,
-			     __m256i *y0,__m256i *y1,__m256i *y2,
-			     __m256i *tw1,__m256i *tw2)
-{ 
-
-  __m256i tmpre,tmpim,x1_2,x2_2;
-
-  packed_cmult_256(*(x1),*(tw1),&x1_2);
-  packed_cmult_256(*(x2),*(tw2),&x2_2);
-  *(y0)  = _mm256_adds_epi16(*(x0),_mm256_adds_epi16(x1_2,x2_2));
-  cmult_256(x1_2,*(W13_256),&tmpre,&tmpim);
-  cmac_256(x2_2,*(W23_256),&tmpre,&tmpim);
-  *(y1) = cpack_256(tmpre,tmpim);
-  *(y1) = _mm256_adds_epi16(*(x0),*(y1));
-  cmult_256(x1_2,*(W23_256),&tmpre,&tmpim);
-  cmac_256(x2_2,*(W13_256),&tmpre,&tmpim);
-  *(y2) = cpack_256(tmpre,tmpim);
-  *(y2) = _mm256_adds_epi16(*(x0),*(y2));
-}
 #endif
 
 #elif defined(__arm__)
@@ -886,25 +812,6 @@ static inline void ibfly3_256(__m256i *x0,__m256i *x1,__m256i *x2,
 			      __m256i *y0,__m256i *y1,__m256i *y2,
 			      __m256i *tw1,__m256i *tw2) __attribute__((always_inline));
 
-static inline void ibfly3_256(__m256i *x0,__m256i *x1,__m256i *x2,
-			      __m256i *y0,__m256i *y1,__m256i *y2,
-			      __m256i *tw1,__m256i *tw2)
-{ 
-
-  __m256i tmpre,tmpim,x1_2,x2_2;
-
-  packed_cmultc_256(*(x1),*(tw1),&x1_2);
-  packed_cmultc_256(*(x2),*(tw2),&x2_2);
-  *(y0)  = _mm256_adds_epi16(*(x0),_mm256_adds_epi16(x1_2,x2_2));
-  cmultc_256(x1_2,*(W13_256),&tmpre,&tmpim);
-  cmacc_256(x2_2,*(W23_256),&tmpre,&tmpim);
-  *(y1) = cpack_256(tmpre,tmpim);
-  *(y1) = _mm256_adds_epi16(*(x0),*(y1));
-  cmultc_256(x1_2,*(W23_256),&tmpre,&tmpim);
-  cmacc_256(x2_2,*(W13_256),&tmpre,&tmpim);
-  *(y2) = cpack_256(tmpre,tmpim);
-  *(y2) = _mm256_adds_epi16(*(x0),*(y2));
-}
 #endif
 
 #elif defined(__arm__)
@@ -960,22 +867,6 @@ static inline void bfly3_tw1(__m128i *x0,__m128i *x1,__m128i *x2,
 static inline void bfly3_tw1_256(__m256i *x0,__m256i *x1,__m256i *x2,
 				 __m256i *y0,__m256i *y1,__m256i *y2) __attribute__((always_inline));
 
-static inline void bfly3_tw1_256(__m256i *x0,__m256i *x1,__m256i *x2,
-				 __m256i *y0,__m256i *y1,__m256i *y2)
-{
-
-  __m256i tmpre,tmpim;
-
-  *(y0) = _mm256_adds_epi16(*(x0),_mm256_adds_epi16(*(x1),*(x2)));
-  cmult_256(*(x1),*(W13_256),&tmpre,&tmpim);
-  cmac_256(*(x2),*(W23_256),&tmpre,&tmpim);
-  *(y1) = cpack_256(tmpre,tmpim);
-  *(y1) = _mm256_adds_epi16(*(x0),*(y1));
-  cmult_256(*(x1),*(W23_256),&tmpre,&tmpim);
-  cmac_256(*(x2),*(W13_256),&tmpre,&tmpim);
-  *(y2) = cpack_256(tmpre,tmpim);
-  *(y2) = _mm256_adds_epi16(*(x0),*(y2));
-}
 #endif
 
 #elif defined(__arm__)
@@ -1269,25 +1160,6 @@ static inline void bfly4_tw1(__m128i *x0,__m128i *x1,__m128i *x2,__m128i *x3,
 static inline void bfly4_tw1_256(__m256i *x0,__m256i *x1,__m256i *x2,__m256i *x3,
 				 __m256i *y0,__m256i *y1,__m256i *y2,__m256i *y3)__attribute__((always_inline));
 
-static inline void bfly4_tw1_256(__m256i *x0,__m256i *x1,__m256i *x2,__m256i *x3,
-				 __m256i *y0,__m256i *y1,__m256i *y2,__m256i *y3)
-{
-  register __m256i x1_flip,x3_flip,x02t,x13t;
-  register __m256i complex_shuffle = _mm256_set_epi8(29,28,31,30,25,24,27,26,21,20,23,22,17,16,19,18,13,12,15,14,9,8,11,10,5,4,7,6,1,0,3,2);
-
-  x02t    = _mm256_adds_epi16(*(x0),*(x2));
-  x13t    = _mm256_adds_epi16(*(x1),*(x3));
-  *(y0)   = _mm256_adds_epi16(x02t,x13t);
-  *(y2)   = _mm256_subs_epi16(x02t,x13t);
-  x1_flip = _mm256_sign_epi16(*(x1),*(__m256i*)conjugatedft);
-  x1_flip = _mm256_shuffle_epi8(x1_flip,complex_shuffle);
-  x3_flip = _mm256_sign_epi16(*(x3),*(__m256i*)conjugatedft);
-  x3_flip = _mm256_shuffle_epi8(x3_flip,complex_shuffle);
-  x02t    = _mm256_subs_epi16(*(x0),*(x2));
-  x13t    = _mm256_subs_epi16(x1_flip,x3_flip);
-  *(y1)   = _mm256_adds_epi16(x02t,x13t);  // x0 + x1f - x2 - x3f
-  *(y3)   = _mm256_subs_epi16(x02t,x13t);  // x0 - x1f - x2 + x3f
-}
 #endif
 
 #elif defined(__arm__)
@@ -1316,45 +1188,10 @@ static inline void bfly4_tw1(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t
 static inline void ibfly4_tw1(__m128i *x0,__m128i *x1,__m128i *x2,__m128i *x3,
                               __m128i *y0,__m128i *y1,__m128i *y2,__m128i *y3)__attribute__((always_inline));
 
-static inline void ibfly4_tw1(__m128i *x0,__m128i *x1,__m128i *x2,__m128i *x3,
-                              __m128i *y0,__m128i *y1,__m128i *y2,__m128i *y3)
-{
-
-  register __m128i x1_flip,x3_flip;
-
-  *(y0) = _mm_adds_epi16(*(x0),_mm_adds_epi16(*(x1),_mm_adds_epi16(*(x2),*(x3))));
-
-  x1_flip = _mm_sign_epi16(*(x1),*(__m128i*)conjugatedft);
-  //  x1_flip = _mm_shufflelo_epi16(x1_flip,_MM_SHUFFLE(2,3,0,1));
-  //  x1_flip = _mm_shufflehi_epi16(x1_flip,_MM_SHUFFLE(2,3,0,1));
-  x1_flip = _mm_shuffle_epi8(x1_flip,_mm_set_epi8(13,12,15,14,9,8,11,10,5,4,7,6,1,0,3,2));
-  x3_flip = _mm_sign_epi16(*(x3),*(__m128i*)conjugatedft);
-  //  x3_flip = _mm_shufflelo_epi16(x3_flip,_MM_SHUFFLE(2,3,0,1));
-  //  x3_flip = _mm_shufflehi_epi16(x3_flip,_MM_SHUFFLE(2,3,0,1));
-  x3_flip = _mm_shuffle_epi8(x3_flip,_mm_set_epi8(13,12,15,14,9,8,11,10,5,4,7,6,1,0,3,2));
-  *(y1)   = _mm_subs_epi16(*(x0),_mm_adds_epi16(x1_flip,_mm_subs_epi16(*(x2),x3_flip)));
-  *(y2)   = _mm_subs_epi16(*(x0),_mm_subs_epi16(*(x1),_mm_subs_epi16(*(x2),*(x3))));
-  *(y3)   = _mm_adds_epi16(*(x0),_mm_subs_epi16(x1_flip,_mm_adds_epi16(*(x2),x3_flip)));
-}
-
-
 #elif defined(__arm__)
 static inline void ibfly4_tw1(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
 			      int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3)__attribute__((always_inline));
 
-static inline void ibfly4_tw1(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t *x3,
-			      int16x8_t *y0,int16x8_t *y1,int16x8_t *y2,int16x8_t *y3)
-{
-
-  register int16x8_t x1_flip,x3_flip;
-
-  *(y0) = vqaddq_s16(*(x0),vqaddq_s16(*(x1),vqaddq_s16(*(x2),*(x3))));
-  x1_flip = vrev32q_s16(vmulq_s16(*(x1),*(int16x8_t*)conjugatedft));
-  x3_flip = vrev32q_s16(vmulq_s16(*(x3),*(int16x8_t*)conjugatedft));
-  *(y1)   = vqsubq_s16(*(x0),vqaddq_s16(x1_flip,vqsubq_s16(*(x2),x3_flip)));
-  *(y2)   = vqsubq_s16(*(x0),vqsubq_s16(*(x1),vqsubq_s16(*(x2),*(x3))));
-  *(y3)   = vqaddq_s16(*(x0),vqsubq_s16(x1_flip,vqaddq_s16(*(x2),x3_flip)));
-}
 
 #endif
 
@@ -1469,9 +1306,7 @@ static inline void bfly4_16(int16x8_t *x0,int16x8_t *x1,int16x8_t *x2,int16x8_t 
   x2t = packed_cmult2(*(x2),*(tw2),*(tw2b));
   x3t = packed_cmult2(*(x3),*(tw3),*(tw3b));
 
-
-
-  x02t  = vqaddq_s16(*(x0),x2t);
+x02t  = vqaddq_s16(*(x0),x2t);
   x13t  = vqaddq_s16(x1t,x3t);
   *(y0)   = vqaddq_s16(x02t,x13t);
   *(y2)   = vqsubq_s16(x02t,x13t);
@@ -1617,9 +1452,7 @@ static inline void bfly5(__m128i *x0, __m128i *x1, __m128i *x2, __m128i *x3,__m1
                          __m128i *tw1,__m128i *tw2,__m128i *tw3,__m128i *tw4)
 {
 
-
-
-  __m128i x1_2,x2_2,x3_2,x4_2,tmpre,tmpim;
+__m128i x1_2,x2_2,x3_2,x4_2,tmpre,tmpim;
 
   packed_cmult(*(x1),*(tw1),&x1_2);
   packed_cmult(*(x2),*(tw2),&x2_2);
@@ -1664,51 +1497,6 @@ static inline void bfly5_256(__m256i *x0, __m256i *x1, __m256i *x2, __m256i *x3,
 			     __m256i *y0, __m256i *y1, __m256i *y2, __m256i *y3,__m256i *y4,
 			     __m256i *tw1,__m256i *tw2,__m256i *tw3,__m256i *tw4)__attribute__((always_inline));
 
-static inline void bfly5_256(__m256i *x0, __m256i *x1, __m256i *x2, __m256i *x3,__m256i *x4,
-			     __m256i *y0, __m256i *y1, __m256i *y2, __m256i *y3,__m256i *y4,
-			     __m256i *tw1,__m256i *tw2,__m256i *tw3,__m256i *tw4)
-{
-
-
-
-  __m256i x1_2,x2_2,x3_2,x4_2,tmpre,tmpim;
-
-  packed_cmult_256(*(x1),*(tw1),&x1_2);
-  packed_cmult_256(*(x2),*(tw2),&x2_2);
-  packed_cmult_256(*(x3),*(tw3),&x3_2);
-  packed_cmult_256(*(x4),*(tw4),&x4_2);
-
-  *(y0)  = _mm256_adds_epi16(*(x0),_mm256_adds_epi16(x1_2,_mm256_adds_epi16(x2_2,_mm256_adds_epi16(x3_2,x4_2))));
-  cmult_256(x1_2,*(W15_256),&tmpre,&tmpim);
-  cmac_256(x2_2,*(W25_256),&tmpre,&tmpim);
-  cmac_256(x3_2,*(W35_256),&tmpre,&tmpim);
-  cmac_256(x4_2,*(W45_256),&tmpre,&tmpim);
-  *(y1) = cpack_256(tmpre,tmpim);
-  *(y1) = _mm256_adds_epi16(*(x0),*(y1));
-
-  cmult_256(x1_2,*(W25_256),&tmpre,&tmpim);
-  cmac_256(x2_2,*(W45_256),&tmpre,&tmpim);
-  cmac_256(x3_2,*(W15_256),&tmpre,&tmpim);
-  cmac_256(x4_2,*(W35_256),&tmpre,&tmpim);
-  *(y2) = cpack_256(tmpre,tmpim);
-  *(y2) = _mm256_adds_epi16(*(x0),*(y2));
-
-  cmult_256(x1_2,*(W35_256),&tmpre,&tmpim);
-  cmac_256(x2_2,*(W15_256),&tmpre,&tmpim);
-  cmac_256(x3_2,*(W45_256),&tmpre,&tmpim);
-  cmac_256(x4_2,*(W25_256),&tmpre,&tmpim);
-  *(y3) = cpack_256(tmpre,tmpim);
-  *(y3) = _mm256_adds_epi16(*(x0),*(y3));
-
-  cmult_256(x1_2,*(W45_256),&tmpre,&tmpim);
-  cmac_256(x2_2,*(W35_256),&tmpre,&tmpim);
-  cmac_256(x3_2,*(W25_256),&tmpre,&tmpim);
-  cmac_256(x4_2,*(W15_256),&tmpre,&tmpim);
-  *(y4) = cpack_256(tmpre,tmpim);
-  *(y4) = _mm256_adds_epi16(*(x0),*(y4));
-
-
-}
 #endif
 
 #elif defined(__arm__)
@@ -1721,9 +1509,7 @@ static inline void bfly5(int16x8_t *x0, int16x8_t *x1, int16x8_t *x2, int16x8_t 
                          int16x8_t *tw1,int16x8_t *tw2,int16x8_t *tw3,int16x8_t *tw4)
 {
 
-
-
-  int16x8_t x1_2,x2_2,x3_2,x4_2;
+int16x8_t x1_2,x2_2,x3_2,x4_2;
   int32x4_t tmpre,tmpim;
 
   packed_cmult(*(x1),*(tw1),&x1_2);
@@ -1807,38 +1593,6 @@ static inline void bfly5_tw1(__m128i *x0, __m128i *x1, __m128i *x2, __m128i *x3,
 static inline void bfly5_tw1_256(__m256i *x0, __m256i *x1, __m256i *x2, __m256i *x3,__m256i *x4,
 				 __m256i *y0, __m256i *y1, __m256i *y2, __m256i *y3,__m256i *y4) __attribute__((always_inline));
 
-static inline void bfly5_tw1_256(__m256i *x0, __m256i *x1, __m256i *x2, __m256i *x3,__m256i *x4,
-				 __m256i *y0, __m256i *y1, __m256i *y2, __m256i *y3,__m256i *y4)
-{
-
-  __m256i tmpre,tmpim;
-
-  *(y0) = _mm256_adds_epi16(*(x0),_mm256_adds_epi16(*(x1),_mm256_adds_epi16(*(x2),_mm256_adds_epi16(*(x3),*(x4)))));
-  cmult_256(*(x1),*(W15_256),&tmpre,&tmpim);
-  cmac_256(*(x2),*(W25_256),&tmpre,&tmpim);
-  cmac_256(*(x3),*(W35_256),&tmpre,&tmpim);
-  cmac_256(*(x4),*(W45_256),&tmpre,&tmpim);
-  *(y1) = cpack_256(tmpre,tmpim);
-  *(y1) = _mm256_adds_epi16(*(x0),*(y1));
-  cmult_256(*(x1),*(W25_256),&tmpre,&tmpim);
-  cmac_256(*(x2),*(W45_256),&tmpre,&tmpim);
-  cmac_256(*(x3),*(W15_256),&tmpre,&tmpim);
-  cmac_256(*(x4),*(W35_256),&tmpre,&tmpim);
-  *(y2) = cpack_256(tmpre,tmpim);
-  *(y2) = _mm256_adds_epi16(*(x0),*(y2));
-  cmult_256(*(x1),*(W35_256),&tmpre,&tmpim);
-  cmac_256(*(x2),*(W15_256),&tmpre,&tmpim);
-  cmac_256(*(x3),*(W45_256),&tmpre,&tmpim);
-  cmac_256(*(x4),*(W25_256),&tmpre,&tmpim);
-  *(y3) = cpack_256(tmpre,tmpim);
-  *(y3) = _mm256_adds_epi16(*(x0),*(y3));
-  cmult_256(*(x1),*(W45_256),&tmpre,&tmpim);
-  cmac_256(*(x2),*(W35_256),&tmpre,&tmpim);
-  cmac_256(*(x3),*(W25_256),&tmpre,&tmpim);
-  cmac_256(*(x4),*(W15_256),&tmpre,&tmpim);
-  *(y4) = cpack_256(tmpre,tmpim);
-  *(y4) = _mm256_adds_epi16(*(x0),*(y4));
-}
 #endif
 #elif defined(__arm__)
 static inline void bfly5_tw1(int16x8_t *x0, int16x8_t *x1, int16x8_t *x2, int16x8_t *x3,int16x8_t *x4,
@@ -1883,34 +1637,9 @@ static inline void bfly5_tw1(int16x8_t *x0, int16x8_t *x1, int16x8_t *x2, int16x
 
 #if defined(__x86_64__) || defined(__i386__)
 static inline void transpose16(__m128i *x,__m128i *y) __attribute__((always_inline));
-static inline void transpose16(__m128i *x,__m128i *y)
-{
-  register __m128i ytmp0,ytmp1,ytmp2,ytmp3;
-
-  ytmp0 = _mm_unpacklo_epi32(x[0],x[1]);
-  ytmp1 = _mm_unpackhi_epi32(x[0],x[1]);
-  ytmp2 = _mm_unpacklo_epi32(x[2],x[3]);
-  ytmp3 = _mm_unpackhi_epi32(x[2],x[3]);
-  y[0]    = _mm_unpacklo_epi64(ytmp0,ytmp2);
-  y[1]    = _mm_unpackhi_epi64(ytmp0,ytmp2);
-  y[2]    = _mm_unpacklo_epi64(ytmp1,ytmp3);
-  y[3]    = _mm_unpackhi_epi64(ytmp1,ytmp3);
-}
 
 #elif defined(__arm__)
 static inline void transpose16(int16x8_t *x,int16x8_t *y) __attribute__((always_inline));
-static inline void transpose16(int16x8_t *x,int16x8_t *y)
-{
-  register uint32x4x2_t ytmp0,ytmp1;
-
-  ytmp0 = vtrnq_u32((uint32x4_t)(x[0]),(uint32x4_t)(x[1]));
-  ytmp1 = vtrnq_u32((uint32x4_t)(x[2]),(uint32x4_t)(x[3]));
-
-  y[0]  = vcombine_s16(vget_low_s16((int16x8_t)ytmp0.val[0]),vget_low_s16((int16x8_t)ytmp1.val[0]));
-  y[1]  = vcombine_s16(vget_high_s16((int16x8_t)ytmp0.val[0]),vget_high_s16((int16x8_t)ytmp1.val[0]));
-  y[2]  = vcombine_s16(vget_low_s16((int16x8_t)ytmp0.val[1]),vget_low_s16((int16x8_t)ytmp1.val[1]));
-  y[3]  = vcombine_s16(vget_high_s16((int16x8_t)ytmp0.val[1]),vget_high_s16((int16x8_t)ytmp1.val[1]));
-}
 
 # endif
 // same as above but output is offset by off
@@ -2069,8 +1798,6 @@ const static int16_t tw16crep[48] __attribute__((aligned(32))) = { 0,32767,12540
 						      0,32767,30273,12539,23170,-23170,-12539,-30273,0,32767,30273,12539,23170,-23170,-12539,-30273
                                                     };
 
-
-
 static inline void dft16(int16_t *x,int16_t *y) __attribute__((always_inline));
 
 static inline void dft16(int16_t *x,int16_t *y)
@@ -2080,9 +1807,7 @@ static inline void dft16(int16_t *x,int16_t *y)
 
   __m128i *tw16a_128=(__m128i *)tw16a,*tw16b_128=(__m128i *)tw16b,*x128=(__m128i *)x,*y128=(__m128i *)y;
 
-
-
-  /*  This is the original version before unrolling
+/*  This is the original version before unrolling
 
   bfly4_tw1(x128,x128+1,x128+2,x128+3,
       y128,y128+1,y128+2,y128+3);
@@ -3573,8 +3298,6 @@ void dft256(int16_t *x,int16_t *y,int scale)
 
 }
 
-
-
 void idft256(int16_t *x,int16_t *y,int scale)
 {
 
@@ -3818,8 +3541,6 @@ int16_t tw512[512] __attribute__((aligned(32))) = {
 int16_t tw512a[512] __attribute__((aligned(32))) = {
   32767,0,32764,403,32757,805,32744,1207,32727,1608,32705,2010,32678,2411,32646,2812,32609,3212,32567,3612,32520,4012,32468,4410,32412,4808,32350,5206,32284,5602,32213,5998,32137,6393,32056,6787,31970,7180,31880,7572,31785,7962,31684,8352,31580,8740,31470,9127,31356,9512,31236,9896,31113,10279,30984,10660,30851,11039,30713,11417,30571,11793,30424,12167,30272,12540,30116,12910,29955,13279,29790,13646,29621,14010,29446,14373,29268,14733,29085,15091,28897,15447,28706,15800,28510,16151,28309,16500,28105,16846,27896,17190,27683,17531,27466,17869,27244,18205,27019,18538,26789,18868,26556,19195,26318,19520,26077,19841,25831,20160,25582,20475,25329,20788,25072,21097,24811,21403,24546,21706,24278,22005,24006,22302,23731,22595,23452,22884,23169,23170,22883,23453,22594,23732,22301,24007,22004,24279,21705,24547,21402,24812,21096,25073,20787,25330,20474,25583,20159,25832,19840,26078,19519,26319,19194,26557,18867,26790,18537,27020,18204,27245,17868,27467,17530,27684,17189,27897,16845,28106,16499,28310,16150,28511,15799,28707,15446,28898,15090,29086,14732,29269,14372,29447,14009,29622,13645,29791,13278,29956,12909,30117,12539,30273,12166,30425,11792,30572,11416,30714,11038,30852,10659,30985,10278,31114,9895,31237,9511,31357,9126,31471,8739,31581,8351,31685,7961,31786,7571,31881,7179,31971,6786,32057,6392,32138,5997,32214,5601,32285,5205,32351,4807,32413,4409,32469,4011,32521,3611,32568,3211,32610,2811,32647,2410,32679,2009,32706,1607,32728,1206,32745,804,32758,402,32765,0,32767,-403,32765,-805,32758,-1207,32745,-1608,32728,-2010,32706,-2411,32679,-2812,32647,-3212,32610,-3612,32568,-4012,32521,-4410,32469,-4808,32413,-5206,32351,-5602,32285,-5998,32214,-6393,32138,-6787,32057,-7180,31971,-7572,31881,-7962,31786,-8352,31685,-8740,31581,-9127,31471,-9512,31357,-9896,31237,-10279,31114,-10660,30985,-11039,30852,-11417,30714,-11793,30572,-12167,30425,-12540,30273,-12910,30117,-13279,29956,-13646,29791,-14010,29622,-14373,29447,-14733,29269,-15091,29086,-15447,28898,-15800,28707,-16151,28511,-16500,28310,-16846,28106,-17190,27897,-17531,27684,-17869,27467,-18205,27245,-18538,27020,-18868,26790,-19195,26557,-19520,26319,-19841,26078,-20160,25832,-20475,25583,-20788,25330,-21097,25073,-21403,24812,-21706,24547,-22005,24279,-22302,24007,-22595,23732,-22884,23453,-23170,23170,-23453,22884,-23732,22595,-24007,22302,-24279,22005,-24547,21706,-24812,21403,-25073,21097,-25330,20788,-25583,20475,-25832,20160,-26078,19841,-26319,19520,-26557,19195,-26790,18868,-27020,18538,-27245,18205,-27467,17869,-27684,17531,-27897,17190,-28106,16846,-28310,16500,-28511,16151,-28707,15800,-28898,15447,-29086,15091,-29269,14733,-29447,14373,-29622,14010,-29791,13646,-29956,13279,-30117,12910,-30273,12540,-30425,12167,-30572,11793,-30714,11417,-30852,11039,-30985,10660,-31114,10279,-31237,9896,-31357,9512,-31471,9127,-31581,8740,-31685,8352,-31786,7962,-31881,7572,-31971,7180,-32057,6787,-32138,6393,-32214,5998,-32285,5602,-32351,5206,-32413,4808,-32469,4410,-32521,4012,-32568,3612,-32610,3212,-32647,2812,-32679,2411,-32706,2010,-32728,1608,-32745,1207,-32758,805,-32765,403
 };
-
-
 
 int16_t tw512b[512] __attribute__((aligned(32))) = {
   0,32767,-403,32764,-805,32757,-1207,32744,-1608,32727,-2010,32705,-2411,32678,-2812,32646,-3212,32609,-3612,32567,-4012,32520,-4410,32468,-4808,32412,-5206,32350,-5602,32284,-5998,32213,-6393,32137,-6787,32056,-7180,31970,-7572,31880,-7962,31785,-8352,31684,-8740,31580,-9127,31470,-9512,31356,-9896,31236,-10279,31113,-10660,30984,-11039,30851,-11417,30713,-11793,30571,-12167,30424,-12540,30272,-12910,30116,-13279,29955,-13646,29790,-14010,29621,-14373,29446,-14733,29268,-15091,29085,-15447,28897,-15800,28706,-16151,28510,-16500,28309,-16846,28105,-17190,27896,-17531,27683,-17869,27466,-18205,27244,-18538,27019,-18868,26789,-19195,26556,-19520,26318,-19841,26077,-20160,25831,-20475,25582,-20788,25329,-21097,25072,-21403,24811,-21706,24546,-22005,24278,-22302,24006,-22595,23731,-22884,23452,-23170,23169,-23453,22883,-23732,22594,-24007,22301,-24279,22004,-24547,21705,-24812,21402,-25073,21096,-25330,20787,-25583,20474,-25832,20159,-26078,19840,-26319,19519,-26557,19194,-26790,18867,-27020,18537,-27245,18204,-27467,17868,-27684,17530,-27897,17189,-28106,16845,-28310,16499,-28511,16150,-28707,15799,-28898,15446,-29086,15090,-29269,14732,-29447,14372,-29622,14009,-29791,13645,-29956,13278,-30117,12909,-30273,12539,-30425,12166,-30572,11792,-30714,11416,-30852,11038,-30985,10659,-31114,10278,-31237,9895,-31357,9511,-31471,9126,-31581,8739,-31685,8351,-31786,7961,-31881,7571,-31971,7179,-32057,6786,-32138,6392,-32214,5997,-32285,5601,-32351,5205,-32413,4807,-32469,4409,-32521,4011,-32568,3611,-32610,3211,-32647,2811,-32679,2410,-32706,2009,-32728,1607,-32745,1206,-32758,804,-32765,402,-32767,0,-32765,-403,-32758,-805,-32745,-1207,-32728,-1608,-32706,-2010,-32679,-2411,-32647,-2812,-32610,-3212,-32568,-3612,-32521,-4012,-32469,-4410,-32413,-4808,-32351,-5206,-32285,-5602,-32214,-5998,-32138,-6393,-32057,-6787,-31971,-7180,-31881,-7572,-31786,-7962,-31685,-8352,-31581,-8740,-31471,-9127,-31357,-9512,-31237,-9896,-31114,-10279,-30985,-10660,-30852,-11039,-30714,-11417,-30572,-11793,-30425,-12167,-30273,-12540,-30117,-12910,-29956,-13279,-29791,-13646,-29622,-14010,-29447,-14373,-29269,-14733,-29086,-15091,-28898,-15447,-28707,-15800,-28511,-16151,-28310,-16500,-28106,-16846,-27897,-17190,-27684,-17531,-27467,-17869,-27245,-18205,-27020,-18538,-26790,-18868,-26557,-19195,-26319,-19520,-26078,-19841,-25832,-20160,-25583,-20475,-25330,-20788,-25073,-21097,-24812,-21403,-24547,-21706,-24279,-22005,-24007,-22302,-23732,-22595,-23453,-22884,-23170,-23170,-22884,-23453,-22595,-23732,-22302,-24007,-22005,-24279,-21706,-24547,-21403,-24812,-21097,-25073,-20788,-25330,-20475,-25583,-20160,-25832,-19841,-26078,-19520,-26319,-19195,-26557,-18868,-26790,-18538,-27020,-18205,-27245,-17869,-27467,-17531,-27684,-17190,-27897,-16846,-28106,-16500,-28310,-16151,-28511,-15800,-28707,-15447,-28898,-15091,-29086,-14733,-29269,-14373,-29447,-14010,-29622,-13646,-29791,-13279,-29956,-12910,-30117,-12540,-30273,-12167,-30425,-11793,-30572,-11417,-30714,-11039,-30852,-10660,-30985,-10279,-31114,-9896,-31237,-9512,-31357,-9127,-31471,-8740,-31581,-8352,-31685,-7962,-31786,-7572,-31881,-7180,-31971,-6787,-32057,-6393,-32138,-5998,-32214,-5602,-32285,-5206,-32351,-4808,-32413,-4410,-32469,-4012,-32521,-3612,-32568,-3212,-32610,-2812,-32647,-2411,-32679,-2010,-32706,-1608,-32728,-1207,-32745,-805,-32758,-403,-32765
@@ -4864,8 +4585,6 @@ void dft4096(int16_t *x,int16_t *y,int scale)
   _m_empty();
 
 }
-
-
 
 void idft4096(int16_t *x,int16_t *y,int scale)
 {
@@ -5926,9 +5645,7 @@ static inline void dft12f(simd_q15_t *x0,
             y4,
             y8);
 
-
-
-  //  k2=1;
+//  k2=1;
   bfly3(tmp_dft12_ptr+3,
         tmp_dft12_ptr+4,
         tmp_dft12_ptr+5,
@@ -5938,9 +5655,7 @@ static inline void dft12f(simd_q15_t *x0,
         W1_12,
         W2_12);
 
-
-
-  //  k2=2;
+//  k2=2;
   bfly3(tmp_dft12_ptr+6,
         tmp_dft12_ptr+7,
         tmp_dft12_ptr+8,
@@ -5962,43 +5677,6 @@ static inline void dft12f(simd_q15_t *x0,
 
 }
 
-
-
-
-void dft12(int16_t *x,int16_t *y)
-{
-
-  simd_q15_t *x128 = (simd_q15_t *)x,*y128 = (simd_q15_t *)y;
-  dft12f(&x128[0],
-         &x128[1],
-         &x128[2],
-         &x128[3],
-         &x128[4],
-         &x128[5],
-         &x128[6],
-         &x128[7],
-         &x128[8],
-         &x128[9],
-         &x128[10],
-         &x128[11],
-         &y128[0],
-         &y128[1],
-         &y128[2],
-         &y128[3],
-         &y128[4],
-         &y128[5],
-         &y128[6],
-         &y128[7],
-         &y128[8],
-         &y128[9],
-         &y128[10],
-         &y128[11]);
-
-  _mm_empty();
-  _m_empty();
-
-}
-
 #ifdef __AVX2__
 
 static int16_t W1_12s_256[16]__attribute__((aligned(32))) = {28377,-16383,28377,-16383,28377,-16383,28377,-16383,28377,-16383,28377,-16383,28377,-16383,28377,-16383};
@@ -6012,8 +5690,6 @@ simd256_q15_t *W2_12_256=(simd256_q15_t *)W2_12s_256;
 simd256_q15_t *W3_12_256=(simd256_q15_t *)W3_12s_256;
 simd256_q15_t *W4_12_256=(simd256_q15_t *)W4_12s_256;
 simd256_q15_t *W6_12_256=(simd256_q15_t *)W6_12s_256;
-
-
 
 static inline void dft12f_simd256(simd256_q15_t *x0,
 				  simd256_q15_t *x1,
@@ -6040,149 +5716,6 @@ static inline void dft12f_simd256(simd256_q15_t *x0,
 				  simd256_q15_t *y10,
 				  simd256_q15_t *y11) __attribute__((always_inline));
 
-static inline void dft12f_simd256(simd256_q15_t *x0,
-				  simd256_q15_t *x1,
-				  simd256_q15_t *x2,
-				  simd256_q15_t *x3,
-				  simd256_q15_t *x4,
-				  simd256_q15_t *x5,
-				  simd256_q15_t *x6,
-				  simd256_q15_t *x7,
-				  simd256_q15_t *x8,
-				  simd256_q15_t *x9,
-				  simd256_q15_t *x10,
-				  simd256_q15_t *x11,
-				  simd256_q15_t *y0,
-				  simd256_q15_t *y1,
-				  simd256_q15_t *y2,
-				  simd256_q15_t *y3,
-				  simd256_q15_t *y4,
-				  simd256_q15_t *y5,
-				  simd256_q15_t *y6,
-				  simd256_q15_t *y7,
-				  simd256_q15_t *y8,
-				  simd256_q15_t *y9,
-				  simd256_q15_t *y10,
-				  simd256_q15_t *y11)
-{
-
-
-  simd256_q15_t tmp_dft12[12];
-
-  simd256_q15_t *tmp_dft12_ptr = &tmp_dft12[0];
-
-  // msg("dft12\n");
-
-  bfly4_tw1_256(x0,
-		x3,
-		x6,
-		x9,
-		tmp_dft12_ptr,
-		tmp_dft12_ptr+3,
-		tmp_dft12_ptr+6,
-		tmp_dft12_ptr+9);
-
-
-  bfly4_tw1_256(x1,
-		x4,
-		x7,
-		x10,
-		tmp_dft12_ptr+1,
-		tmp_dft12_ptr+4,
-		tmp_dft12_ptr+7,
-		tmp_dft12_ptr+10);
-  
-
-  bfly4_tw1_256(x2,
-		x5,
-		x8,
-		x11,
-		tmp_dft12_ptr+2,
-		tmp_dft12_ptr+5,
-		tmp_dft12_ptr+8,
-		tmp_dft12_ptr+11);
-  
-  //  k2=0;
-  bfly3_tw1_256(tmp_dft12_ptr,
-		tmp_dft12_ptr+1,
-		tmp_dft12_ptr+2,
-		y0,
-		y4,
-		y8);
-  
-  
-  
-  //  k2=1;
-  bfly3_256(tmp_dft12_ptr+3,
-	    tmp_dft12_ptr+4,
-	    tmp_dft12_ptr+5,
-	    y1,
-	    y5,
-	    y9,
-	    W1_12_256,
-	    W2_12_256);
-  
-  
-  
-  //  k2=2;
-  bfly3_256(tmp_dft12_ptr+6,
-	    tmp_dft12_ptr+7,
-	    tmp_dft12_ptr+8,
-	    y2,
-	    y6,
-	    y10,
-	    W2_12_256,
-	    W4_12_256);
-  
-  //  k2=3;
-  bfly3_256(tmp_dft12_ptr+9,
-	    tmp_dft12_ptr+10,
-	    tmp_dft12_ptr+11,
-	    y3,
-	    y7,
-	    y11,
-	    W3_12_256,
-	    W6_12_256);
-  
-}
-
-
-
-
-void dft12_simd256(int16_t *x,int16_t *y)
-{
-
-  simd256_q15_t *x256 = (simd256_q15_t *)x,*y256 = (simd256_q15_t *)y;
-  dft12f_simd256(&x256[0],
-		 &x256[1],
-		 &x256[2],
-		 &x256[3],
-		 &x256[4],
-		 &x256[5],
-		 &x256[6],
-		 &x256[7],
-		 &x256[8],
-		 &x256[9],
-		 &x256[10],
-		 &x256[11],
-		 &y256[0],
-		 &y256[1],
-		 &y256[2],
-		 &y256[3],
-		 &y256[4],
-		 &y256[5],
-		 &y256[6],
-		 &y256[7],
-		 &y256[8],
-		 &y256[9],
-		 &y256[10],
-		 &y256[11]);
-  
-  _mm_empty();
-  _m_empty();
-
-}
-
 #endif
 
 static int16_t tw24[88]__attribute__((aligned(32))) = {31650,-8480,31650,-8480,31650,-8480,31650,-8480,
@@ -6203,98 +5736,6 @@ static int16_t tw24[88]__attribute__((aligned(32))) = {31650,-8480,31650,-8480,3
 //static simd_q15_t ytmp128array3[300];
 //static simd_q15_t x2128array[300];
 
-void dft24(int16_t *x,int16_t *y,unsigned char scale_flag)
-{
-
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *tw128=(simd_q15_t *)&tw24[0];
-  simd_q15_t ytmp128[24];//=&ytmp128array[0];
-  int i,j,k;
-
-  //  msg("dft24\n");
-  dft12f(x128,
-         x128+2,
-         x128+4,
-         x128+6,
-         x128+8,
-         x128+10,
-         x128+12,
-         x128+14,
-         x128+16,
-         x128+18,
-         x128+20,
-         x128+22,
-         ytmp128,
-         ytmp128+2,
-         ytmp128+4,
-         ytmp128+6,
-         ytmp128+8,
-         ytmp128+10,
-         ytmp128+12,
-         ytmp128+14,
-         ytmp128+16,
-         ytmp128+18,
-         ytmp128+20,
-         ytmp128+22);
-  //  msg("dft24b\n");
-
-  dft12f(x128+1,
-         x128+3,
-         x128+5,
-         x128+7,
-         x128+9,
-         x128+11,
-         x128+13,
-         x128+15,
-         x128+17,
-         x128+19,
-         x128+21,
-         x128+23,
-         ytmp128+1,
-         ytmp128+3,
-         ytmp128+5,
-         ytmp128+7,
-         ytmp128+9,
-         ytmp128+11,
-         ytmp128+13,
-         ytmp128+15,
-         ytmp128+17,
-         ytmp128+19,
-         ytmp128+21,
-         ytmp128+23);
-
-  //  msg("dft24c\n");
-
-  bfly2_tw1(ytmp128,
-            ytmp128+1,
-            y128,
-            y128+12);
-
-  //  msg("dft24d\n");
-
-  for (i=2,j=1,k=0; i<24; i+=2,j++,k++) {
-
-    bfly2(ytmp128+i,
-          ytmp128+i+1,
-          y128+j,
-          y128+j+12,
-          tw128+k);
-    //    msg("dft24e\n");
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[1]);
-
-    for (i=0; i<24; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
 
 static int16_t twa36[88]__attribute__((aligned(32))) = {32269,-5689,32269,-5689,32269,-5689,32269,-5689,
                                                         30790,-11206,30790,-11206,30790,-11206,30790,-11206,
@@ -6481,162 +5922,6 @@ static int16_t twc48[88]__attribute__((aligned(32))) = {30272,-12539,30272,-1253
                                                         -12539,30272,-12539,30272,-12539,30272,-12539,30272
                                                        };
 
-void dft48(int16_t *x, int16_t *y,unsigned char scale_flag)
-{
-
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa48[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb48[0];
-  simd_q15_t *twc128=(simd_q15_t *)&twc48[0];
-  simd_q15_t ytmp128[48];//=&ytmp128array[0];
-  int i,j,k;
-
-
-  dft12f(x128,
-         x128+4,
-         x128+8,
-         x128+12,
-         x128+16,
-         x128+20,
-         x128+24,
-         x128+28,
-         x128+32,
-         x128+36,
-         x128+40,
-         x128+44,
-         ytmp128,
-         ytmp128+4,
-         ytmp128+8,
-         ytmp128+12,
-         ytmp128+16,
-         ytmp128+20,
-         ytmp128+24,
-         ytmp128+28,
-         ytmp128+32,
-         ytmp128+36,
-         ytmp128+40,
-         ytmp128+44);
-
-
-  dft12f(x128+1,
-         x128+5,
-         x128+9,
-         x128+13,
-         x128+17,
-         x128+21,
-         x128+25,
-         x128+29,
-         x128+33,
-         x128+37,
-         x128+41,
-         x128+45,
-         ytmp128+1,
-         ytmp128+5,
-         ytmp128+9,
-         ytmp128+13,
-         ytmp128+17,
-         ytmp128+21,
-         ytmp128+25,
-         ytmp128+29,
-         ytmp128+33,
-         ytmp128+37,
-         ytmp128+41,
-         ytmp128+45);
-
-
-  dft12f(x128+2,
-         x128+6,
-         x128+10,
-         x128+14,
-         x128+18,
-         x128+22,
-         x128+26,
-         x128+30,
-         x128+34,
-         x128+38,
-         x128+42,
-         x128+46,
-         ytmp128+2,
-         ytmp128+6,
-         ytmp128+10,
-         ytmp128+14,
-         ytmp128+18,
-         ytmp128+22,
-         ytmp128+26,
-         ytmp128+30,
-         ytmp128+34,
-         ytmp128+38,
-         ytmp128+42,
-         ytmp128+46);
-
-
-  dft12f(x128+3,
-         x128+7,
-         x128+11,
-         x128+15,
-         x128+19,
-         x128+23,
-         x128+27,
-         x128+31,
-         x128+35,
-         x128+39,
-         x128+43,
-         x128+47,
-         ytmp128+3,
-         ytmp128+7,
-         ytmp128+11,
-         ytmp128+15,
-         ytmp128+19,
-         ytmp128+23,
-         ytmp128+27,
-         ytmp128+31,
-         ytmp128+35,
-         ytmp128+39,
-         ytmp128+43,
-         ytmp128+47);
-
-
-
-  bfly4_tw1(ytmp128,
-            ytmp128+1,
-            ytmp128+2,
-            ytmp128+3,
-            y128,
-            y128+12,
-            y128+24,
-            y128+36);
-
-
-
-  for (i=4,j=1,k=0; i<48; i+=4,j++,k++) {
-
-    bfly4(ytmp128+i,
-          ytmp128+i+1,
-          ytmp128+i+2,
-          ytmp128+i+3,
-          y128+j,
-          y128+j+12,
-          y128+j+24,
-          y128+j+36,
-          twa128+k,
-          twb128+k,
-          twc128+k);
-
-  }
-
-  if (scale_flag == 1) {
-    norm128 = set1_int16(dft_norm_table[3]);
-
-    for (i=0; i<48; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
 
 static int16_t twa60[88]__attribute__((aligned(32))) = {32587,-3425,32587,-3425,32587,-3425,32587,-3425,
                                                         32050,-6812,32050,-6812,32050,-6812,32050,-6812,
@@ -6995,49 +6280,6 @@ static int16_t tw96[376]__attribute__((aligned(32))) = {32696,-2143,32696,-2143,
                                                         -32696,-2143,-32696,-2143,-32696,-2143,-32696,-2143
                                                        };
 
-void dft96(int16_t *x,int16_t *y,unsigned char scale_flag)
-{
-
-
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *tw128=(simd_q15_t *)&tw96[0];
-  simd_q15_t x2128[96];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[96];//=&ytmp128array2[0];
-
-
-  for (i=0,j=0; i<48; i++,j+=2) {
-    x2128[i]    = x128[j];
-    x2128[i+48] = x128[j+1];
-  }
-
-  dft48((int16_t *)x2128,(int16_t *)ytmp128,0);
-  dft48((int16_t *)(x2128+48),(int16_t *)(ytmp128+48),0);
-
-
-  bfly2_tw1(ytmp128,ytmp128+48,y128,y128+48);
-
-  for (i=1,j=0; i<48; i++,j++) {
-    bfly2(ytmp128+i,
-          ytmp128+48+i,
-          y128+i,
-          y128+48+i,
-          tw128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[6]);
-
-    for (i=0; i<96; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
 
 static int16_t twa108[280]__attribute__((aligned(32))) = {32711,-1905,32711,-1905,32711,-1905,32711,-1905,
                                                           32545,-3804,32545,-3804,32545,-3804,32545,-3804,
@@ -7113,55 +6355,6 @@ static int16_t twb108[280]__attribute__((aligned(32))) = {32545,-3804,32545,-380
                                                           -19567,26283,-19567,26283,-19567,26283,-19567,26283
                                                          };
 
-void dft108(int16_t *x,int16_t *y,unsigned char scale_flag)
-{
-
-
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa108[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb108[0];
-  simd_q15_t x2128[108];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[108];//=&ytmp128array2[0];
-
-
-  for (i=0,j=0; i<36; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+36] = x128[j+1];
-    x2128[i+72] = x128[j+2];
-  }
-
-  dft36((int16_t *)x2128,(int16_t *)ytmp128,0);
-  dft36((int16_t *)(x2128+36),(int16_t *)(ytmp128+36),0);
-  dft36((int16_t *)(x2128+72),(int16_t *)(ytmp128+72),0);
-
-  bfly3_tw1(ytmp128,ytmp128+36,ytmp128+72,y128,y128+36,y128+72);
-
-  for (i=1,j=0; i<36; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+36+i,
-          ytmp128+72+i,
-          y128+i,
-          y128+36+i,
-          y128+72+i,
-          twa128+j,
-          twb128+j);
-
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[7]);
-
-    for (i=0; i<108; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
 
 static int16_t tw120[472]__attribute__((aligned(32))) = {32722,-1714,32722,-1714,32722,-1714,32722,-1714,
                                                          32587,-3425,32587,-3425,32587,-3425,32587,-3425,
@@ -7366,54 +6559,6 @@ static int16_t twb144[376]__attribute__((aligned(32))) = {32642,-2855,32642,-285
                                                           -18794,26841,-18794,26841,-18794,26841,-18794,26841
                                                          };
 
-void dft144(int16_t *x,int16_t *y,unsigned char scale_flag)
-{
-
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa144[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb144[0];
-  simd_q15_t x2128[144];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[144];//=&ytmp128array2[0];
-
-
-
-  for (i=0,j=0; i<48; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+48] = x128[j+1];
-    x2128[i+96] = x128[j+2];
-  }
-
-  dft48((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft48((int16_t *)(x2128+48),(int16_t *)(ytmp128+48),1);
-  dft48((int16_t *)(x2128+96),(int16_t *)(ytmp128+96),1);
-
-  bfly3_tw1(ytmp128,ytmp128+48,ytmp128+96,y128,y128+48,y128+96);
-
-  for (i=1,j=0; i<48; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+48+i,
-          ytmp128+96+i,
-          y128+i,
-          y128+48+i,
-          y128+96+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[9]);
-
-    for (i=0; i<144; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
 
 static int16_t twa180[472]__attribute__((aligned(32))) = {32747,-1143,32747,-1143,32747,-1143,32747,-1143,
                                                           32687,-2285,32687,-2285,32687,-2285,32687,-2285,
@@ -7537,54 +6682,6 @@ static int16_t twb180[472]__attribute__((aligned(32))) = {32687,-2285,32687,-228
                                                           -18323,27165,-18323,27165,-18323,27165,-18323,27165
                                                          };
 
-void dft180(int16_t *x,int16_t *y,unsigned char scale_flag)
-{
-
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa180[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb180[0];
-  simd_q15_t x2128[180];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[180];//=&ytmp128array2[0];
-
-
-
-  for (i=0,j=0; i<60; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+60] = x128[j+1];
-    x2128[i+120] = x128[j+2];
-  }
-
-  dft60((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft60((int16_t *)(x2128+60),(int16_t *)(ytmp128+60),1);
-  dft60((int16_t *)(x2128+120),(int16_t *)(ytmp128+120),1);
-
-  bfly3_tw1(ytmp128,ytmp128+60,ytmp128+120,y128,y128+60,y128+120);
-
-  for (i=1,j=0; i<60; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+60+i,
-          ytmp128+120+i,
-          y128+i,
-          y128+60+i,
-          y128+120+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[10]);
-
-    for (i=0; i<180; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
 
 static int16_t twa192[376]__attribute__((aligned(32))) = {32749,-1072,32749,-1072,32749,-1072,32749,-1072,
                                                           32696,-2143,32696,-2143,32696,-2143,32696,-2143,
@@ -7733,60 +6830,6 @@ static int16_t twc192[376]__attribute__((aligned(32))) = {32609,-3211,32609,-321
                                                           -3211,32609,-3211,32609,-3211,32609,-3211,32609
                                                          };
 
-void dft192(int16_t *x,int16_t *y,unsigned char scale_flag)
-{
-
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa192[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb192[0];
-  simd_q15_t *twc128=(simd_q15_t *)&twc192[0];
-  simd_q15_t x2128[192];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[192];//=&ytmp128array2[0];
-
-
-
-  for (i=0,j=0; i<48; i++,j+=4) {
-    x2128[i]    = x128[j];
-    x2128[i+48] = x128[j+1];
-    x2128[i+96] = x128[j+2];
-    x2128[i+144] = x128[j+3];
-  }
-
-  dft48((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft48((int16_t *)(x2128+48),(int16_t *)(ytmp128+48),1);
-  dft48((int16_t *)(x2128+96),(int16_t *)(ytmp128+96),1);
-  dft48((int16_t *)(x2128+144),(int16_t *)(ytmp128+144),1);
-
-  bfly4_tw1(ytmp128,ytmp128+48,ytmp128+96,ytmp128+144,y128,y128+48,y128+96,y128+144);
-
-  for (i=1,j=0; i<48; i++,j++) {
-    bfly4(ytmp128+i,
-          ytmp128+48+i,
-          ytmp128+96+i,
-          ytmp128+144+i,
-          y128+i,
-          y128+48+i,
-          y128+96+i,
-          y128+144+i,
-          twa128+j,
-          twb128+j,
-          twc128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[11]);
-
-    for (i=0; i<192; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
 
 static int16_t twa216[568]__attribute__((aligned(32))) = {32753,-953,32753,-953,32753,-953,32753,-953,
                                                           32711,-1905,32711,-1905,32711,-1905,32711,-1905,
@@ -7934,54 +6977,6 @@ static int16_t twb216[568]__attribute__((aligned(32))) = {32711,-1905,32711,-190
                                                           -18005,27376,-18005,27376,-18005,27376,-18005,27376
                                                          };
 
-void dft216(int16_t *x,int16_t *y,unsigned char scale_flag)
-{
-
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa216[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb216[0];
-  simd_q15_t x2128[216];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[216];//=&ytmp128array3[0];
-
-
-
-  for (i=0,j=0; i<72; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+72] = x128[j+1];
-    x2128[i+144] = x128[j+2];
-  }
-
-  dft72((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft72((int16_t *)(x2128+72),(int16_t *)(ytmp128+72),1);
-  dft72((int16_t *)(x2128+144),(int16_t *)(ytmp128+144),1);
-
-  bfly3_tw1(ytmp128,ytmp128+72,ytmp128+144,y128,y128+72,y128+144);
-
-  for (i=1,j=0; i<72; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+72+i,
-          ytmp128+144+i,
-          y128+i,
-          y128+72+i,
-          y128+144+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[12]);
-
-    for (i=0; i<216; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
 
 static int16_t twa240[472]__attribute__((aligned(32))) = {32755,-857,32755,-857,32755,-857,32755,-857,
                                                           32722,-1714,32722,-1714,32722,-1714,32722,-1714,
@@ -8166,60 +7161,6 @@ static int16_t twc240[472]__attribute__((aligned(32))) = {32665,-2570,32665,-257
                                                           -2570,32665,-2570,32665,-2570,32665,-2570,32665
                                                          };
 
-void dft240(int16_t *x,int16_t *y,unsigned char scale_flag)
-{
-
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa240[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb240[0];
-  simd_q15_t *twc128=(simd_q15_t *)&twc240[0];
-  simd_q15_t x2128[240];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[240];//=&ytmp128array2[0];
-
-
-
-  for (i=0,j=0; i<60; i++,j+=4) {
-    x2128[i]    = x128[j];
-    x2128[i+60] = x128[j+1];
-    x2128[i+120] = x128[j+2];
-    x2128[i+180] = x128[j+3];
-  }
-
-  dft60((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft60((int16_t *)(x2128+60),(int16_t *)(ytmp128+60),1);
-  dft60((int16_t *)(x2128+120),(int16_t *)(ytmp128+120),1);
-  dft60((int16_t *)(x2128+180),(int16_t *)(ytmp128+180),1);
-
-  bfly4_tw1(ytmp128,ytmp128+60,ytmp128+120,ytmp128+180,y128,y128+60,y128+120,y128+180);
-
-  for (i=1,j=0; i<60; i++,j++) {
-    bfly4(ytmp128+i,
-          ytmp128+60+i,
-          ytmp128+120+i,
-          ytmp128+180+i,
-          y128+i,
-          y128+60+i,
-          y128+120+i,
-          y128+180+i,
-          twa128+j,
-          twb128+j,
-          twc128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[13]);
-
-    for (i=0; i<240; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:95)/288));
@@ -8427,54 +7368,6 @@ static int16_t twb288[760]__attribute__((aligned(32))) = {32735,-1429,32735,-142
                                                           -17605,27635,-17605,27635,-17605,27635,-17605,27635
                                                          };
 
-void dft288(int16_t *x,int16_t *y,unsigned char scale_flag)
-{
-
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa288[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb288[0];
-  simd_q15_t x2128[288];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[288];//=&ytmp128array3[0];
-
-
-
-  for (i=0,j=0; i<96; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+96] = x128[j+1];
-    x2128[i+192] = x128[j+2];
-  }
-
-  dft96((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft96((int16_t *)(x2128+96),(int16_t *)(ytmp128+96),1);
-  dft96((int16_t *)(x2128+192),(int16_t *)(ytmp128+192),1);
-
-  bfly3_tw1(ytmp128,ytmp128+96,ytmp128+192,y128,y128+96,y128+192);
-
-  for (i=1,j=0; i<96; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+96+i,
-          ytmp128+192+i,
-          y128+i,
-          y128+96+i,
-          y128+192+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[14]);
-
-    for (i=0; i<288; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
 
 static int16_t twa300[472]__attribute__((aligned(32))) = {32759,-686,32759,-686,32759,-686,32759,-686,
                                                           32738,-1372,32738,-1372,32738,-1372,32738,-1372,
@@ -8720,66 +7613,6 @@ static int16_t twd300[472]__attribute__((aligned(32))) = {32652,-2741,32652,-274
                                                           7482,31901,7482,31901,7482,31901,7482,31901
                                                          };
 
-void dft300(int16_t *x,int16_t *y,unsigned char scale_flag)
-{
-
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa300[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb300[0];
-  simd_q15_t *twc128=(simd_q15_t *)&twc300[0];
-  simd_q15_t *twd128=(simd_q15_t *)&twd300[0];
-  simd_q15_t x2128[300];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[300];//=&ytmp128array2[0];
-
-
-
-  for (i=0,j=0; i<60; i++,j+=5) {
-    x2128[i]    = x128[j];
-    x2128[i+60] = x128[j+1];
-    x2128[i+120] = x128[j+2];
-    x2128[i+180] = x128[j+3];
-    x2128[i+240] = x128[j+4];
-  }
-
-  dft60((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft60((int16_t *)(x2128+60),(int16_t *)(ytmp128+60),1);
-  dft60((int16_t *)(x2128+120),(int16_t *)(ytmp128+120),1);
-  dft60((int16_t *)(x2128+180),(int16_t *)(ytmp128+180),1);
-  dft60((int16_t *)(x2128+240),(int16_t *)(ytmp128+240),1);
-
-  bfly5_tw1(ytmp128,ytmp128+60,ytmp128+120,ytmp128+180,ytmp128+240,y128,y128+60,y128+120,y128+180,y128+240);
-
-  for (i=1,j=0; i<60; i++,j++) {
-    bfly5(ytmp128+i,
-          ytmp128+60+i,
-          ytmp128+120+i,
-          ytmp128+180+i,
-          ytmp128+240+i,
-          y128+i,
-          y128+60+i,
-          y128+120+i,
-          y128+180+i,
-          y128+240+i,
-          twa128+j,
-          twb128+j,
-          twc128+j,
-          twd128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[15]);
-
-    for (i=0; i<300; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:107)/324));
@@ -9022,53 +7855,6 @@ static int16_t twb324[107*2*4] = {32742,-1271,32742,-1271,32742,-1271,32742,-127
                                   -17472,27720,-17472,27720,-17472,27720,-17472,27720
                                  };
 
-void dft324(int16_t *x,int16_t *y,unsigned char scale_flag)  // 108 x 3
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa324[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb324[0];
-  simd_q15_t x2128[324];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[324];//=&ytmp128array3[0];
-
-
-
-  for (i=0,j=0; i<108; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+108] = x128[j+1];
-    x2128[i+216] = x128[j+2];
-  }
-
-  dft108((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft108((int16_t *)(x2128+108),(int16_t *)(ytmp128+108),1);
-  dft108((int16_t *)(x2128+216),(int16_t *)(ytmp128+216),1);
-
-  bfly3_tw1(ytmp128,ytmp128+108,ytmp128+216,y128,y128+108,y128+216);
-
-  for (i=1,j=0; i<108; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+108+i,
-          ytmp128+216+i,
-          y128+i,
-          y128+108+i,
-          y128+216+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[14]);
-
-    for (i=0; i<324; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:119)/360));
@@ -9334,55 +8120,6 @@ static int16_t twb360[119*2*4] = {32747,-1144,32747,-1144,32747,-1144,32747,-114
                                   -18324,27165,-18324,27165,-18324,27165,-18324,27165,
                                   -17364,27787,-17364,27787,-17364,27787,-17364,27787
                                  };
-
-
-void dft360(int16_t *x,int16_t *y,unsigned char scale_flag)  // 120 x 3
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa360[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb360[0];
-  simd_q15_t x2128[360];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[360];//=&ytmp128array3[0];
-
-
-
-  for (i=0,j=0; i<120; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+120] = x128[j+1];
-    x2128[i+240] = x128[j+2];
-  }
-
-  dft120((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft120((int16_t *)(x2128+120),(int16_t *)(ytmp128+120),1);
-  dft120((int16_t *)(x2128+240),(int16_t *)(ytmp128+240),1);
-
-  bfly3_tw1(ytmp128,ytmp128+120,ytmp128+240,y128,y128+120,y128+240);
-
-  for (i=1,j=0; i<120; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+120+i,
-          ytmp128+240+i,
-          y128+i,
-          y128+120+i,
-          y128+240+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[14]);
-
-    for (i=0; i<360; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:95)/384));
@@ -9708,59 +8445,6 @@ static int16_t twc384[95*2*4] = {32727,-1608,32727,-1608,32727,-1608,32727,-1608
                                  -1608,32727,-1608,32727,-1608,32727,-1608,32727
                                 };
 
-void dft384(int16_t *x,int16_t *y,unsigned char scale_flag)  // 96 x 4
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa384[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb384[0];
-  simd_q15_t *twc128=(simd_q15_t *)&twc384[0];
-  simd_q15_t x2128[384];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[384];//=&ytmp128array2[0];
-
-
-
-  for (i=0,j=0; i<96; i++,j+=4) {
-    x2128[i]    = x128[j];
-    x2128[i+96] = x128[j+1];
-    x2128[i+192] = x128[j+2];
-    x2128[i+288] = x128[j+3];
-  }
-
-  dft96((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft96((int16_t *)(x2128+96),(int16_t *)(ytmp128+96),1);
-  dft96((int16_t *)(x2128+192),(int16_t *)(ytmp128+192),1);
-  dft96((int16_t *)(x2128+288),(int16_t *)(ytmp128+288),1);
-
-  bfly4_tw1(ytmp128,ytmp128+96,ytmp128+192,ytmp128+288,y128,y128+96,y128+192,y128+288);
-
-  for (i=1,j=0; i<96; i++,j++) {
-    bfly4(ytmp128+i,
-          ytmp128+96+i,
-          ytmp128+192+i,
-          ytmp128+288+i,
-          y128+i,
-          y128+96+i,
-          y128+192+i,
-          y128+288+i,
-          twa128+j,
-          twb128+j,
-          twc128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(16384);//dft_norm_table[13]);
-
-    for (i=0; i<384; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:107)/432));
@@ -10123,58 +8807,6 @@ static int16_t twc432[107*2*4] = {32735,-1430,32735,-1430,32735,-1430,32735,-143
                                  };
 
 
-void dft432(int16_t *x,int16_t *y,unsigned char scale_flag)  // 108 x 4
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa432[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb432[0];
-  simd_q15_t *twc128=(simd_q15_t *)&twc432[0];
-  simd_q15_t x2128[432];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[432];//=&ytmp128array2[0];
-
-
-  for (i=0,j=0; i<108; i++,j+=4) {
-    x2128[i]    = x128[j];
-    x2128[i+108] = x128[j+1];
-    x2128[i+216] = x128[j+2];
-    x2128[i+324] = x128[j+3];
-  }
-
-  dft108((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft108((int16_t *)(x2128+108),(int16_t *)(ytmp128+108),1);
-  dft108((int16_t *)(x2128+216),(int16_t *)(ytmp128+216),1);
-  dft108((int16_t *)(x2128+324),(int16_t *)(ytmp128+324),1);
-
-  bfly4_tw1(ytmp128,ytmp128+108,ytmp128+216,ytmp128+324,y128,y128+108,y128+216,y128+324);
-
-  for (i=1,j=0; i<108; i++,j++) {
-    bfly4(ytmp128+i,
-          ytmp128+108+i,
-          ytmp128+216+i,
-          ytmp128+324+i,
-          y128+i,
-          y128+108+i,
-          y128+216+i,
-          y128+324+i,
-          twa128+j,
-          twb128+j,
-          twc128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(16384);//dft_norm_table[13]);
-
-    for (i=0; i<432; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
 /*
 Twiddles generated with
 
@@ -10572,59 +9204,6 @@ static int16_t twc480[119*2*4] = {32741,-1287,32741,-1287,32741,-1287,32741,-128
                                   -1287,32741,-1287,32741,-1287,32741,-1287,32741
                                  };
 
-void dft480(int16_t *x,int16_t *y,unsigned char scale_flag)  // 120 x 4
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa480[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb480[0];
-  simd_q15_t *twc128=(simd_q15_t *)&twc480[0];
-  simd_q15_t x2128[480];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[480];//=&ytmp128array2[0];
-
-
-
-  for (i=0,j=0; i<120; i++,j+=4) {
-    x2128[i]    = x128[j];
-    x2128[i+120] = x128[j+1];
-    x2128[i+240] = x128[j+2];
-    x2128[i+360] = x128[j+3];
-  }
-
-  dft120((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft120((int16_t *)(x2128+120),(int16_t *)(ytmp128+120),1);
-  dft120((int16_t *)(x2128+240),(int16_t *)(ytmp128+240),1);
-  dft120((int16_t *)(x2128+360),(int16_t *)(ytmp128+360),1);
-
-  bfly4_tw1(ytmp128,ytmp128+120,ytmp128+240,ytmp128+360,y128,y128+120,y128+240,y128+360);
-
-  for (i=1,j=0; i<120; i++,j++) {
-    bfly4(ytmp128+i,
-          ytmp128+120+i,
-          ytmp128+240+i,
-          ytmp128+360+i,
-          y128+i,
-          y128+120+i,
-          y128+240+i,
-          y128+360+i,
-          twa128+j,
-          twb128+j,
-          twc128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(16384);//dft_norm_table[13]);
-
-    for (i=0; i<480; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
 
 /*
 Twiddles generated with
@@ -11013,53 +9592,6 @@ static int16_t twb540[179*2*4] = {32758,-763,32758,-763,32758,-763,32758,-763,
                                   -17040,27988,-17040,27988,-17040,27988,-17040,27988
                                  };
 
-void dft540(int16_t *x,int16_t *y,unsigned char scale_flag)  // 180 x 3
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa540[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb540[0];
-  simd_q15_t x2128[540];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[540];//=&ytmp128array3[0];
-
-
-
-  for (i=0,j=0; i<180; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+180] = x128[j+1];
-    x2128[i+360] = x128[j+2];
-  }
-
-  dft180((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft180((int16_t *)(x2128+180),(int16_t *)(ytmp128+180),1);
-  dft180((int16_t *)(x2128+360),(int16_t *)(ytmp128+360),1);
-
-  bfly3_tw1(ytmp128,ytmp128+180,ytmp128+360,y128,y128+180,y128+360);
-
-  for (i=1,j=0; i<180; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+180+i,
-          ytmp128+360+i,
-          y128+i,
-          y128+180+i,
-          y128+360+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[14]);
-
-    for (i=0; i<540; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
 
 /*
 Twiddles generated with
@@ -11472,53 +10004,6 @@ static int16_t twb576[191*2*4] = {32759,-715,32759,-715,32759,-715,32759,-715,
                                   -16999,28012,-16999,28012,-16999,28012,-16999,28012
                                  };
 
-void dft576(int16_t *x,int16_t *y,unsigned char scale_flag)  // 192 x 3
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa576[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb576[0];
-  simd_q15_t x2128[576];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[576];//=&ytmp128array3[0];
-
-
-
-  for (i=0,j=0; i<192; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+192] = x128[j+1];
-    x2128[i+384] = x128[j+2];
-  }
-
-
-  dft192((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft192((int16_t *)(x2128+192),(int16_t *)(ytmp128+192),1);
-  dft192((int16_t *)(x2128+384),(int16_t *)(ytmp128+384),1);
-
-  bfly3_tw1(ytmp128,ytmp128+192,ytmp128+384,y128,y128+192,y128+384);
-
-  for (i=1,j=0; i<192; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+192+i,
-          ytmp128+384+i,
-          y128+i,
-          y128+192+i,
-          y128+384+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[14]);
-
-    for (i=0; i<576; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-};
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:299)/600));
@@ -11834,48 +10319,6 @@ static int16_t twa600[299*2*4] = {32765,-344,32765,-344,32765,-344,32765,-344,
                                   -32760,-687,-32760,-687,-32760,-687,-32760,-687,
                                   -32766,-344,-32766,-344,-32766,-344,-32766,-344
                                  };
-
-void dft600(int16_t *x,int16_t *y,unsigned char scale_flag)  // 300 x 2
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *tw128=(simd_q15_t *)&twa600[0];
-  simd_q15_t x2128[600];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[600];//=&ytmp128array2[0];
-
-
-  for (i=0,j=0; i<300; i++,j+=2) {
-    x2128[i]    = x128[j];
-    x2128[i+300] = x128[j+1];
-  }
-
-  dft300((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft300((int16_t *)(x2128+300),(int16_t *)(ytmp128+300),1);
-
-
-  bfly2_tw1(ytmp128,ytmp128+300,y128,y128+300);
-
-  for (i=1,j=0; i<300; i++,j++) {
-    bfly2(ytmp128+i,
-          ytmp128+300+i,
-          y128+i,
-          y128+300+i,
-          tw128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(ONE_OVER_SQRT2_Q15);
-
-    for (i=0; i<600; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-};
-
 
 /*
 Twiddles generated with
@@ -12335,55 +10778,6 @@ static int16_t twb648[215*2*4] = {32760,-636,32760,-636,32760,-636,32760,-636,
                                   -17472,27720,-17472,27720,-17472,27720,-17472,27720,
                                   -16931,28054,-16931,28054,-16931,28054,-16931,28054
                                  };
-
-void dft648(int16_t *x,int16_t *y,unsigned char scale_flag)  // 216 x 3
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa648[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb648[0];
-  simd_q15_t x2128[648];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[648];//=&ytmp128array3[0];
-
-
-
-  for (i=0,j=0; i<216; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+216] = x128[j+1];
-    x2128[i+432] = x128[j+2];
-  }
-
-  dft216((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft216((int16_t *)(x2128+216),(int16_t *)(ytmp128+216),1);
-  dft216((int16_t *)(x2128+432),(int16_t *)(ytmp128+432),1);
-
-  bfly3_tw1(ytmp128,ytmp128+216,ytmp128+432,y128,y128+216,y128+432);
-
-  for (i=1,j=0; i<216; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+216+i,
-          ytmp128+432+i,
-          y128+i,
-          y128+216+i,
-          y128+432+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[14]);
-
-    for (i=0; i<648; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
-
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:179)/720));
@@ -12963,59 +11357,6 @@ static int16_t twc720[179*2*4] = {32755,-858,32755,-858,32755,-858,32755,-858,
                                   -858,32755,-858,32755,-858,32755,-858,32755
                                  };
 
-void dft720(int16_t *x,int16_t *y,unsigned char scale_flag)  // 180 x 4
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa720[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb720[0];
-  simd_q15_t *twc128=(simd_q15_t *)&twc720[0];
-  simd_q15_t x2128[720];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[720];//=&ytmp128array2[0];
-
-
-
-  for (i=0,j=0; i<180; i++,j+=4) {
-    x2128[i]    = x128[j];
-    x2128[i+180] = x128[j+1];
-    x2128[i+360] = x128[j+2];
-    x2128[i+540] = x128[j+3];
-  }
-
-  dft180((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft180((int16_t *)(x2128+180),(int16_t *)(ytmp128+180),1);
-  dft180((int16_t *)(x2128+360),(int16_t *)(ytmp128+360),1);
-  dft180((int16_t *)(x2128+540),(int16_t *)(ytmp128+540),1);
-
-  bfly4_tw1(ytmp128,ytmp128+180,ytmp128+360,ytmp128+540,y128,y128+180,y128+360,y128+540);
-
-  for (i=1,j=0; i<180; i++,j++) {
-    bfly4(ytmp128+i,
-          ytmp128+180+i,
-          ytmp128+360+i,
-          ytmp128+540+i,
-          y128+i,
-          y128+180+i,
-          y128+360+i,
-          y128+540+i,
-          twa128+j,
-          twb128+j,
-          twc128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(16384);//dft_norm_table[13]);
-
-    for (i=0; i<720; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:287)/864));
@@ -13618,53 +11959,6 @@ static int16_t twb864[287*2*4] = {32763,-477,32763,-477,32763,-477,32763,-477,
                                   -16795,28135,-16795,28135,-16795,28135,-16795,28135
                                  };
 
-void dft864(int16_t *x,int16_t *y,unsigned char scale_flag)  // 288 x 3
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa864[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb864[0];
-  simd_q15_t x2128[864];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[864];//=&ytmp128array3[0];
-
-
-
-  for (i=0,j=0; i<288; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+288] = x128[j+1];
-    x2128[i+576] = x128[j+2];
-  }
-
-  dft288((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft288((int16_t *)(x2128+288),(int16_t *)(ytmp128+288),1);
-  dft288((int16_t *)(x2128+576),(int16_t *)(ytmp128+576),1);
-
-  bfly3_tw1(ytmp128,ytmp128+288,ytmp128+576,y128,y128+288,y128+576);
-
-  for (i=1,j=0; i<288; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+288+i,
-          ytmp128+576+i,
-          y128+i,
-          y128+288+i,
-          y128+576+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[14]);
-
-    for (i=0; i<864; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:299)/900));
@@ -14290,55 +12584,6 @@ static int16_t twb900[299*2*4] = {32763,-458,32763,-458,32763,-458,32763,-458,
                                   -17170,27908,-17170,27908,-17170,27908,-17170,27908,
                                   -16779,28145,-16779,28145,-16779,28145,-16779,28145
                                  };
-
-void dft900(int16_t *x,int16_t *y,unsigned char scale_flag)  // 300 x 3
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa900[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb900[0];
-  simd_q15_t x2128[900];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[900];//=&ytmp128array3[0];
-
-
-
-  for (i=0,j=0; i<300; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+300] = x128[j+1];
-    x2128[i+600] = x128[j+2];
-  }
-
-  dft300((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft300((int16_t *)(x2128+300),(int16_t *)(ytmp128+300),1);
-  dft300((int16_t *)(x2128+600),(int16_t *)(ytmp128+600),1);
-
-  bfly3_tw1(ytmp128,ytmp128+300,ytmp128+600,y128,y128+300,y128+600);
-
-  for (i=1,j=0; i<300; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+300+i,
-          ytmp128+600+i,
-          y128+i,
-          y128+300+i,
-          y128+600+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[14]);
-
-    for (i=0; i<900; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
-
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:239)/960));
@@ -15097,59 +13342,6 @@ static int16_t twc960[239*2*4] = {32760,-644,32760,-644,32760,-644,32760,-644,
                                   -644,32760,-644,32760,-644,32760,-644,32760
                                  };
 
-void dft960(int16_t *x,int16_t *y,unsigned char scale_flag)  // 240 x 4
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa960[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb960[0];
-  simd_q15_t *twc128=(simd_q15_t *)&twc960[0];
-  simd_q15_t x2128[960];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[960];//=&ytmp128array2[0];
-
-
-
-  for (i=0,j=0; i<240; i++,j+=4) {
-    x2128[i]    = x128[j];
-    x2128[i+240] = x128[j+1];
-    x2128[i+480] = x128[j+2];
-    x2128[i+720] = x128[j+3];
-  }
-
-  dft240((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft240((int16_t *)(x2128+240),(int16_t *)(ytmp128+240),1);
-  dft240((int16_t *)(x2128+480),(int16_t *)(ytmp128+480),1);
-  dft240((int16_t *)(x2128+720),(int16_t *)(ytmp128+720),1);
-
-  bfly4_tw1(ytmp128,ytmp128+240,ytmp128+480,ytmp128+720,y128,y128+240,y128+480,y128+720);
-
-  for (i=1,j=0; i<240; i++,j++) {
-    bfly4(ytmp128+i,
-          ytmp128+240+i,
-          ytmp128+480+i,
-          ytmp128+720+i,
-          y128+i,
-          y128+240+i,
-          y128+480+i,
-          y128+720+i,
-          twa128+j,
-          twb128+j,
-          twc128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(16384);//dft_norm_table[13]);
-
-    for (i=0; i<960; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:323)/972));
@@ -15824,53 +14016,6 @@ static int16_t twb972[323*2*4] = {32764,-424,32764,-424,32764,-424,32764,-424,
                                   -16749,28162,-16749,28162,-16749,28162,-16749,28162
                                  };
 
-void dft972(int16_t *x,int16_t *y,unsigned char scale_flag)  // 324 x 3
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa972[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb972[0];
-  simd_q15_t x2128[972];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[972];//=&ytmp128array3[0];
-
-
-
-  for (i=0,j=0; i<324; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+324] = x128[j+1];
-    x2128[i+648] = x128[j+2];
-  }
-
-  dft324((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft324((int16_t *)(x2128+324),(int16_t *)(ytmp128+324),1);
-  dft324((int16_t *)(x2128+648),(int16_t *)(ytmp128+648),1);
-
-  bfly3_tw1(ytmp128,ytmp128+324,ytmp128+648,y128,y128+324,y128+648);
-
-  for (i=1,j=0; i<324; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+324+i,
-          ytmp128+648+i,
-          y128+i,
-          y128+324+i,
-          y128+648+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[14]);
-
-    for (i=0; i<972; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:359)/1080));
@@ -16617,53 +14762,6 @@ static int16_t twb1080[359*2*4] = {32764,-382,32764,-382,32764,-382,32764,-382,
                                    -16713,28184,-16713,28184,-16713,28184,-16713,28184
                                   };
 
-void dft1080(int16_t *x,int16_t *y,unsigned char scale_flag)  // 360 x 3
-{
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa1080[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb1080[0];
-  simd_q15_t x2128[1080];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[1080];//=&ytmp128array3[0];
-
-
-
-  for (i=0,j=0; i<360; i++,j+=3) {
-    x2128[i]    = x128[j];
-    x2128[i+360] = x128[j+1];
-    x2128[i+720] = x128[j+2];
-  }
-
-  dft360((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft360((int16_t *)(x2128+360),(int16_t *)(ytmp128+360),1);
-  dft360((int16_t *)(x2128+720),(int16_t *)(ytmp128+720),1);
-
-  bfly3_tw1(ytmp128,ytmp128+360,ytmp128+720,y128,y128+360,y128+720);
-
-  for (i=1,j=0; i<360; i++,j++) {
-    bfly3(ytmp128+i,
-          ytmp128+360+i,
-          ytmp128+720+i,
-          y128+i,
-          y128+360+i,
-          y128+720+i,
-          twa128+j,
-          twb128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(dft_norm_table[14]);
-
-    for (i=0; i<1080; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-};
 
 /* Twiddles generated with
 twa = floor(32767*exp(-sqrt(-1)*2*pi*(1:287)/1152));
@@ -17566,59 +15664,6 @@ static int16_t twc1152[287*2*4] = {32762,-537,32762,-537,32762,-537,32762,-537,
                                    -537,32762,-537,32762,-537,32762,-537,32762
                                   };
 
-void dft1152(int16_t *x,int16_t *y,unsigned char scale_flag)  // 288 x 4
-{
-
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa1152[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb1152[0];
-  simd_q15_t *twc128=(simd_q15_t *)&twc1152[0];
-  simd_q15_t x2128[1152];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[1152];//=&ytmp128array2[0];
-
-
-
-  for (i=0,j=0; i<288; i++,j+=4) {
-    x2128[i]    = x128[j];
-    x2128[i+288] = x128[j+1];
-    x2128[i+576] = x128[j+2];
-    x2128[i+864] = x128[j+3];
-  }
-
-  dft288((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft288((int16_t *)(x2128+288),(int16_t *)(ytmp128+288),1);
-  dft288((int16_t *)(x2128+576),(int16_t *)(ytmp128+576),1);
-  dft288((int16_t *)(x2128+864),(int16_t *)(ytmp128+864),1);
-
-  bfly4_tw1(ytmp128,ytmp128+288,ytmp128+576,ytmp128+864,y128,y128+288,y128+576,y128+864);
-
-  for (i=1,j=0; i<288; i++,j++) {
-    bfly4(ytmp128+i,
-          ytmp128+288+i,
-          ytmp128+576+i,
-          ytmp128+864+i,
-          y128+i,
-          y128+288+i,
-          y128+576+i,
-          y128+864+i,
-          twa128+j,
-          twb128+j,
-          twc128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(16384);//dft_norm_table[13]);
-
-    for (i=0; i<1152; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-};
 
 int16_t twa1200[4784] = { 32766,-172,32766,-172,32766,-172,32766,-172,
                           32765,-344,32765,-344,32765,-344,32765,-344,
@@ -18523,62 +16568,6 @@ int16_t twc1200[4784] = { 32762,-515,32762,-515,32762,-515,32762,-515,
                           -515,32762,-515,32762,-515,32762,-515,32762
                         };
 
-
-void dft1200(int16_t *x,int16_t *y,unsigned char scale_flag)
-{
-
-  int i,j;
-  simd_q15_t *x128=(simd_q15_t *)x;
-  simd_q15_t *y128=(simd_q15_t *)y;
-  simd_q15_t *twa128=(simd_q15_t *)&twa1200[0];
-  simd_q15_t *twb128=(simd_q15_t *)&twb1200[0];
-  simd_q15_t *twc128=(simd_q15_t *)&twc1200[0];
-  simd_q15_t x2128[1200];// = (simd_q15_t *)&x2128array[0];
-  simd_q15_t ytmp128[1200];//=&ytmp128array2[0];
-
-
-
-  for (i=0,j=0; i<300; i++,j+=4) {
-    x2128[i]    = x128[j];
-    x2128[i+300] = x128[j+1];
-    x2128[i+600] = x128[j+2];
-    x2128[i+900] = x128[j+3];
-  }
-
-  dft300((int16_t *)x2128,(int16_t *)ytmp128,1);
-  dft300((int16_t *)(x2128+300),(int16_t *)(ytmp128+300),1);
-  dft300((int16_t *)(x2128+600),(int16_t *)(ytmp128+600),1);
-  dft300((int16_t *)(x2128+900),(int16_t *)(ytmp128+900),1);
-
-  bfly4_tw1(ytmp128,ytmp128+300,ytmp128+600,ytmp128+900,y128,y128+300,y128+600,y128+900);
-
-  for (i=1,j=0; i<300; i++,j++) {
-    bfly4(ytmp128+i,
-          ytmp128+300+i,
-          ytmp128+600+i,
-          ytmp128+900+i,
-          y128+i,
-          y128+300+i,
-          y128+600+i,
-          y128+900+i,
-          twa128+j,
-          twb128+j,
-          twc128+j);
-  }
-
-  if (scale_flag==1) {
-    norm128 = set1_int16(16384);//dft_norm_table[13]);
-    for (i=0; i<1200; i++) {
-      y128[i] = mulhi_int16(y128[i],norm128);
-    }
-  }
-
-  _mm_empty();
-  _m_empty();
-
-}
-
-
 #ifdef MR_MAIN
 #include <string.h>
 #include <stdio.h>
@@ -18978,10 +16967,7 @@ int main(int argc, char**argv)
     print_shorts256("",((int16_t *)y)+(i*16));
   printf("\n");
 
-  
-
-
-  idft64((int16_t *)x,(int16_t *)y,1);
+idft64((int16_t *)x,(int16_t *)y,1);
   idft64((int16_t *)x,(int16_t *)y,1);
   idft64((int16_t *)x,(int16_t *)y,1);
   reset_meas(&ts);

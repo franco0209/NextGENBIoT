@@ -30,89 +30,6 @@
 //extern unsigned int lte_gold_table[3][20][2][14];
 //#define DEBUG_DL_CELL_SPEC
 
-
-
-//Calibration
-int lte_dl_cell_spec_SS(PHY_VARS_eNB *eNB,
-                        int32_t *output,
-                        short amp,
-                        unsigned char Ns,
-                        unsigned char l,//nb of sym per slot
-                        unsigned char p)  //nb of antennas
-{
-
-  unsigned char nu,mprime,mprime_dword,mprime_qpsk_symb,m;
-  unsigned short k,a;
-  int32_t qpsk[4];
-
-  a = (amp*ONE_OVER_SQRT2_Q15)>>15;
-  ((short *)&qpsk[0])[0] = a;
-  ((short *)&qpsk[0])[1] = a;
-  ((short *)&qpsk[1])[0] = -a;
-  ((short *)&qpsk[1])[1] = a;
-  ((short *)&qpsk[2])[0] = a;
-  ((short *)&qpsk[2])[1] = -a;
-  ((short *)&qpsk[3])[0] = -a;
-  ((short *)&qpsk[3])[1] = -a;
-
-
-  if ((p==0) && (l==0) )
-    nu = 0;
-  else if ((p==0) && (l>0))
-    nu = 3;
-  else if ((p==1) && (l==0))
-    nu = 3;
-  else if ((p==1) && (l>0))
-    nu = 0;
-  else {
-    printf("lte_dl_cell_spec: p %d, l %d -> ERROR\n",p,l);
-    return(-1);
-  }
-
-  mprime = 110 - eNB->frame_parms.N_RB_DL;
-
-  k = (nu + eNB->frame_parms.nushift);
-
-  if (k > 6)//b
-    k -=6;//b
-
-  k+=eNB->frame_parms.first_carrier_offset;
-
-  for (m=0; m<eNB->frame_parms.N_RB_DL<<1; m++) { // loop over pilots in one slot/symbol, 2*N_RB_DL pilots
-
-    mprime_dword     = mprime>>4;
-    mprime_qpsk_symb = mprime&0xf;
-
-    // this is r_mprime from 3GPP 36-211 6.10.1.2
-    output[k] = qpsk[(eNB->lte_gold_table[Ns][l][mprime_dword]>>(2*mprime_qpsk_symb))&3];
-    //output[k] = (lte_gold_table[eNB_offset][Ns][l][mprime_dword]>>(2*mprime_qpsk_symb))&3;
-#ifdef DEBUG_DL_CELL_SPEC
-    printf("Ns %d, l %d, m %d,mprime_dword %d, mprime_qpsk_symbol %d\n",
-              Ns,l,m,mprime_dword,mprime_qpsk_symb);
-    printf("index = %d (k %d)\n",(eNB->lte_gold_table[Ns][l][mprime_dword]>>(2*mprime_qpsk_symb))&3,k);
-#endif
-
-    mprime++;
-#ifdef DEBUG_DL_CELL_SPEC
-
-    if (m<4)
-      printf("Ns %d, l %d output[%d] = (%d,%d)\n",Ns,l,k,((short *)&output[k])[0],((short *)&output[k])[1]);
-
-#endif
-    k+=6;//b
-
-    if (k >= eNB->frame_parms.ofdm_symbol_size) {
-      k++;  // skip DC carrier
-      k-=eNB->frame_parms.ofdm_symbol_size;
-    }
-
-    //    printf("** k %d\n",k);
-  }
-
-  return(0);
-}
-
-
 int lte_dl_cell_spec(PHY_VARS_eNB *eNB,
                      int32_t *output,
                      short amp,
@@ -254,8 +171,6 @@ int lte_dl_cell_spec_rx(PHY_VARS_UE *ue,
 
 
 #ifdef LTE_DL_CELL_SPEC_MAIN
-
-
 
 //extern int write_output(const char *,const char *,void *,int,int,char);
 // flag change eren

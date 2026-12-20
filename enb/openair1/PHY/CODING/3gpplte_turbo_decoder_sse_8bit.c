@@ -72,13 +72,7 @@
             a==-1?-1:a*2+1, \
             a==-1?-1:a*2);
 
-
-
-
-
 //#define DEBUG_LOGMAP
-
-
 
 typedef int8_t llr_t; // internal decoder LLR data is 8-bit fixed
 typedef int8_t channel_t;
@@ -826,22 +820,9 @@ void compute_ext8(llr_t* alpha,llr_t* beta,llr_t* m_11,llr_t* m_10,llr_t* ext, l
 
 }
 
-
-
 //int pi2[n],pi3[n+8],pi5[n+8],pi4[n+8],pi6[n+8],
 int *pi2tab8[188],*pi5tab8[188],*pi4tab8[188],*pi6tab8[188];
 
-void free_td8(void)
-{
-  int ind;
-
-  for (ind=0; ind<188; ind++) {
-    free(pi2tab8[ind]);
-    free(pi5tab8[ind]);
-    free(pi4tab8[ind]);
-    free(pi6tab8[ind]);
-  }
-}
 
 void init_td8()
 {
@@ -1385,9 +1366,7 @@ unsigned char phy_threegpplte_turbo_decoder8(short *y,
 
     log_map8(systematic2,yparity2,m11,m10,alpha,beta,ext2,n2,1,F,offset8_flag,alpha_stats,beta_stats,gamma_stats,ext_stats);
 
-
-
-    pi5_p=pi5tab8[iind];
+pi5_p=pi5tab8[iind];
     uint16_t decoded_bytes_interl[6144/16] __attribute__((aligned(16)));
 
     if ((n2&0x7f) == 0) {  // n2 is a multiple of 128 bits

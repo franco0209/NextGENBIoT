@@ -193,79 +193,6 @@ void tarmaSetupOpenarenaDownlink(tarmaStream_t *stream)
 }
 
 /*
- this function prints the actual history of a random process
- input:   - random process
- output:
- */
-void tarmaPrintProc(tarmaProcess_t *proc)
-{
-  char prefix[]="OTG TARMA DEBUG: ";
-  int cntma, cntar;
-
-  printf("%s tarmaPrintProc(%p) called\n", prefix, proc);
-  printf("%s     ma history:\n",prefix);
-
-  for(cntma=0; cntma<TARMA_NUM_MA_MAX; cntma++) {
-    printf("%s       ma[%d]: %f\n",prefix,cntma,proc->maHist[cntma]);
-  }
-
-  printf("%s     ar history:\n",prefix);
-
-  for(cntar=0; cntar<TARMA_NUM_AR_MAX; cntar++) {
-    printf("%s       ar[%d]: %f\n",prefix,cntar,proc->arHist[cntar]);
-  }
-}
-
-/*
- this function prints the fixed (weigths) parameters of the input stream
- input:   - stream to be printed
- output:
- */
-void tarmaPrintStreamInit(tarmaStream_t *stream)
-{
-  char prefix[]="OTG TARMA DEBUG: ";
-  tarmaProcess_t *proc;
-  int cntvar, cntp, cntma, cntar, cntpy;
-
-  printf("%s tarmaPrintStreamInit(%p) called\n", prefix, stream);
-
-  for(cntvar=0; cntvar<2; cntvar++) {
-    if(cntvar==0) {
-      proc=&(stream->tarma_idt);
-      printf("%s     variable: idt\n",prefix);
-    } else {
-      proc=&(stream->tarma_size);
-      printf("%s     variable: size\n",prefix);
-    }
-
-    printf("%s       input processes\n",prefix);
-
-    for(cntp=0; cntp<TARMA_NUM_PROCESSES; cntp++) {
-      printf("%s         w_pr[%d]: %f\n",prefix,cntp,proc->inputWeight[cntp]);
-    }
-
-    printf("%s       moving average weights\n",prefix);
-
-    for(cntma=0; cntma<TARMA_NUM_MA_MAX; cntma++) {
-      printf("%s         w_ma[%d]: %f\n",prefix,cntma,proc->maWeight[cntma]);
-    }
-
-    printf("%s       auto-regressive weights\n",prefix);
-
-    for(cntar=0; cntar<TARMA_NUM_AR_MAX; cntar++) {
-      printf("%s         w_ar[%d]: %f\n",prefix,cntar,proc->arWeight[cntar]);
-    }
-
-    printf("%s       polynomial factors\n",prefix);
-
-    for(cntpy=0; cntpy<TARMA_NUM_POLY_MAX; cntpy++) {
-      printf("%s         w_py[%d]: %f\n",prefix,cntpy,proc->polyWeight[cntpy]);
-    }
-  }
-}
-
-
-/*
  everything about video modeling which is an extended version of tarma modeling
  */
 
@@ -480,10 +407,6 @@ void tarmaPrintVideoInit(tarmaVideo_t *video)
   }
 }
 
-
-
-
-
 /*
  everything about background traffic modeling according to
  "M. Laner, P. Svoboda, S. Schwarz, M. Rupp, Users in Cells: a Data Traffic Analysis, WCNC'12, Paris, France, 2012".
@@ -527,39 +450,6 @@ int backgroundSessionDurationRnd(void)
   return duration;
 }
 
-/*
- this function initializes a background stream and allocates memory if needed
- input:   - the bg-stream (or zero if memory shall be allocated)
-      - the mean number of users (sessions) to be expected for this stream
- output:  - the same bg-stream
- */
-backgroundStream_t *backgroundStreamInit(backgroundStream_t *stream, double lambda_n)
-{
-  int cnts, numactivenow;
-
-  if(stream==0) {
-    stream=(backgroundStream_t*) malloc(sizeof(backgroundStream_t));
-  }
-
-  stream->meanNumSessions=lambda_n;
-  stream->lastUpdateTime=0;
-  numactivenow=poisson_dist(lambda_n); /*how many sessions are active (i.e., started before simulation)*/
-
-  for(cnts=0; cnts<BACKGROUND_NUM_ACTIVE_MAX; cnts++) {
-    if(cnts<numactivenow) {
-      /*these sessions are already active for unknown time and have therefore a random phaseshift in ds*/
-      stream->activeSessions[cnts].meanSessionRate=backgroundRateRnd();
-      stream->activeSessions[cnts].endTime=ceil((double)backgroundSessionDurationRnd()*uniform_rng()); /*ms*/
-    } else {
-      stream->activeSessions[cnts].meanSessionRate=0;
-      stream->activeSessions[cnts].endTime=-1;
-    }
-  }
-
-  LOG_D(OTG,"BACKGROUND_USERS DEBUG: backgroundStreamInit(%p) called\n", stream);
-  backgroundPrintStream (stream);
-  return stream;
-}
 
 /*
  this function updates a given background stream
@@ -648,6 +538,4 @@ void backgroundPrintStream(backgroundStream_t *stream)
     }
   }
 }
-
-
 

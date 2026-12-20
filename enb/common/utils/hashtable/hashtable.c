@@ -28,25 +28,11 @@
 
 
 //-------------------------------------------------------------------------------------------------------------------------------
-char* hashtable_rc_code2string(hashtable_rc_t rcP)
-//-------------------------------------------------------------------------------------------------------------------------------
-{
-    switch (rcP) {
-    case HASH_TABLE_OK:                      return "HASH_TABLE_OK";break;
-    case HASH_TABLE_INSERT_OVERWRITTEN_DATA: return "HASH_TABLE_INSERT_OVERWRITTEN_DATA";break;
-    case HASH_TABLE_KEY_NOT_EXISTS:          return "HASH_TABLE_KEY_NOT_EXISTS";break;
-    case HASH_TABLE_KEY_ALREADY_EXISTS:      return "HASH_TABLE_KEY_ALREADY_EXISTS";break;
-    case HASH_TABLE_BAD_PARAMETER_HASHTABLE: return "HASH_TABLE_BAD_PARAMETER_HASHTABLE";break;
-    default:                                 return "UNKNOWN hashtable_rc_t";
-    }
-}
-//-------------------------------------------------------------------------------------------------------------------------------
 /*
  * free int function
  * hash_free_int_func() is used when this hashtable is used to store int values as data (pointer = value).
  */
 
-void hash_free_int_func(void* memoryP){}
 
 //-------------------------------------------------------------------------------------------------------------------------------
 /*
@@ -117,80 +103,6 @@ hashtable_rc_t hashtable_destroy(hash_table_t * const hashtblP)
     }
     free(hashtblP->nodes);
     free(hashtblP);
-    return HASH_TABLE_OK;
-}
-//-------------------------------------------------------------------------------------------------------------------------------
-hashtable_rc_t hashtable_is_key_exists (const hash_table_t * const hashtblP, const hash_key_t keyP)
-//-------------------------------------------------------------------------------------------------------------------------------
-{
-    hash_node_t *node = NULL;
-    hash_size_t  hash = 0;
-
-    if (hashtblP == NULL) {
-        return HASH_TABLE_BAD_PARAMETER_HASHTABLE;
-    }
-
-    hash=hashtblP->hashfunc(keyP)%hashtblP->size;
-    node=hashtblP->nodes[hash];
-    while(node) {
-        if(node->key == keyP) {
-            return HASH_TABLE_OK;
-        }
-        node=node->next;
-    }
-    return HASH_TABLE_KEY_NOT_EXISTS;
-}
-//-------------------------------------------------------------------------------------------------------------------------------
-hashtable_rc_t hashtable_apply_funct_on_elements (hash_table_t *const hashtblP, void functP(hash_key_t keyP, void* dataP, void* parameterP), void* parameterP)
-//-------------------------------------------------------------------------------------------------------------------------------
-{
-    hash_node_t  *node         = NULL;
-    unsigned int  i            = 0;
-    unsigned int  num_elements = 0;
-    if (hashtblP == NULL) {
-        return HASH_TABLE_BAD_PARAMETER_HASHTABLE;
-    }
-    while ((num_elements < hashtblP->num_elements) && (i < hashtblP->size)) {
-        if (hashtblP->nodes[i] != NULL) {
-            node=hashtblP->nodes[i];
-            while(node) {
-                num_elements += 1;
-                functP(node->key, node->data, parameterP);
-                node=node->next;
-            }
-        }
-        i += 1;
-    }
-    return HASH_TABLE_OK;
-}
-//-------------------------------------------------------------------------------------------------------------------------------
-hashtable_rc_t hashtable_dump_content (const hash_table_t * const hashtblP, char * const buffer_pP, int * const remaining_bytes_in_buffer_pP )
-//-------------------------------------------------------------------------------------------------------------------------------
-{
-    hash_node_t  *node         = NULL;
-    unsigned int  i            = 0;
-    if (hashtblP == NULL) {
-        *remaining_bytes_in_buffer_pP = snprintf(
-                buffer_pP,
-                *remaining_bytes_in_buffer_pP,
-                "HASH_TABLE_BAD_PARAMETER_HASHTABLE");
-        return HASH_TABLE_BAD_PARAMETER_HASHTABLE;
-    }
-    while ((i < hashtblP->size) && (*remaining_bytes_in_buffer_pP > 0)) {
-        if (hashtblP->nodes[i] != NULL) {
-            node=hashtblP->nodes[i];
-            while(node) {
-                *remaining_bytes_in_buffer_pP = snprintf(
-                                buffer_pP,
-                                *remaining_bytes_in_buffer_pP,
-                                "Key 0x%"PRIx64" Element %p\n",
-                                node->key,
-                                node->data);
-                node=node->next;
-            }
-        }
-        i += 1;
-    }
     return HASH_TABLE_OK;
 }
 
@@ -311,38 +223,4 @@ hashtable_rc_t hashtable_get(const hash_table_t * const hashtblP, const hash_key
  * This allows us to reuse hashtable_insert() and hashtable_remove(), when moving the elements to the new table.
  * After that, we can just free the old table and copy the elements from newtbl to hashtbl.
  */
-
-hashtable_rc_t hashtable_resize(hash_table_t * const hashtblP, const hash_size_t sizeP)
-{
-    hash_table_t       newtbl;
-    hash_size_t        n;
-    hash_node_t       *node,*next;
-
-    if (hashtblP == NULL) {
-        return HASH_TABLE_BAD_PARAMETER_HASHTABLE;
-    }
-
-    newtbl.size     = sizeP;
-    newtbl.hashfunc = hashtblP->hashfunc;
-
-    if(!(newtbl.nodes=calloc(sizeP, sizeof(hash_node_t*)))) return -1;
-
-    for(n=0; n<hashtblP->size; ++n) {
-        for(node=hashtblP->nodes[n]; node; node=next) {
-            next = node->next;
-            hashtable_insert(&newtbl, node->key, node->data);
-            // Lionel GAUTHIER: BAD CODE TO BE REWRITTEN
-            hashtable_remove(hashtblP, node->key);
-
-        }
-    }
-
-    free(hashtblP->nodes);
-    hashtblP->size=newtbl.size;
-    hashtblP->nodes=newtbl.nodes;
-
-    return HASH_TABLE_OK;
-}
-
-
 

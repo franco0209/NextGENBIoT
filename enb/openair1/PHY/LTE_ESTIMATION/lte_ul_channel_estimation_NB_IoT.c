@@ -65,38 +65,6 @@ static int16_t temp_out_ifft_1[2048*4] __attribute__((aligned(16)));
 
 #define SCALE 0x3FFF 
 
-
-void rotate_channel_single_carrier_NB_IoT(int16_t *estimated_channel,unsigned char l, uint8_t Qm)
-{
-  int16_t pi_2_re[2] = {32767 , 0}; 
-  int16_t pi_2_im[2] = {0 , 32768}; 
-  int16_t pi_4_re[2] = {32767 , 25735}; 
-  int16_t pi_4_im[2] = {0 , 25736}; 
-  int k; 
-  int16_t est_channel_re, est_channel_im;    
-
-  for (k=0;k<12;k++){
-    est_channel_re = estimated_channel[k<<1]; 
-    est_channel_im = estimated_channel[(k<<1)+1]; 
-
-    if (Qm == 1){
-      estimated_channel[k<<1] = (int16_t)(((int32_t)pi_2_re[l%2] * (int32_t)est_channel_re + 
-                          (int32_t)pi_2_im[l%2] * (int32_t)est_channel_im)>>15); 
-      estimated_channel[(k<<1)+1] = (int16_t)(((int32_t)pi_2_re[l%2] * (int32_t)est_channel_im - 
-                          (int32_t)pi_2_im[l%2] * (int32_t)est_channel_re)>>15); 
-    }
-    if(Qm == 2){
-      estimated_channel[k<<1] = (int16_t)(((int32_t)pi_4_re[l%2] * (int32_t)est_channel_re + 
-                          (int32_t)pi_4_im[l%2] * (int32_t)est_channel_im)>>15); 
-      estimated_channel[(k<<1)+1] = (int16_t)(((int32_t)pi_4_re[l%2] * (int32_t)est_channel_im - 
-                          (int32_t)pi_4_im[l%2] * (int32_t)est_channel_re)>>15); 
-    }
-
-  }
-
-} 
-
-
 /////////////////////////////////////////// temporary functions for channel estimation and rotation
 /*
 void rotate_channel_sc_tmp_NB_IoT(int16_t *estimated_channel,
@@ -357,9 +325,7 @@ int ul_chest_tmp_f2_NB_IoT(int32_t **rxdataF_ext,
               (int16_t) (((int32_t) (bar_w_re[3*index_w+(l-2)]) * (int32_t) (ul_ch_estimates_im) -
                         (int32_t) (bar_w_im[3*index_w+(l-2)]) * (int32_t) (ul_ch_estimates_re))>>15);  
 
-
-
-      if (Ns&1 && l==pilot_pos_format2[2]) //we are in the second slot of the sub-frame, so do the averaging of channel estimation
+if (Ns&1 && l==pilot_pos_format2[2]) //we are in the second slot of the sub-frame, so do the averaging of channel estimation
       {
                 ul_ch1 = (int16_t *)&ul_ch_estimates[aa][frame_parms->N_RB_UL*12*pilot_pos_format2[0]];
                 ul_ch2 = (int16_t *)&ul_ch_estimates[aa][frame_parms->N_RB_UL*12*pilot_pos_format2[1]]; 
@@ -489,8 +455,6 @@ int ul_chest_tmp_NB_IoT(int32_t             **rxdataF_ext,
   }
   return(0);
 }
-
-
 
 int ul_chequal_tmp_NB_IoT(int32_t **rxdataF_ext,
                           int32_t **rxdataF_comp,
@@ -854,9 +818,6 @@ int32_t ul_channel_estimation_NB_IoT(PHY_VARS_eNB             *eNB,
 }
 
 */
-
-
-
 
 // int32_t lte_ul_channel_estimation_NB_IoT(PHY_VARS_eNB_NB_IoT      *eNB,
 // 				                                 eNB_rxtx_proc_NB_IoT_t   *proc,
@@ -1561,8 +1522,6 @@ int32_t ul_channel_estimation_NB_IoT(PHY_VARS_eNB             *eNB,
 //     } //for(aa=...
 
 //   } //if(l==...
-
-
 
 //   return(0);
 // }

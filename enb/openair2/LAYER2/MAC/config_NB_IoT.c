@@ -69,25 +69,6 @@ int32_t get_uldl_offset_NB_IoT(int eutra_band) {
   return(-eutra_bandtable[eutra_band].dl_min + eutra_bandtable[eutra_band].ul_min);
 }
 
-uint32_t to_earfcn_NB_IoT(int eutra_bandP,uint32_t dl_CarrierFreq, float m_dl) {
-
-  uint32_t dl_CarrierFreq_by_100k = dl_CarrierFreq/100000;
-
-  int i;
-
-  AssertFatal(eutra_bandP < 70,"eutra_band %d > 70\n",eutra_bandP);
-  for (i=0;i<69 && eutra_bandtable[i].band!=eutra_bandP;i++);
-
-  AssertFatal(dl_CarrierFreq_by_100k>=eutra_bandtable[i].dl_min,
-        "Band %d : DL carrier frequency %u Hz < %u\n",
-        eutra_bandP,dl_CarrierFreq,eutra_bandtable[i].dl_min);
-
-  //based on formula TS 36.101 5.7.3F
-  return(dl_CarrierFreq_by_100k - eutra_bandtable[i].dl_min - 0.0025*(2*m_dl+ 1)+ (eutra_bandtable[i].N_OFFs_DL/10));
-}
-
-
-
 void config_mib_fapi_NB_IoT(int                     physCellId,
         uint8_t                 eutra_band,
         int                     Ncp,

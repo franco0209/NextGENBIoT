@@ -282,31 +282,8 @@ static task_id_t itti_get_current_task_id(void)
 }
 
 #ifdef RTAI
-static void rt_log_debug(char *format, ...)
-{
-  task_id_t   task_id;
-  va_list     args;
-  char        log_buffer[FIFO_PRINTF_MAX_STRING_SIZE];
-  int         len;
-
-  task_id = itti_get_current_task_id ();
-  len = snprintf(log_buffer, FIFO_PRINTF_MAX_STRING_SIZE-1, "[ITTI][D][%s]", itti_get_task_name(task_id));
-  va_start(args, format);
-  len += vsnprintf(&log_buffer[len], FIFO_PRINTF_MAX_STRING_SIZE-1-len, format, args);
-  va_end (args);
-
-  if (task_id != TASK_UNKNOWN)
-    fwrite(log_buffer, len, 1, stdout);
-  else
-    rtf_put (FIFO_PRINTF_NO, log_buffer, len);
-}
 #endif
 
-void itti_update_lte_time(uint32_t frame, uint8_t slot)
-{
-  itti_desc.lte_time.frame = frame;
-  itti_desc.lte_time.slot = slot;
-}
 
 int itti_send_broadcast_message(MessageDef *message_p)
 {

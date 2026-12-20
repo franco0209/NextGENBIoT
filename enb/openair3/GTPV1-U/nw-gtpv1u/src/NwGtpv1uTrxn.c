@@ -222,46 +222,6 @@ nwGtpv1uTrxnNew( NW_IN  NwGtpv1uStackT *thiz,
   return rc;
 }
 
-/**
- * Overloaded Constructor
- *
- * @param[in] thiz : Pointer to stack.
- * @param[in] seqNum : Sequence number for this transaction.
- * @param[out] ppTrxn : Pointer to pointer to Trxn object.
- * @return NW_GTPV1U_OK on success.
- */
-NwGtpv1uRcT
-nwGtpv1uTrxnWithSeqNew( NW_IN  NwGtpv1uStackT *thiz,
-                        NW_IN  uint32_t seqNum,
-                        NW_OUT NwGtpv1uTrxnT **ppTrxn)
-{
-  NwGtpv1uRcT rc = NW_GTPV1U_OK;
-  NwGtpv1uTrxnT *pTrxn;
-
-  if(gpGtpv1uTrxnPool) {
-    pTrxn = gpGtpv1uTrxnPool;
-    gpGtpv1uTrxnPool = gpGtpv1uTrxnPool->next;
-  } else {
-    NW_GTPV1U_MALLOC(thiz, sizeof(NwGtpv1uTrxnT), pTrxn, NwGtpv1uTrxnT *);
-  }
-
-
-  if (pTrxn) {
-    pTrxn->maxRetries   = 2;
-    pTrxn->pStack       = thiz;
-    pTrxn->t3Timer      = 2;
-    pTrxn->seqNum       = seqNum;
-    pTrxn->pMsg         = NULL;
-  } else {
-    rc = NW_GTPV1U_FAILURE;
-  }
-
-  NW_LOG(thiz, NW_LOG_LEVEL_DEBG, "Created transaction 0x%p", pTrxn);
-
-  *ppTrxn = pTrxn;
-
-  return rc;
-}
 
 /**
  * Destructor

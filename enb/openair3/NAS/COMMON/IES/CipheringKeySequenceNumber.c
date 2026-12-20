@@ -45,17 +45,6 @@ int decode_ciphering_key_sequence_number(CipheringKeySequenceNumber *cipheringke
   return decoded;
 }
 
-int decode_u8_ciphering_key_sequence_number(CipheringKeySequenceNumber *cipheringkeysequencenumber, uint8_t iei, uint8_t value, uint32_t len)
-{
-  int decoded = 0;
-  uint8_t *buffer = &value;
-  *cipheringkeysequencenumber = *buffer & 0x7;
-  decoded++;
-#if defined (NAS_DEBUG)
-  dump_ciphering_key_sequence_number_xml(cipheringkeysequencenumber, iei);
-#endif
-  return decoded;
-}
 
 int encode_ciphering_key_sequence_number(CipheringKeySequenceNumber *cipheringkeysequencenumber, uint8_t iei, uint8_t *buffer, uint32_t len)
 {
@@ -71,19 +60,6 @@ int encode_ciphering_key_sequence_number(CipheringKeySequenceNumber *cipheringke
   return encoded;
 }
 
-uint8_t encode_u8_ciphering_key_sequence_number(CipheringKeySequenceNumber *cipheringkeysequencenumber)
-{
-  uint8_t bufferReturn;
-  uint8_t *buffer = &bufferReturn;
-  uint8_t encoded = 0;
-  uint8_t iei = 0;
-  dump_ciphering_key_sequence_number_xml(cipheringkeysequencenumber, 0);
-  *(buffer + encoded) = 0x00 | (iei & 0xf0) |
-                        (*cipheringkeysequencenumber & 0x7);
-  encoded++;
-
-  return bufferReturn;
-}
 
 void dump_ciphering_key_sequence_number_xml(CipheringKeySequenceNumber *cipheringkeysequencenumber, uint8_t iei)
 {

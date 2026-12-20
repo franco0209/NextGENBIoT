@@ -99,9 +99,7 @@ void show_otg_form()
     fl_set_xyplot_ytics(form_dl->throughput,major_thr, minor_thr);
     fl_set_xyplot_ybounds(form_dl->throughput,0,1000);
 
-
-
-    form_ul= create_form_otg ();
+form_ul= create_form_otg ();
     sprintf (title, "LTE UE->eNB (UL)");
     fl_show_form (form_ul->otg, FL_PLACE_HOTSPOT, FL_FULLBORDER, title);
     fl_set_form_position(form_ul->otg, 850, 200);
@@ -172,10 +170,7 @@ void plot_graphes_ul(int src, int dst, int ctime) //UE -->eNB
 
     fl_update_display(1); //the function flushes the X buffer so the drawing requests are on their way to the server
 
-
-
-
-    if (otg_forms_info->is_data_plot_ul == -1)
+if (otg_forms_info->is_data_plot_ul == -1)
       otg_forms_info->is_data_plot_ul=src;
 
     if (otg_forms_info->is_data_plot_ul == src) {
@@ -191,9 +186,7 @@ void plot_graphes_ul(int src, int dst, int ctime) //UE -->eNB
       fl_set_xyplot_key_font(form_ul->throughput, FL_BOLD_STYLE, FL_HUGE_SIZE);
       fl_set_xyplot_key_position(form_ul->throughput, x_key_position,y_key_position , FL_ALIGN_BOTTOM_LEFT);
 
-
-
-      otg_kpi_nb_loss_pkts();
+otg_kpi_nb_loss_pkts();
       sprintf(loss_rate, "%s%d","NB Loss pkts UL=", otg_info->total_loss_ul);
       fl_set_object_label(form_ul->loss_ratio, loss_rate);
       sprintf(simu_time, "%s%d","Simulation Time(ms)=", ctime);
@@ -230,9 +223,7 @@ void plot_graphes_ul(int src, int dst, int ctime) //UE -->eNB
         fl_set_xyplot_key(form_ul->owd, curve_id-1, curve_label);
         fl_set_xyplot_key_position(form_ul->owd, x_key_position,y_key_position,   FL_ALIGN_BOTTOM_LEFT);
 
-
-
-        fl_add_xyplot_overlay(form_ul->throughput,curve_id++,
+fl_add_xyplot_overlay(form_ul->throughput,curve_id++,
                               otg_forms_info->data_ctime_ul[src_idx][dst],
                               otg_forms_info->data_throughput_ul[src_idx][dst],
                               otg_forms_info->idx_ul[src_idx][dst],src_idx+6);
@@ -256,8 +247,6 @@ void plot_graphes_ul(int src, int dst, int ctime) //UE -->eNB
 
 }
 
-
-
 void plot_graphes_dl(int src, int dst, int ctime)  //eNB -->UE
 {
 
@@ -272,9 +261,7 @@ void plot_graphes_dl(int src, int dst, int ctime)  //eNB -->UE
 
     fl_update_display(1); //the function flushes the X buffer so the drawing requests are on their way to the server
 
-
-
-    if (otg_forms_info->is_data_plot_dl == -1)
+if (otg_forms_info->is_data_plot_dl == -1)
       otg_forms_info->is_data_plot_dl=dst;
 
     if (otg_forms_info->is_data_plot_dl == dst) {
@@ -349,44 +336,9 @@ void plot_graphes_dl(int src, int dst, int ctime)  //eNB -->UE
 
 }
 
-
-
-
-
-
 void exit_cb(FL_OBJECT *ob, long q)
 {
   fl_finish();
   exit(0);
 }
-
-void create_form_clock(void)
-{
-  FL_OBJECT *obj;
-
-  if (fclock)
-    return;
-
-  fclock = fl_bgn_form(FL_NO_BOX,500,350);
-  obj = fl_add_box(FL_UP_BOX,0,0,500,350,"");
-
-  obj = fl_add_clock(FL_DIGITAL_CLOCK,185,20,150,35,"");
-  fl_set_object_boxtype(obj,FL_ROUNDED_BOX);
-  fl_set_object_color(obj,FL_COL1,FL_BLACK);
-  fl_set_object_lsize(obj,FL_MEDIUM_SIZE);
-  fl_set_object_lstyle(obj,FL_BOLD_STYLE);
-
-  obj = fl_add_clock(FL_ANALOG_CLOCK,30,70,220,200,"");
-  fl_set_object_boxtype(obj,FL_UP_BOX);
-
-  obj = fl_add_clock(FL_ANALOG_CLOCK,260,70,220,200,"");
-  fl_set_object_boxtype(obj,FL_OVAL3D_UPBOX);
-  obj = fl_add_button(FL_NORMAL_BUTTON,375,300,110,35,"Exit");
-  fl_set_object_callback(obj, exit_cb, 0);
-  fl_end_form();
-
-  fl_scale_form(fclock, 0.7, 0.7);
-}
-
-
 

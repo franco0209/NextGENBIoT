@@ -100,29 +100,6 @@ static const char *_esm_sap_primitive_str[] = {
 /******************  E X P O R T E D    F U N C T I O N S  ******************/
 /****************************************************************************/
 
-/****************************************************************************
- **                                                                        **
- ** Name:    esm_sap_initialize()                                      **
- **                                                                        **
- ** Description: Initializes the ESM Service Access Point state machine    **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:    None                                       **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    None                                       **
- **      Others:    NONE                                       **
- **                                                                        **
- ***************************************************************************/
-void esm_sap_initialize(void)
-{
-  LOG_FUNC_IN;
-
-  /* Initialize ESM state machine */
-  //esm_fsm_initialize();
-
-  LOG_FUNC_OUT;
-}
 
 /****************************************************************************
  **                                                                        **

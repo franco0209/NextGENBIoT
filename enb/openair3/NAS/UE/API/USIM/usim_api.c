@@ -65,62 +65,6 @@ static int _usim_api_check_sqn(uint32_t seq, uint8_t ind);
 
 /****************************************************************************
  **                                                                        **
- ** Name:        usim_api_read()                                           **
- **                                                                        **
- ** Description: Reads data from the USIM application                      **
- **                                                                        **
- ** Inputs:      None                                                      **
- **              Others:        File where are stored USIM data            **
- **                                                                        **
- ** Outputs:     data:          Pointer to the USIM application data       **
- **              Return:        RETURNerror, RETURNok                      **
- **              Others:        None                                       **
- **                                                                        **
- ***************************************************************************/
-int usim_api_read(const char *filename, usim_data_t* data)
-{
-  LOG_FUNC_IN;
-
-  /* Read USIM application data */
-  if (memory_read(filename, data, sizeof(usim_data_t)) != RETURNok) {
-    LOG_TRACE(ERROR, "USIM-API  - %s file is either not valid "
-              "or not present", filename);
-    LOG_FUNC_RETURN (RETURNerror);
-  }
-
-  LOG_FUNC_RETURN (RETURNok);
-}
-
-/****************************************************************************
- **                                                                        **
- ** Name:        usim_api_write()                                          **
- **                                                                        **
- ** Description: Writes data to the USIM application                       **
- **                                                                        **
- ** Inputs:      data:          Pointer to the USIM application data       **
- **              Others:        None                                       **
- **                                                                        **
- ** Outputs:     None                                                      **
- **              Return:        RETURNerror, RETURNok                      **
- **              Others:        None                                       **
- **                                                                        **
- ***************************************************************************/
-int usim_api_write(const char *filename, const usim_data_t* data)
-{
-  LOG_FUNC_IN;
-
-  /* Write USIM application data */
-  if (memory_write(filename, data, sizeof(usim_data_t)) != RETURNok) {
-
-    LOG_TRACE(ERROR, "USIM-API  - Unable to write USIM file %s", filename);
-    LOG_FUNC_RETURN (RETURNerror);
-  }
-
-  LOG_FUNC_RETURN (RETURNok);
-}
-
-/****************************************************************************
- **                                                                        **
  ** Name:        usim_api_authenticate_test()                              **
  **                                                                        **
  ** Description: Performs mutual authentication of the USIM to the network,**

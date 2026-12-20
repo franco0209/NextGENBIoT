@@ -30,33 +30,6 @@
 #include "UTIL/LOG/log_if.h"
 #include "pdcp_util.h"
 
-/*
- * Initializes sequence numbering state
- * @param pdcp_entity The PDCP entity to be initialized
- * @return boolean_t TRUE on success, FALSE otherwise
- */
-boolean_t pdcp_init_seq_numbers(pdcp_t* pdcp_entity)
-{
-  if (pdcp_entity == NULL) {
-    return FALSE;
-  }
-
-  /* Sequence number state variables */
-
-  // TX and RX window
-  pdcp_entity->next_pdcp_tx_sn = 0;
-  pdcp_entity->next_pdcp_rx_sn = 0;
-
-  // TX and RX Hyper Frame Numbers
-  pdcp_entity->tx_hfn = 0;
-  pdcp_entity->rx_hfn = 0;
-
-  // SN of the last PDCP SDU delivered to upper layers
-  // Shall UE and eNB behave differently on initialization? (see 7.1.e)
-  pdcp_entity->last_submitted_pdcp_rx_sn = 4095;
-
-  return TRUE;
-}
 
 boolean_t pdcp_is_seq_num_size_valid(pdcp_t* pdcp_entity)
 {

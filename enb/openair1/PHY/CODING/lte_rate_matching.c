@@ -119,67 +119,6 @@ uint32_t sub_block_interleaving_turbo(uint32_t D, uint8_t *d,uint8_t *w)
   return(RTC);
 }
 
-
-uint32_t sub_block_interleaving_cc(uint32_t D, uint8_t *d,uint8_t *w)
-{
-
-  uint32_t RCC = (D>>5), ND, ND3;
-  uint32_t row,col,Kpi,index;
-  uint32_t index3,k;
-#ifdef RM_DEBUG_CC
-  uint32_t nulled=0;
-#endif
-
-  if ((D&0x1f) > 0)
-    RCC++;
-
-  Kpi = (RCC<<5);
-  //  Kpi3 = Kpi*3;
-  ND = Kpi - D;
-#ifdef RM_DEBUG_CC
-  printf("sub_block_interleaving_cc : D = %d (%d), d %p, w %p\n",D,D*3,d,w);
-  printf("RCC = %d, Kpi=%d, ND=%d\n",RCC,Kpi,ND);
-#endif
-  ND3 = ND*3;
-
-  k=0;
-
-  for (col=0; col<32; col++) {
-#ifdef RM_DEBUG_CC
-    printf("Col %d\n",col);
-#endif
-    index = bitrev_cc[col];
-    index3 = 3*index;
-
-    for (row=0; row<RCC; row++) {
-      w[k]          =  d[(int32_t)index3-(int32_t)ND3];
-      w[Kpi+k]     =   d[(int32_t)index3-(int32_t)ND3+1];
-      w[(Kpi<<1)+k] =  d[(int32_t)index3-(int32_t)ND3+2];
-#ifdef RM_DEBUG_CC
-      printf("row %d, index %d k %d w(%d,%d,%d)\n",row,index,k,w[k],w[Kpi+k],w[(Kpi<<1)+k]);
-
-      if (w[k]== LTE_NULL)
-        nulled++;
-
-      if (w[Kpi+k] ==LTE_NULL)
-        nulled++;
-
-      if (w[(Kpi<<1)+k] ==LTE_NULL)
-        nulled++;
-
-#endif
-      index3+=96;
-      index+=32;
-      k++;
-    }
-  }
-
-#ifdef RM_DEBUG_CC
-  printf("RM_TX: Nulled %d\n",nulled);
-#endif
-  return(RCC);
-}
-
 void sub_block_deinterleaving_turbo(uint32_t D,int16_t *d,int16_t *w)
 {
 
@@ -628,58 +567,6 @@ uint32_t lte_rate_matching_turbo(uint32_t RTC,
   return(E);
 }
 
-
-uint32_t lte_rate_matching_cc(uint32_t RCC,
-                              uint16_t E,
-                              uint8_t *w,
-                              uint8_t *e)
-{
-
-
-  uint32_t ind=0,k;
-
-  uint16_t Kw = 3*(RCC<<5);
-
-#ifdef RM_DEBUG_CC
-  uint32_t nulled=0;
-
-  printf("lte_rate_matching_cc: Kw %d, E %d\n",Kw, E);
-#endif
-
-  for (k=0; k<E; k++) {
-
-
-    while(w[ind] == LTE_NULL) {
-
-#ifdef RM_DEBUG_CC
-      nulled++;
-      printf("RM_TX_CC : ind %d, NULL\n",ind);
-#endif
-      ind++;
-
-      if (ind==Kw)
-        ind=0;
-    }
-
-
-    e[k] = w[ind];
-#ifdef RM_DEBUG_CC
-    //    printf("k %d ind %d, w %c(%d)\n",k,ind,w[ind],w[ind]);
-    printf("RM_TX_CC %d Ind: %d (%d)\n",k,ind,e[k]);
-#endif
-    ind++;
-
-    if (ind==Kw)
-      ind=0;
-  }
-
-#ifdef RM_DEBUG_CC
-  printf("nulled %d\n",nulled);
-#endif
-  return(E);
-}
-
-
 int lte_rate_matching_turbo_rx(uint32_t RTC,
                                uint32_t G,
                                int16_t *w,
@@ -723,9 +610,7 @@ int lte_rate_matching_turbo_rx(uint32_t RTC,
   Gp = G/Nl/Qm;
   GpmodC = Gp%C;
 
-
-
-  if (r < (C-(GpmodC)))
+if (r < (C-(GpmodC)))
     E = Nl*Qm * (Gp/C);
   else
     E = Nl*Qm * ((GpmodC==0?0:1) + (Gp/C));
@@ -838,9 +723,7 @@ void lte_rate_matching_cc_rx(uint32_t RCC,
                              int8_t *soft_input)
 {
 
-
-
-  uint32_t ind=0,k;
+uint32_t ind=0,k;
   uint16_t Kw = 3*(RCC<<5);
   uint32_t acc=1;
   int16_t w16[Kw];

@@ -46,8 +46,6 @@ int* sync_corr_ue2 = NULL;
 int sync_tmp[2048*4] __attribute__((aligned(32)));
 short syncF_tmp[2048*2] __attribute__((aligned(32)));
 
-
-
 int lte_sync_time_init(LTE_DL_FRAME_PARMS *frame_parms )   // LTE_UE_COMMON *common_vars
 {
 
@@ -275,9 +273,6 @@ int lte_sync_time_init(LTE_DL_FRAME_PARMS *frame_parms )   // LTE_UE_COMMON *com
   for (i=0; i<frame_parms->ofdm_symbol_size; i++)
     ((int32_t*)primary_synch2_time)[i] = sync_tmp[i];
 
-
-
-
 #ifdef DEBUG_PHY
   write_output("primary_sync0.m","psync0",primary_synch0_time,frame_parms->ofdm_symbol_size,1,1);
   write_output("primary_sync1.m","psync1",primary_synch1_time,frame_parms->ofdm_symbol_size,1,1);
@@ -345,9 +340,7 @@ int lte_sync_time(int **rxdata, ///rx data in time domain
                   int *eNB_id)
 {
 
-
-
-  // perform a time domain correlation using the oversampled sync sequence
+// perform a time domain correlation using the oversampled sync sequence
 
   unsigned int n, ar, s, peak_pos, peak_val, sync_source;
   int result,result2;
@@ -595,25 +588,4 @@ int lte_sync_time_eNB(int32_t **rxdata, ///rx data in time domain
 #include "SIMULATION/RF/defs.h"
 //extern channel_desc_t *UE2eNB[NUMBER_OF_UE_MAX][NUMBER_OF_eNB_MAX];
 
-int lte_sync_time_eNB_emul(PHY_VARS_eNB *phy_vars_eNB,
-                           uint8_t sect_id,
-                           int32_t *sync_val)
-{
-
-  uint8_t UE_id;
-  uint8_t CC_id = phy_vars_eNB->CC_id;
-
-  msg("[PHY] EMUL lte_sync_time_eNB_emul eNB %d, sect_id %d\n",phy_vars_eNB->Mod_id,sect_id);
-  *sync_val = 0;
-
-  for (UE_id=0; UE_id<NB_UE_INST; UE_id++) {
-    //msg("[PHY] EMUL : eNB %d checking UE %d (PRACH %d) PL %d dB\n",phy_vars_eNB->Mod_id,UE_id,PHY_vars_UE_g[UE_id]->generate_prach,UE2eNB[UE_id][phy_vars_eNB->Mod_id]->path_loss_dB);
-    if ((PHY_vars_UE_g[UE_id][CC_id]->generate_prach == 1) && (phy_vars_eNB->Mod_id == (UE_id % NB_eNB_INST))) {
-      *sync_val = 1;
-      return(0);
-    }
-  }
-
-  return(-1);
-}
 #endif

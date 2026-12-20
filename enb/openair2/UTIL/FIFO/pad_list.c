@@ -34,15 +34,6 @@
 #include "pad_list.h"
 //#include <mpi.h>
 
-
-void job_list_init (Job_List_t * listP)
-{
-
-  listP->tail = NULL;
-  listP->head = NULL;
-  listP->nb_elements = 0;
-}
-
 void event_list_init (Event_List_t * listP)
 {
 

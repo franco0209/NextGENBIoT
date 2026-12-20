@@ -28,22 +28,6 @@
 #include "TLVDecoder.h"
 #include "ShortMac.h"
 
-int decode_short_mac(ShortMac *shortmac, uint8_t iei, uint8_t *buffer, uint32_t len)
-{
-  int decoded = 0;
-
-  if (iei > 0) {
-    CHECK_IEI_DECODER(iei, *buffer);
-    decoded++;
-  }
-
-  //IES_DECODE_U16(*shortmac, *(buffer + decoded));
-  IES_DECODE_U16(buffer, decoded, *shortmac);
-#if defined (NAS_DEBUG)
-  dump_short_mac_xml(shortmac, iei);
-#endif
-  return decoded;
-}
 
 int encode_short_mac(ShortMac *shortmac, uint8_t iei, uint8_t *buffer, uint32_t len)
 {

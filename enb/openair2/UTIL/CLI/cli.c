@@ -41,8 +41,6 @@
 
 extern cli_config *cli_cfg;
 
-
-
 command commands[] = {
   {0, "help",NULL,com_help, NULL,"Display this text" },
   {0, "?",NULL,com_help, NULL, "help at any point" },
@@ -61,12 +59,6 @@ void priv_init(void)
   real_uid = getuid();
 }
 
-void priv_up(void)
-{
-  if (seteuid(0) != 0) {
-    printf("[CLI] Error setting uid to %d\n", real_uid);
-  }
-}
 
 void priv_down(void)
 {

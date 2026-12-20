@@ -28,23 +28,6 @@
 #include "TLVDecoder.h"
 #include "KsiAndSequenceNumber.h"
 
-int decode_ksi_and_sequence_number(KsiAndSequenceNumber *ksiandsequencenumber, uint8_t iei, uint8_t *buffer, uint32_t len)
-{
-  int decoded = 0;
-
-  if (iei > 0) {
-    CHECK_IEI_DECODER(iei, *buffer);
-    decoded++;
-  }
-
-  ksiandsequencenumber->ksi = (*(buffer + decoded) >> 5) & 0x7;
-  ksiandsequencenumber->sequencenumber = *(buffer + decoded) & 0x1f;
-  decoded++;
-#if defined (NAS_DEBUG)
-  dump_ksi_and_sequence_number_xml(ksiandsequencenumber, iei);
-#endif
-  return decoded;
-}
 
 int encode_ksi_and_sequence_number(KsiAndSequenceNumber *ksiandsequencenumber, uint8_t iei, uint8_t *buffer, uint32_t len)
 {

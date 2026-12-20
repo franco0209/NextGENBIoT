@@ -60,40 +60,6 @@
 #define DEBUG_eNB_SCHEDULER 1
 
 //------------------------------------------------------------------------------
-void init_ue_sched_info(void)
-//------------------------------------------------------------------------------
-{
-  module_id_t i,j,k;
-
-  for (i=0; i<NUMBER_OF_eNB_MAX; i++) {
-    for (k=0; k<MAX_NUM_CCs; k++) {
-      for (j=0; j<NUMBER_OF_UE_MAX; j++) {
-        // init DL
-        eNB_dlsch_info[i][k][j].weight           = 0;
-        eNB_dlsch_info[i][k][j].subframe         = 0;
-        eNB_dlsch_info[i][k][j].serving_num      = 0;
-        eNB_dlsch_info[i][k][j].status           = S_DL_NONE;
-        // init UL
-        eNB_ulsch_info[i][k][j].subframe         = 0;
-        eNB_ulsch_info[i][k][j].serving_num      = 0;
-        eNB_ulsch_info[i][k][j].status           = S_UL_NONE;
-      }
-    }
-  }
-}
-
-
-
-//------------------------------------------------------------------------------
-unsigned char get_ue_weight(module_id_t module_idP, int CC_id, int ue_idP)
-//------------------------------------------------------------------------------
-{
-
-  return(eNB_dlsch_info[module_idP][CC_id][ue_idP].weight);
-
-}
-
-//------------------------------------------------------------------------------
 DCI_PDU *get_dci_sdu(module_id_t module_idP, int CC_id,frame_t frameP, sub_frame_t subframeP)
 //------------------------------------------------------------------------------
 {
@@ -149,12 +115,6 @@ rnti_t UE_RNTI(module_id_t mod_idP, int ue_idP)
   return(NOT_A_RNTI);
 }
 
-//------------------------------------------------------------------------------
-boolean_t is_UE_active(module_id_t mod_idP, int ue_idP)
-//------------------------------------------------------------------------------
-{
-  return(eNB_mac_inst[mod_idP].UE_list.active[ue_idP]);
-}
 
 /*
 uint8_t find_active_UEs(module_id_t module_idP,int CC_id){
@@ -366,8 +326,6 @@ printf("MAC: remove UE %d rnti %x\n", UE_id, rntiP);
   return 0;
 }
 
-
-
 int prev(UE_list_t *listP, int nodeP, int ul_flag)
 {
   int j;
@@ -519,13 +477,6 @@ void swap_UEs(UE_list_t *listP,int nodeiP, int nodejP, int ul_flag)
   dump_ue_list(listP,ul_flag);
 }
 
-
-
-
-
-
-
-
 /*
   #if defined(Rel10) || defined(Rel14)
   unsigned char generate_mch_header( unsigned char *mac_header,
@@ -675,10 +626,6 @@ void add_ue_spec_dci(DCI_PDU *DCI_pdu,void *pdu,rnti_t rnti,unsigned char dci_si
   LOG_D(MAC,"add ue specific dci format %d for rnti %x \n",dci_fmt,rnti);
 }
 
-
-
-
-
 // This has to be updated to include BSR information
 uint8_t UE_is_to_be_scheduled(module_id_t module_idP,int CC_id,uint8_t UE_id)
 {
@@ -712,38 +659,6 @@ uint8_t UE_is_to_be_scheduled(module_id_t module_idP,int CC_id,uint8_t UE_id)
   } else {
     return(0);
   }
-}
-
-
-
-
-uint32_t allocate_prbs(int UE_id,unsigned char nb_rb, uint32_t *rballoc)
-{
-
-  int i;
-  uint32_t rballoc_dci=0;
-  unsigned char nb_rb_alloc=0;
-
-  for (i=0; i<(mac_xface->frame_parms->N_RB_DL-2); i+=2) {
-    if (((*rballoc>>i)&3)==0) {
-      *rballoc |= (3<<i);
-      rballoc_dci |= (1<<((12-i)>>1));
-      nb_rb_alloc+=2;
-    }
-
-    if (nb_rb_alloc==nb_rb) {
-      return(rballoc_dci);
-    }
-  }
-
-  if ((mac_xface->frame_parms->N_RB_DL&1)==1) {
-    if ((*rballoc>>(mac_xface->frame_parms->N_RB_DL-1)&1)==0) {
-      *rballoc |= (1<<(mac_xface->frame_parms->N_RB_DL-1));
-      rballoc_dci |= 1;//(1<<(mac_xface->frame_parms->N_RB_DL>>1));
-    }
-  }
-
-  return(rballoc_dci);
 }
 
 int get_bw_index(module_id_t module_id, uint8_t CC_id)
@@ -866,45 +781,6 @@ uint32_t allocate_prbs_sub(int nb_rb, uint8_t *rballoc)
   return (rballoc_dci);
 }
 
-
-int get_nb_subband(void)
-{
-
-  int nb_sb=0;
-
-  switch (mac_xface->frame_parms->N_RB_DL) {
-  case 6:
-    nb_sb=0;
-    break;
-
-  case 15:
-    nb_sb = 4;  // sb_size =4
-
-  case 25:
-    nb_sb = 7; // sb_size =4, 1 sb with 1PRB, 6 with 2 RBG, each has 2 PRBs
-    break;
-
-  case 50:    // sb_size =6
-    nb_sb = 9;
-    break;
-
-  case 75:  // sb_size =8
-    nb_sb = 10;
-    break;
-
-  case 100: // sb_size =8 , 1 sb with 1 RBG + 12 sb with 2RBG, each RBG has 4 PRBs
-    nb_sb = 13;
-    break;
-
-  default:
-    nb_sb=0;
-    break;
-  }
-
-  return nb_sb;
-
-}
-
 void init_CCE_table(int module_idP,int CC_idP)
 {
   memset(eNB_mac_inst[module_idP].CCE_table[CC_idP],0,800*sizeof(int));
@@ -1011,46 +887,6 @@ int get_nCCE_offset(int *CCE_table,
   }
 }
 
-void dump_CCE_table(int *CCE_table,const int nCCE,const unsigned short rnti,const int subframe,int L) {
-
-  int nb_candidates = 0,i;
-  unsigned int Yk;
-  
-  printf("CCE 0: ");
-  for (i=0;i<nCCE;i++) {
-    printf("%1d.",CCE_table[i]);
-    if ((i&7) == 7)
-      printf("\n CCE %d: ",i);
-  }
-
-  Yk = (unsigned int)rnti;
-  
-  for (i=0; i<=subframe; i++)
-    Yk = (Yk*39827)%65537;
-  
-  Yk = Yk % (nCCE/L);
-  
-  
-  switch (L) {
-  case 1:
-  case 2:
-    nb_candidates = 6;
-    break;
-    
-  case 4:
-  case 8:
-    nb_candidates = 2;
-    break;
-    
-  default:
-    DevParam(L, nCCE, rnti);
-    break;
-  }
-  
-  
-  printf("rnti %x, Yk*L = %d, nCCE %d (nCCE/L %d),nb_cand*L %d\n",rnti,Yk*L,nCCE,nCCE/L,nb_candidates*L);
-
-}
 
 // Allocate the CCEs
 int allocate_CCEs(int module_idP,

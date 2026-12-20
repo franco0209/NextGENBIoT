@@ -128,46 +128,6 @@ int user_ind_deregister(user_ind_t ind)
   LOG_FUNC_RETURN(rc);
 }
 
-/****************************************************************************
- **                                                                        **
- ** Name:  user_ind_notify()                                         **
- **                                                                        **
- ** Description: Execute the procedure if registered for the received      **
- **    notification identifier                                   **
- **                                                                        **
- ** Inputs:  ind:   The notification identifier                **
- **    data:    Generic pointer to the notification data   **
- **    size:    The size parameter of the registered call- **
- **       back procedure to execute                  **
- **    Others:  _user_ind_handler                          **
- **                                                                        **
- ** Outputs:   None                                                      **
- **    Return:  RETURNok, RETURNerror                      **
- **    Others:  None                                       **
- **                                                                        **
- ***************************************************************************/
-int user_ind_notify(user_api_id_t *user_api_id, user_ind_t ind, const void* data, size_t size)
-{
-  LOG_FUNC_IN;
-
-  int rc = RETURNerror;
-
-  if (ind < USER_IND_MAX) {
-    if (_user_ind_handler.mask & (1 << ind)) {
-      /* Execute the notification callback */
-      user_ind_callback_t notify = _user_ind_handler.callback[ind];
-
-      if (notify != NULL) {
-        rc = (*notify)(user_api_id, _user_ind_handler.id, data, size);
-      }
-    } else {
-      /* Silently discard not registered notification */
-      rc = RETURNok;
-    }
-  }
-
-  LOG_FUNC_RETURN(rc);
-}
 
 /****************************************************************************/
 /*********************  L O C A L    F U N C T I O N S  *********************/

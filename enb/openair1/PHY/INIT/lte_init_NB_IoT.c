@@ -92,9 +92,7 @@ void phy_config_mib_eNB_NB_IoT(int  			Mod_id,
   
   LOG_I(PHY,"Configure-MIB complete\n");
 
-
-  
-  //TODO  (new Raymond implementation) in the classic implementation seems to be used only by oaisim
+//TODO  (new Raymond implementation) in the classic implementation seems to be used only by oaisim
   //init_frame_parms(fp,1);
   //init_lte_top(fp);
 
@@ -366,9 +364,7 @@ void phy_config_sib2_eNB_NB_IoT(uint8_t 								  Mod_id,
 	  fp->npusch_config_common.ul_ReferenceSignalsNPUSCH.groupAssignmentNPUSCH = ul_nrs_config->group_assignment.value;
 	  LOG_D(PHY,"npusch_config_common.ul_ReferenceSignalsNPUSCH.groupAssignmentNPUSCH = %d]n",fp->npusch_config_common.ul_ReferenceSignalsNPUSCH.groupAssignmentNPUSCH);
 
-
-
-	  //MP: FAPI missed parameters (may not needed at eNB side and some of them are optional by the 3GPP specs)
+//MP: FAPI missed parameters (may not needed at eNB side and some of them are optional by the 3GPP specs)
 	  //fp->npusch_config_common.ack_NACK_NumRepetitions_Msg4 --> list of size maxNPRACH_Resources_NB_r13 (3 elements)
 	  //fp->npusch_config_common.srs_SubframeConfig /*OPTIONAL*/
 
@@ -391,41 +387,6 @@ void phy_config_sib2_eNB_NB_IoT(uint8_t 								  Mod_id,
 	  }
 
 	  LOG_I(PHY,"SIB-2 configure complete\n");
-}
-
-
-
-void phy_config_dedicated_eNB_NB_IoT(uint8_t 			Mod_id,
-                              		 int 				CC_id,
-                             		 uint16_t 			rnti,
-							 		 extra_phyConfig_t  *extra_parms)
-{
-	PHY_VARS_eNB_NB_IoT *eNB = PHY_vars_eNB_NB_IoT_g[Mod_id][CC_id];
-	NB_IoT_eNB_NPDCCH_t *npdcch;
-	//uint8_t UE_id = find_ue_NB_IoT(rnti,eNB);
-	uint8_t UE_id = 0;
-	if (UE_id == -1) {
-
-		LOG_E( PHY, "[eNB %"PRIu8"] find_ue() returns -1\n", Mod_id);
-		return;
-	}
-	
-	//configure UE specific parameters for NPDCCH Search Space
-
-	if (eNB->npdcch[UE_id]) {
-		npdcch = eNB->npdcch[UE_id];
-		npdcch->rnti[0] = rnti;
-		npdcch->npdcch_NumRepetitions[0] = extra_parms->npdcch_NumRepetitions; //Rmax maybe is the only one needed
-		//npdcch->npdcch_Offset_USS = extra_parms->npdcch_Offset_USS;
-		//npdcch->npdcch_StartSF_USS = extra_parms->npdcch_StartSF_USS;
-
-		LOG_I(PHY,"phy_config_dedicated_eNB_NB_IoT: npdcch_NumRepetitions = %d\n",npdcch->npdcch_NumRepetitions[0]);
-	
-	} else {
-		LOG_E(PHY,"[eNB %d] Received NULL radioResourceConfigDedicated from eNB %d\n",Mod_id, UE_id);
-		return;
-	}
-	
 }
 
 // void phy_init_lte_top_NB_IoT(NB_IoT_DL_FRAME_PARMS *frame_parms)

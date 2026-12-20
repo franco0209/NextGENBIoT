@@ -88,77 +88,13 @@ start_steadystaterwp_generator (omg_global_param omg_param_list)
 
   n_id += omg_param_list.nodes;
 
-
-
-  if (job_vector[STEADY_RWP] == NULL)
+if (job_vector[STEADY_RWP] == NULL)
     LOG_E (OMG, "[STEADY_RWP] Job Vector is NULL\n");
 
   return (0);
 }
 
 /*********************************xxxxxx************************************/
-
-void
-place_steadystaterwp_node (node_struct * node)
-{
-  int loc_num;
-  double block_xmin, block_ymin;
-
-
-  if (grid == RESTIRICTED_RWP) {
-    loc_num = (int) randomgen (0, omg_param_list[node->type].max_vertices);
-    node->x_pos =
-      (double) vertice_xpos (loc_num, omg_param_list[node->type]);
-    node->y_pos =
-      (double) vertice_ypos (loc_num, omg_param_list[node->type]);
-    //LOG_D(OMG,"location number %d x pos %.2f y pos %.2f \n\n",loc_num,node->x_pos,node->y_pos);
-  } else if (grid == CONNECTED_DOMAIN) {
-    node->block_num =
-      (int) randomgen (0, omg_param_list[node->type].max_block_num);
-    block_xmin = area_minx (node->block_num, omg_param_list[node->type]);
-    block_ymin = area_miny (node->block_num, omg_param_list[node->type]);
-
-    node->x_pos =
-      (double) ((int) (randomgen (block_xmin, xloc_div + block_xmin) * 100))
-      / 100;
-
-    node->y_pos =
-      (double) ((int) (randomgen (block_ymin, yloc_div + block_ymin) * 100))
-      / 100;
-
-  } else {
-    node->x_pos =
-      (double) ((int)
-                (randomgen
-                 (omg_param_list[node->type].min_x,
-                  omg_param_list[node->type].max_x) * 100)) / 100;
-
-    node->y_pos =
-      (double) ((int)
-                (randomgen
-                 (omg_param_list[node->type].min_y,
-                  omg_param_list[node->type].max_y) * 100)) / 100;
-  }
-
-  node->mob->x_from = node->x_pos;
-  node->mob->x_to = node->x_pos;
-  node->mob->y_from = node->y_pos;
-  node->mob->speed = 0.0;
-  node->mob->journey_time = 0.0;
-  LOG_I (OMG,
-         "#[STEADY_RWP] Initial position of node ID: %d type: %d X = %.2f, Y = %.2f\n ",
-         node->id, node->type, node->x_pos, node->y_pos);
-
-  node_vector_end[node->type] =
-    (node_list *) add_entry (node, node_vector_end[node->type]);
-
-  if (node_vector[node->type] == NULL)
-    node_vector[node->type] = node_vector_end[node->type];
-
-  node_vector_len[node->type]++;
-  //Initial_Node_Vector_len[RWP]++;
-}
-
 
 /*********************************xxxxxx************************************/
 

@@ -62,8 +62,6 @@
 #define ENABLE_MAC_PAYLOAD_DEBUG
 //#define DEBUG_eNB_SCHEDULER 1
 
-
-
 //------------------------------------------------------------------------------
 void
 add_ue_dlsch_info(
@@ -85,34 +83,6 @@ add_ue_dlsch_info(
 
 }
 
-//------------------------------------------------------------------------------
-int
-schedule_next_dlue(
-  module_id_t module_idP,
-  int CC_id,
-  sub_frame_t subframeP
-)
-//------------------------------------------------------------------------------
-{
-
-  int next_ue;
-  UE_list_t *UE_list=&eNB_mac_inst[module_idP].UE_list;
-
-  for (next_ue=UE_list->head; next_ue>=0; next_ue=UE_list->next[next_ue] ) {
-    if  (eNB_dlsch_info[module_idP][CC_id][next_ue].status == S_DL_WAITING) {
-      return next_ue;
-    }
-  }
-
-  for (next_ue=UE_list->head; next_ue>=0; next_ue=UE_list->next[next_ue] ) {
-    if  (eNB_dlsch_info[module_idP][CC_id][next_ue].status == S_DL_BUFFERED) {
-      eNB_dlsch_info[module_idP][CC_id][next_ue].status = S_DL_WAITING;
-    }
-  }
-
-  return(-1);//next_ue;
-
-}
 
 //------------------------------------------------------------------------------
 unsigned char

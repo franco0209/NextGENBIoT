@@ -238,10 +238,6 @@ int adjust_size(int size)
   return(size);
 }
 
-
-
-
-
 unsigned char *packet_gen(
   const int src_instance,
   const int dst_instance,
@@ -390,119 +386,6 @@ unsigned char *packet_gen(
   }
 }
 
-
-
-unsigned char *packet_gen_multicast(
-  const int src_instance,
-  const int dst_instance,
-  const int ctime,
-  unsigned int * const pkt_size)
-{
-
-  *pkt_size =0;
-  unsigned int size=0;
-  unsigned int buffer_size =0;
-  char *payload=NULL;
-  char *header=NULL;
-  unsigned int flag;
-  int app,seq_num=0;
-  int otg_hdr_size= sizeof(otg_hdr_info_t) + sizeof(otg_hdr_t);
-
-  set_ctime(ctime); // fixme: this should be done separetly from packet_gen and packet_gen_multicast
-
-  //for (app=0; app<MAX_NUM_APPLICATION; app++){
-  for (app=0; app<1; app++) {
-
-    if ( (g_otg_multicast->idt_dist[src_instance][dst_instance][app]> 0) &&
-         ((ctime - otg_multicast_info->ptime[src_instance][dst_instance][app]) >= otg_multicast_info->idt[src_instance][dst_instance][app]) ) {
-
-      //Duy add
-      LOG_I(OTG,"multicast gen: entering generating\n");
-      //end Duy add
-
-      //otg_info->idt[src_instance][dst_instance][app]= time_dist(src_instance, dst_instance, app, -1);
-      otg_multicast_info->idt[src_instance][dst_instance][app]=ceil(uniform_dist(g_otg_multicast->idt_min[src_instance][dst_instance][app],
-          g_otg_multicast->idt_max[src_instance][dst_instance][app]));
-      size = ceil(uniform_dist(g_otg_multicast->size_min[src_instance][dst_instance][app],
-                               g_otg_multicast->size_max[src_instance][dst_instance][app]));
-      LOG_D(OTG, "ptime %d, ctime %d idt %d (min %d, max %d) size %d (min %d, max %d)\n",
-            otg_multicast_info->ptime[src_instance][dst_instance][application],
-            ctime,
-            otg_multicast_info->idt[src_instance][dst_instance][app],
-            g_otg_multicast->idt_min[src_instance][dst_instance][app],
-            g_otg_multicast->idt_max[src_instance][dst_instance][app],
-            size,g_otg_multicast->size_min[src_instance][dst_instance][app],
-            g_otg_multicast->size_max[src_instance][dst_instance][app]);
-
-      otg_multicast_info->ptime[src_instance][dst_instance][application]=ctime;
-
-      if (size == 0)
-        size = 1;
-
-      if (otg_multicast_info->header_size_app[src_instance][dst_instance][app]==0) {
-        otg_multicast_info->header_size_app[src_instance][dst_instance][app]=1;
-        LOG_W(OTG,"header type not defined, set to 1\n");
-      }
-
-      header = random_string(otg_multicast_info->header_size_app[src_instance][dst_instance][app],
-                             g_otg->packet_gen_type,
-                             HEADER_ALPHABET);
-      payload = random_string(size, RANDOM_STRING, PAYLOAD_ALPHABET);
-      flag = 0x1000;
-      seq_num=otg_multicast_info->tx_sn[src_instance][dst_instance][app]++;
-      otg_multicast_info->tx_num_pkt[src_instance][dst_instance][app]+=1;
-      otg_multicast_info->tx_num_bytes[src_instance][dst_instance][app]+= strlen(header) + strlen(payload) + otg_hdr_size;
-      LOG_D(OTG,"otg_multicast_info->tx_num_bytes[%d][%d][%d] = %d \n",
-            src_instance,
-            dst_instance,
-            app,
-            otg_multicast_info->tx_num_bytes[src_instance][dst_instance][app]);
-
-      if (size!=strlen(payload))
-        LOG_E(OTG,"[src %d][dst %d] The expected packet size does not match the payload size : size %d, strlen %zu \n",
-              src_instance, dst_instance, size, strlen(payload));
-      else {
-        LOG_I(OTG,"[src %d][dst %d]TX INFO pkt at time %d Size= [payload %d] [Total %zu] with seq num %d: |%s|%s| \n",
-              src_instance,
-              dst_instance,
-              ctime,
-              size,
-              strlen(header)+strlen(payload)+otg_hdr_size,
-              seq_num,
-              header,
-              payload);
-        LOG_D(OTG,"\n");
-      }
-
-      buffer_size = otg_hdr_size + strlen(header) + strlen(payload);
-      *pkt_size = buffer_size;
-      break;
-    } else {
-      //LOG_D(OTG,"no packet is generated \n");
-    }
-  }
-
-  if (buffer_size) {
-    return serialize_buffer(
-             header,
-             payload,
-             buffer_size,
-             0/*g_otg_multicast->application_type[src_instance][dst][app]*/,
-             flag, 0, ctime,
-             seq_num,
-             0,
-             HDR_IP_v4_MIN+HDR_UDP,
-             1,
-             src_instance,
-             dst_instance);
-  }
-
-  // application_types is MSCBR = 1 is set in g_otg_multicast init, but 0 is need in otg_rx for coherence with index of otg_multicast_info
-  return NULL;
-}
-
-
-
 int otg_hdr_size(
   const int src_instance,
   const int dst_instance)
@@ -512,8 +395,6 @@ int otg_hdr_size(
 
   return otg_info->hdr_size[src_instance][dst_instance];
 }
-
-
 
 void init_packet_gen(
   const int src_instance,
@@ -533,8 +414,6 @@ void init_packet_gen(
   } */
 }
 
-
-
 void check_ctime(int ctime)
 {
   if (ptime>ctime)
@@ -542,8 +421,6 @@ void check_ctime(int ctime)
 
   ptime=ctime;
 }
-
-
 
 int check_data_transmit(
   const int src_instance,
@@ -666,8 +543,6 @@ int check_data_transmit(
   return size;
 }
 
-
-
 unsigned int get_application_state(
   const int src_instance,
   const int dst_instance,
@@ -688,8 +563,6 @@ unsigned int get_application_state(
     break;
   }
 }
-
-
 
 void header_size_gen(
   const int src_instance,
@@ -724,37 +597,6 @@ void header_size_gen(
     otg_info->header_size_app[src_instance][dst_instance][application]=size_header;
   }
 }
-
-
-
-void header_size_gen_multicast(
-  const int src_instance,
-  const int dst_instance,
-  const int application)
-{
-
-  unsigned int size_header=0;
-
-  if (otg_multicast_info->header_size_app[src_instance][dst_instance][application]==0) {
-
-    if (g_otg_multicast->ip_v[src_instance][dst_instance][application]==1) {
-      size_header+=HDR_IP_v4_MIN;
-    } else if  (g_otg_multicast->ip_v[src_instance][dst_instance][application]==2) {
-      size_header+=HDR_IP_v6;
-    }
-
-    if (g_otg_multicast->trans_proto[src_instance][dst_instance][application]==1) {
-      size_header+= HDR_UDP ;
-    } else if (g_otg_multicast->trans_proto[src_instance][dst_instance][application]==2) {
-      size_header+= HDR_TCP;
-    }
-
-    //   LOG_I(OTG,"multicast header is set to %d\n", size_header);
-    otg_multicast_info->header_size_app[src_instance][dst_instance][application]=size_header;
-  }
-}
-
-
 
 // Generate a random string[size]
 char *random_string(
@@ -828,8 +670,6 @@ char *random_string(
   return data;
 }
 
-
-
 unsigned int header_size(const int hdr_size)
 {
 
@@ -843,8 +683,6 @@ unsigned int header_size(const int hdr_size)
   return(size);
 
 }
-
-
 
 unsigned char * serialize_buffer(
   char* const header,
@@ -901,153 +739,6 @@ unsigned char * serialize_buffer(
 
   return tx_buffer;
 }
-
-void init_predef_multicast_traffic(void)
-{
-  int i, j, k;
-
-  for (i=0; i<2; i++) { // src //maxServiceCount
-    for (j=1; j<3; j++) { // dst // maxSessionPerPMCH
-      for (k=0; k<1/*MAX_NUM_APPLICATION*/; k++) {
-        switch(g_otg_multicast->application_type[i][j][k]) {
-        case  MSCBR :
-          LOG_D(OTG, "configure MSCBR for eMBMS (service %d, session %d, app %d)\n", i, j, k);
-          g_otg_multicast->trans_proto[i][j][k]= UDP;
-          g_otg_multicast->ip_v[i][j][k]= IPV4;
-
-          g_otg_multicast->idt_dist[i][j][k]= FIXED;
-          g_otg_multicast->idt_min[i][j][k]= 40;// can modify here to increase the frequency of generate data
-          g_otg_multicast->idt_max[i][j][k]= 40;
-
-          g_otg_multicast->size_dist[i][j][k]= FIXED;
-          g_otg_multicast->size_min[i][j][k]= 256;
-          g_otg_multicast->size_max[i][j][k]=  256;//can not be greater than 1500 which is max_ip_packet_size in pdcp.c
-
-
-          g_otg_multicast->flow_duration[i][j][k] = 1000; // the packet will be generated after duration
-          header_size_gen_multicast(i,j,k);
-          break;
-
-        case  MMCBR :
-          LOG_D(OTG, "configure MSCBR for eMBMS (service %d, session %d, app %d)\n", i, j, k);
-          g_otg_multicast->trans_proto[i][j][k]= UDP;
-          g_otg_multicast->ip_v[i][j][k]= IPV4;
-
-          g_otg_multicast->idt_dist[i][j][k]= FIXED;
-          g_otg_multicast->idt_min[i][j][k]= 30;// can modify here to increase the frequency of generate data
-          g_otg_multicast->idt_max[i][j][k]= 40;
-
-          g_otg_multicast->size_dist[i][j][k]= FIXED;
-          g_otg_multicast->size_min[i][j][k]= 768;
-          g_otg_multicast->size_max[i][j][k]= 768 ;//can not be greater than 1500 which is max_ip_packet_size in pdcp.c
-
-
-          g_otg_multicast->flow_duration[i][j][k] = 1000; // the packet will be generated after duration
-          header_size_gen_multicast(i,j,k);
-          break;
-
-        case  MBCBR :
-          LOG_D(OTG, "configure MSCBR for eMBMS (service %d, session %d, app %d)\n", i, j, k);
-          g_otg_multicast->trans_proto[i][j][k]= UDP;
-          g_otg_multicast->ip_v[i][j][k]= IPV4;
-
-          g_otg_multicast->idt_dist[i][j][k]=FIXED;
-          g_otg_multicast->idt_min[i][j][k]= 20;// can modify here to increase the frequency of generate data
-          g_otg_multicast->idt_max[i][j][k]= 20;
-
-          g_otg_multicast->size_dist[i][j][k]= FIXED;
-          g_otg_multicast->size_min[i][j][k]= 1400;
-          g_otg_multicast->size_max[i][j][k]= 1400 ;//can not be greater than 1500 which is max_ip_packet_size in pdcp.c
-
-
-          g_otg_multicast->flow_duration[i][j][k] = 1000; // the packet will be generated after duration
-          header_size_gen_multicast(i,j,k);
-          break;
-
-        case  MSVBR:
-          LOG_D(OTG, "configure MSCBR for eMBMS (service %d, session %d, app %d)\n", i, j, k);
-          g_otg_multicast->trans_proto[i][j][k]= UDP;
-          g_otg_multicast->ip_v[i][j][k]= IPV4;
-
-          g_otg_multicast->idt_dist[i][j][k]=UNIFORM;
-          g_otg_multicast->idt_min[i][j][k]= 20;// can modify here to increase the frequency of generate data
-          g_otg_multicast->idt_max[i][j][k]= 40;
-
-          g_otg_multicast->size_dist[i][j][k]= UNIFORM;
-          g_otg_multicast->size_min[i][j][k]= 64;
-          g_otg_multicast->size_max[i][j][k]= 512 ;//can not be greater than 1500 which is max_ip_packet_size in pdcp.c
-
-
-          g_otg_multicast->flow_duration[i][j][k] = 1000; // the packet will be generated after duration
-          header_size_gen_multicast(i,j,k);
-          break;
-
-        case  MMVBR:
-          LOG_D(OTG, "configure MSCBR for eMBMS (service %d, session %d, app %d)\n", i, j, k);
-          g_otg_multicast->trans_proto[i][j][k]= UDP;
-          g_otg_multicast->ip_v[i][j][k]= IPV4;
-
-          g_otg_multicast->idt_dist[i][j][k]=UNIFORM;
-          g_otg_multicast->idt_min[i][j][k]= 15;// can modify here to increase the frequency of generate data
-          g_otg_multicast->idt_max[i][j][k]= 30;
-
-          g_otg_multicast->size_dist[i][j][k]= UNIFORM;
-          g_otg_multicast->size_min[i][j][k]= 512;
-          g_otg_multicast->size_max[i][j][k]= 1024 ;//can not be greater than 1500 which is max_ip_packet_size in pdcp.c
-
-
-          g_otg_multicast->flow_duration[i][j][k] = 1000; // the packet will be generated after duration
-          header_size_gen_multicast(i,j,k);
-          break;
-
-        case  MBVBR:
-          LOG_D(OTG, "configure MSCBR for eMBMS (service %d, session %d, app %d)\n", i, j, k);
-          g_otg_multicast->trans_proto[i][j][k]= UDP;
-          g_otg_multicast->ip_v[i][j][k]= IPV4;
-
-          g_otg_multicast->idt_dist[i][j][k]=UNIFORM;
-          g_otg_multicast->idt_min[i][j][k]= 5;// can modify here to increase the frequency of generate data
-          g_otg_multicast->idt_max[i][j][k]= 15;
-
-          g_otg_multicast->size_dist[i][j][k]= UNIFORM;
-          g_otg_multicast->size_min[i][j][k]= 1024;
-          g_otg_multicast->size_max[i][j][k]= 1400 ;//can not be greater than 1500 which is max_ip_packet_size in pdcp.c
-
-
-          g_otg_multicast->flow_duration[i][j][k] = 1000; // the packet will be generated after duration
-          header_size_gen_multicast(i,j,k);
-          break;
-
-        case MVIDEO_VBR_4MBPS :
-
-          LOG_D(OTG,"Configure MSCBR for eMBMS (service %d, session %d, app %d)\n", i, j, k);
-          g_otg_multicast->trans_proto[i][j][k]= UDP;
-          g_otg_multicast->ip_v[i][j][k]= IPV4;
-
-          g_otg_multicast->idt_dist[i][j][k]= FIXED;
-          g_otg_multicast->idt_min[i][j][k]= 40;// can modify here to increase the frequency of generate data
-          g_otg_multicast->idt_max[i][j][k]= 40;
-
-          /*the tarma initialization*/
-          otg_multicast_info->mtarma_video[i][j][k]=tarmaInitVideo(0);
-          tarmaSetupVideoGop12(otg_multicast_info->mtarma_video[i][j][k],2.5);
-          LOG_I(OTG,"[CONFIG] Multicast Video VBR 4MBPS, src = %d, dst = %d, dist IDT = %d\n", i, j, g_otg_multicast->idt_dist[i][j][k]);
-
-          //g_otg_multicast->duration[i][j][k] = 1000; // the packet will be generated after duration
-          header_size_gen_multicast(i,j,k);
-          break;
-
-        default :
-          LOG_W(OTG, "not supported model for multicast traffic\n");
-
-        }
-
-      }
-    }
-  }
-}
-
-
 
 void init_predef_traffic(
   const unsigned char nb_ue_local,
@@ -1834,8 +1525,6 @@ void init_predef_traffic(
   }
 }
 
-
-
 int background_gen(
   const int src_instance,
   const int dst_instance,
@@ -1915,8 +1604,6 @@ int background_gen(
 
 }
 
-
-
 int header_size_gen_background(
   const int src_instance,
   const int dst_instance)
@@ -1956,8 +1643,6 @@ int header_size_gen_background(
   LOG_D(OTG," [SRC %d][DST %d]  BACKGROUND TRAFFIC:: size header %d \n", src_instance, dst_instance, otg_info->header_size_background[src_instance][dst_instance]);
   return otg_info->header_size_background[src_instance][dst_instance];
 }
-
-
 
 void state_management(
   const int src_instance,
@@ -2104,9 +1789,6 @@ void state_management(
     }
   }
 }
-
-
-
 
 void voip_traffic(
   const int src_instance,

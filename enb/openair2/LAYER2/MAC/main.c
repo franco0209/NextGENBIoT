@@ -112,13 +112,6 @@ char layer2_init_UE(module_id_t module_idP)
   return 0;
 }
 
-void mac_UE_out_of_sync_ind(module_id_t module_idP, frame_t frameP, uint16_t eNB_index)
-{
-
-  //  Mac_rlc_xface->mac_out_of_sync_ind(Mod_id, frameP, eNB_index);
-}
-
-
 int mac_top_init(int eMBMS_active, char *uecap_xer, uint8_t cba_group_active, uint8_t HO_active)
 {
 
@@ -405,9 +398,7 @@ int mac_init_global_param(void)
   //  Mac_rlc_xface->mrbch_phy_sync_failure=mrbch_phy_sync_failure;
   //  Mac_rlc_xface->dl_phy_sync_success=dl_phy_sync_success;
 
-
-
-  LOG_I(MAC,"[MAIN] RLC interface setup and init\n");
+LOG_I(MAC,"[MAIN] RLC interface setup and init\n");
   rrc_init_global_param();
   //MP: otherwise we call the initialization of the RRC NB-IoT module (see mac_init_global_param_NB_IoT)
 
@@ -421,25 +412,6 @@ int mac_init_global_param(void)
   LOG_I(MAC,"[MAIN] Init Global Param Done\n");
 
   return 0;
-}
-
-
-void mac_top_cleanup(void)
-{
-
-#ifndef USER_MODE
-  pdcp_module_cleanup ();
-#endif
-
-  if (NB_UE_INST>0) {
-    free (UE_mac_inst);
-  }
-
-  if (NB_eNB_INST>0) {
-    free(eNB_mac_inst);
-  }
-
-  free( Mac_rlc_xface);
 }
 
 int l2_init(LTE_DL_FRAME_PARMS *frame_parms,int eMBMS_active, char *uecap_xer,uint8_t cba_group_active, uint8_t HO_active)

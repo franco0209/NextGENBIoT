@@ -269,17 +269,6 @@ uint8_t *get_NB_IoT_SIB23(void)
   return eNB_rrc_inst_NB_IoT->carrier[0].SIB23_NB_IoT;
 }
 
-uint8_t get_NB_IoT_SIB23_size(void)
-{
-  return eNB_rrc_inst_NB_IoT->carrier[0].sizeof_SIB23_NB_IoT;
-}
-
-
-long *get_NB_IoT_SIB1_eutracontrolregionsize(void)
-{
-  return eNB_rrc_inst_NB_IoT->carrier[0].sib1_NB_IoT->eutraControlRegionSize_r13;
-}
-
 void init_testing_NB_IoT(uint8_t Mod_id, int CC_id, rrc_eNB_carrier_data_NB_IoT_t *carrier, RrcConfigurationReq *configuration, uint32_t frame, uint32_t hyper_frame)
 {
 
@@ -343,10 +332,7 @@ void init_testing_NB_IoT(uint8_t Mod_id, int CC_id, rrc_eNB_carrier_data_NB_IoT_
 
     //Configure MAC
 
-
-
-
-         rrc_mac_config_req_NB_IoT(Mod_id,
+rrc_mac_config_req_NB_IoT(Mod_id,
                                   CC_id,
                                   0,
                                   carrier,
@@ -753,52 +739,6 @@ rrc_eNB_get_next_transaction_identifier(
 
 //***************************************************For NB-IoT*************************************************//
 
-//-----------------------------------------------------------------------------
-void rrc_eNB_free_mem_UE_context_NB_IoT(
-  const protocol_ctxt_t*               const ctxt_pP,
-  struct rrc_eNB_ue_context_NB_IoT_s*         const ue_context_pP
-)
-//-----------------------------------------------------------------------------
-{
-  LOG_T(RRC,
-        PROTOCOL_RRC_CTXT_UE_FMT" Clearing UE context 0x%p (free internal structs)\n",
-        PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP),
-        ue_context_pP);
-
-  //no Scell in NB-IoT --> no DC (Dual Connectivity)
-
-  if (ue_context_pP->ue_context.SRB_configList) {
-    ASN_STRUCT_FREE(asn_DEF_SRB_ToAddModList_NB_r13, ue_context_pP->ue_context.SRB_configList);
-    ue_context_pP->ue_context.SRB_configList = NULL;
-  }
-
-  if (ue_context_pP->ue_context.DRB_configList) {
-    ASN_STRUCT_FREE(asn_DEF_DRB_ToAddModList_NB_r13, ue_context_pP->ue_context.DRB_configList);
-    ue_context_pP->ue_context.DRB_configList = NULL;
-  }
-
-  memset(ue_context_pP->ue_context.DRB_active, 0, sizeof(ue_context_pP->ue_context.DRB_active));
-
-  if (ue_context_pP->ue_context.physicalConfigDedicated_NB_IoT) {
-    ASN_STRUCT_FREE(asn_DEF_PhysicalConfigDedicated_NB_r13, ue_context_pP->ue_context.physicalConfigDedicated_NB_IoT);
-    ue_context_pP->ue_context.physicalConfigDedicated_NB_IoT = NULL;
-  }
-
-
-  if (ue_context_pP->ue_context.mac_MainConfig_NB_IoT) {
-    ASN_STRUCT_FREE(asn_DEF_MAC_MainConfig_NB_r13, ue_context_pP->ue_context.mac_MainConfig_NB_IoT);
-    ue_context_pP->ue_context.mac_MainConfig_NB_IoT = NULL;
-  }
-
-  //no sps in NB_IoT
-  //no meas object
-  //no report config
-  //no quantity config
-  //no meas gap config
-  //no measConfig
-
-
-}
 
 //***************************************************For NB-IoT*************************************************//
 
@@ -2469,85 +2409,6 @@ rrc_eNB_generate_defaultRRCConnectionReconfiguration(const protocol_ctxt_t* cons
 	       buffer,
 	       PDCP_TRANSMISSION_MODE_CONTROL);
 }
-
-
-
-//-----------------------------------------------------------------------------
-int
-rrc_eNB_generate_RRCConnectionReconfiguration_SCell(
-  const protocol_ctxt_t* const ctxt_pP,
-  rrc_eNB_ue_context_t* const ue_context_pP,
-  uint32_t dl_CarrierFreq_r10
-)
-//-----------------------------------------------------------------------------
-{
-
-  uint8_t size;
-  uint8_t buffer[100];
-
-#if defined(Rel10) || defined(Rel14)
-  uint8_t sCellIndexToAdd = 0; //one SCell so far
-
-  //   uint8_t sCellIndexToAdd;
-  //   sCellIndexToAdd = rrc_find_free_SCell_index(enb_mod_idP, ue_mod_idP, 1);
-  //  if (eNB_rrc_inst[enb_mod_idP].sCell_config[ue_mod_idP][sCellIndexToAdd] ) {
-  if (ue_context_pP->ue_context.sCell_config != NULL) {
-    ue_context_pP->ue_context.sCell_config[sCellIndexToAdd].cellIdentification_r10->dl_CarrierFreq_r10 = dl_CarrierFreq_r10;
-  } else {
-    LOG_E(RRC,"Scell not configured!\n");
-    return(-1);
-  }
-
-#endif
-  size = do_RRCConnectionReconfiguration(ctxt_pP,
-                                         buffer,
-                                         rrc_eNB_get_next_transaction_identifier(ctxt_pP->module_id),//Transaction_id,
-                                         (SRB_ToAddModList_t*)NULL,
-                                         (DRB_ToAddModList_t*)NULL,
-                                         (DRB_ToReleaseList_t*)NULL,
-                                         (struct SPS_Config*)NULL,
-                                         (struct PhysicalConfigDedicated*)NULL,
-                                         (MeasObjectToAddModList_t*)NULL,
-                                         (ReportConfigToAddModList_t*)NULL,
-                                         (QuantityConfig_t*)NULL,
-                                         (MeasIdToAddModList_t*)NULL,
-                                         (MAC_MainConfig_t*)NULL,
-                                         (MeasGapConfig_t*)NULL,
-                                         (MobilityControlInfo_t*)NULL,
-                                         (struct MeasConfig__speedStatePars*)NULL,
-                                         (RSRP_Range_t*)NULL,
-                                         (C_RNTI_t*)NULL,
-                                         (struct RRCConnectionReconfiguration_r8_IEs__dedicatedInfoNASList*)NULL
-
-#if defined(Rel10) || defined(Rel14)
-                                         , ue_context_pP->ue_context.sCell_config
-#endif
-                                        );
-  LOG_I(RRC,"[eNB %d] Frame %d, Logical Channel DL-DCCH, Generate RRCConnectionReconfiguration (bytes %d, UE id %x)\n",
-        ctxt_pP->module_id,ctxt_pP->frame, size, ue_context_pP->ue_context.rnti);
-
-  MSC_LOG_TX_MESSAGE(
-    MSC_RRC_ENB,
-    MSC_RRC_UE,
-    buffer,
-    size,
-    MSC_AS_TIME_FMT" rrcConnectionReconfiguration UE %x MUI %d size %u",
-    MSC_AS_TIME_ARGS(ctxt_pP),
-    ue_context_pP->ue_context.rnti,
-    rrc_eNB_mui,
-    size);
-
-  rrc_data_req(
-	       ctxt_pP,
-	       DCCH,
-	       rrc_eNB_mui++,
-	       SDU_CONFIRM_NO,
-	       size,
-	       buffer,
-	       PDCP_TRANSMISSION_MODE_CONTROL);
-  return(0);
-}
-
 
 //-----------------------------------------------------------------------------
 void
@@ -5049,9 +4910,7 @@ int rrc_eNB_decode_dcch_NB_IoT(
 
     printf("\n");
 
-
-
-  if ((dec_rval.code != RC_OK) && (dec_rval.consumed == 0)) {
+if ((dec_rval.code != RC_OK) && (dec_rval.consumed == 0)) {
     LOG_E(RRC, PROTOCOL_RRC_CTXT_UE_FMT" Failed to decode UL-DCCH (%zu bytes)\n",
           PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP),
           dec_rval.consumed);

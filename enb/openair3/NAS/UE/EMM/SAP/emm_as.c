@@ -149,28 +149,6 @@ static int _emm_as_release_req(const emm_as_release_t *, nas_release_req_t *);
 /******************  E X P O R T E D    F U N C T I O N S  ******************/
 /****************************************************************************/
 
-/****************************************************************************
- **                                                                        **
- ** Name:    emm_as_initialize()                                       **
- **                                                                        **
- ** Description: Initializes the EMMAS Service Access Point                **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:    None                                       **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    None                                       **
- **      Others:    NONE                                       **
- **                                                                        **
- ***************************************************************************/
-void emm_as_initialize(nas_user_t *user)
-{
-  LOG_FUNC_IN;
-
-  /* TODO: Initialize the EMMAS-SAP */
-
-  LOG_FUNC_OUT;
-}
 
 /****************************************************************************
  **                                                                        **
@@ -633,9 +611,6 @@ static int _emm_as_page_ind(const emm_as_page_t *msg)
 
   LOG_FUNC_RETURN (rc);
 }
-
-
-
 
 /****************************************************************************
  **                                                                        **
@@ -1441,8 +1416,6 @@ static int _emm_as_establish_req(const emm_data_t *emm_data, const emm_as_establ
 
   LOG_FUNC_RETURN (0);
 }
-
-
 
 /****************************************************************************
  **                                                                        **

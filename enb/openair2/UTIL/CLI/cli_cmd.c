@@ -88,12 +88,6 @@ int com_exit (char *arg)
   return (0);
 }
 
-/* CLI error Function . */
-void cli_error (char *caller)
-{
-  fprintf (stderr,"[CLI]an error running occured during the execution of %s function\n",
-           caller);
-}
 
 int prompt (char *arg)
 {

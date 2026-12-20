@@ -109,54 +109,6 @@ static as_message_t _as_data = {};  /* Access Stratum message     */
 /******************  E X P O R T E D    F U N C T I O N S  ******************/
 /****************************************************************************/
 
-/****************************************************************************
- **                                                                        **
- ** Name:  network_api_initialize()                                  **
- **                                                                        **
- ** Description: Initializes the network API from which the NAS layer      **
- **    will send/receive messages to/from the network sublayer   **
- **                                                                        **
- ** Inputs:  host:    The name of the host from which the net-   **
- **       work sublayer will connect                 **
- **      port:    The local port number                      **
- **      Others:  None                                       **
- **                                                                        **
- ** Outputs:   Return:  RETURNerror, RETURNok                      **
- **      Others:  _network_api_id                            **
- **                                                                        **
- ***************************************************************************/
-int network_api_initialize(const char* host, const char* port)
-{
-  LOG_FUNC_IN;
-
-  /* Initialize network socket handlers */
-  _network_api_id.open  = socket_udp_open;
-  _network_api_id.getfd = socket_get_fd;
-  _network_api_id.recv  = socket_recv;
-  _network_api_id.send  = socket_send;
-  _network_api_id.close = socket_close;
-  /* Initialize UDP communication channel with the network layer */
-#ifdef NAS_UE
-  _network_api_id.endpoint = NETWORK_API_OPEN(SOCKET_CLIENT, host, port);
-#endif
-#ifdef NAS_MME
-  _network_api_id.endpoint = NETWORK_API_OPEN(SOCKET_SERVER, NULL, port);
-#endif
-
-  if (_network_api_id.endpoint == NULL) {
-    const char* error = ( (errno < 0) ?
-                          gai_strerror(errno) : strerror(errno) );
-    LOG_TRACE(ERROR, "NET-API   - Failed to open connection endpoint, %s",
-              error);
-    LOG_FUNC_RETURN (RETURNerror);
-  }
-
-  gethostname(_network_api_send_buffer, NETWORK_API_SEND_BUFFER_SIZE);
-  LOG_TRACE(INFO, "NET-API   - Network's UDP socket %d is BOUND to %s/%s",
-            network_api_get_fd(), _network_api_send_buffer, port);
-
-  LOG_FUNC_RETURN (RETURNok);
-}
 
 /****************************************************************************
  **                                                                        **
@@ -177,76 +129,6 @@ int network_api_get_fd(void)
 {
   LOG_FUNC_IN;
   LOG_FUNC_RETURN (NETWORK_API_GETFD());
-}
-
-/****************************************************************************
- **                                                                        **
- ** Name:  network_api_get_data()                                    **
- **                                                                        **
- ** Description: Get a generic pointer to the network data structure.      **
- **    Casting to the proper type is necessary before its usage. **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:  _as_data                                   **
- **                                                                        **
- ** Outputs:   Return:  A generic pointer to the network data      **
- **       structure                                  **
- **      Others:  None                                       **
- **                                                                        **
- ***************************************************************************/
-const void* network_api_get_data(void)
-{
-  LOG_FUNC_IN;
-  LOG_FUNC_RETURN ((void*)(&_as_data));
-}
-
-/****************************************************************************
- **                                                                        **
- ** Name:  network_api_read_data()                                   **
- **                                                                        **
- ** Description: Read data received from the network sublayer              **
- **                                                                        **
- ** Inputs:  fd:    File descriptor of the connection endpoint **
- **       from which data have been received         **
- **      Others:  _network_api_id                            **
- **                                                                        **
- ** Outputs:   Return:  The number of bytes read when success;     **
- **       RETURNerror otherwise                      **
- **      Others:  _network_api_recv_buffer, _network_api_id  **
- **                                                                        **
- ***************************************************************************/
-int network_api_read_data(int fd)
-{
-  LOG_FUNC_IN;
-
-  int rbytes;
-
-  /* Sanity check */
-  int sfd = network_api_get_fd();
-
-  if (fd != sfd) {
-    LOG_TRACE(ERROR, "NET-API   - Endpoint %d is not the one created for communication with the network sublayer (%d)", fd, sfd);
-    LOG_FUNC_RETURN (RETURNerror);
-  }
-
-  memset(_network_api_recv_buffer, 0, NETWORK_API_RECV_BUFFER_SIZE);
-
-  /* Receive data from the network sublayer */
-  rbytes = NETWORK_API_RECV(_network_api_recv_buffer,
-                            NETWORK_API_RECV_BUFFER_SIZE);
-
-  if (rbytes == RETURNerror) {
-    LOG_TRACE(ERROR, "NET-API   - recv() failed, %s", strerror(errno));
-    LOG_FUNC_RETURN (RETURNerror);
-  } else if (rbytes == 0) {
-    LOG_TRACE(WARNING, "NET-API   - A signal was caught");
-  } else {
-    LOG_TRACE(INFO, "NET-API   - %d bytes received from the network "
-              "sublayer", rbytes);
-    LOG_DUMP(_network_api_recv_buffer, rbytes);
-  }
-
-  LOG_FUNC_RETURN (rbytes);
 }
 
 /****************************************************************************
@@ -294,73 +176,6 @@ int network_api_send_data(int fd, int length)
   }
 
   LOG_FUNC_RETURN (sbytes);
-}
-
-/****************************************************************************
- **                                                                        **
- ** Name:  network_api_close()                                       **
- **                                                                        **
- ** Description: Clean the network API from which the NAS layer sent/recei-**
- **    ved messages to/from the network sublayer                 **
- **                                                                        **
- ** Inputs:  fd:    File descriptor of the connection endpoint **
- **       allocated by the system to communicate     **
- **       with the network sublayer                  **
- **      Others:  None                                       **
- **                                                                        **
- ** Outputs:   Return:  None                                       **
- **      Others:  _network_api_id                            **
- **                                                                        **
- ***************************************************************************/
-void network_api_close(int fd)
-{
-  LOG_FUNC_IN;
-
-  /* Sanity check */
-  int sfd = network_api_get_fd();
-
-  if (fd != sfd) {
-    LOG_TRACE(ERROR, "NET-API   - Endpoint %d is not the one created for communication with the network sublayer (%d)", fd, sfd);
-    LOG_FUNC_OUT;
-    return;
-  }
-
-  /* Cleanup the connection endpoint */
-  NETWORK_API_CLOSE();
-  _network_api_id.endpoint = NULL;
-
-  LOG_FUNC_OUT;
-}
-
-/****************************************************************************
- **                                                                        **
- ** Name:  network_api_decode_data()                                 **
- **                                                                        **
- ** Description: Decodes the message received from the network and fills   **
- **    the corresponding network data structure.                 **
- **                                                                        **
- ** Inputs:  length:  Number of bytes to decode                  **
- **      Others:  _network_api_recv_buffer                   **
- **                                                                        **
- ** Outputs:   Return:  The identifier of the received AS          **
- **       message when successfully decoded;         **
- **       RETURNerror otherwise                      **
- **      Others:  _as_data                                   **
- **                                                                        **
- ***************************************************************************/
-int network_api_decode_data(int length)
-{
-  LOG_FUNC_IN;
-
-  /* Decode the Access Stratum message received from the network */
-  int as_id = as_message_decode(_network_api_recv_buffer, &_as_data, length);
-
-  if (as_id != RETURNerror) {
-    LOG_TRACE(INFO, "NET-API   - AS message id=0x%x successfully decoded",
-              as_id);
-  }
-
-  LOG_FUNC_RETURN (as_id);
 }
 
 /****************************************************************************

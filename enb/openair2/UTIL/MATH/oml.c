@@ -57,11 +57,6 @@ double uniform_rng()
   return random;
 }
 
-
-
-
-
-
 // Uniform Distribution using the Uniform_Random_Number_Generator
 
 double uniform_dist(int min, int max)
@@ -132,9 +127,6 @@ double poisson_dist(double lambda)
   return poisson_rn;
 
 }
-
-
-
 
 double weibull_dist(double scale, double shape)
 {
@@ -221,39 +213,4 @@ double lognormal_dist(double mean, double std_dev)
   lognormal_rn= exp(gaussian_dist(mean, std_dev));
   return lognormal_rn;
 }
-
-
-
-double wichman_hill()   // not used
-{
-
-  double temp, random;
-  int modx = x % 177;
-  int mody = y % 176;
-  int modz = z % 178;
-
-  //First  Generator
-  x = (171 * modx) - (2 * modx);
-
-  if (x < 0)
-    x += 30269;
-
-  //Second  Generator
-  y = (172 * mody) - (35 * mody);
-
-  if (y < 0)
-    y += 30307;
-
-  //Third Generator
-  z = (170 * modz) - (63 * modz);
-
-  if (z < 0)
-    z += 30323;
-
-  temp = (x / 30269.0) + (y / 30307.0) + (z / 30323.0);
-  random = temp - (int)temp;
-
-  return random;
-}
-
 

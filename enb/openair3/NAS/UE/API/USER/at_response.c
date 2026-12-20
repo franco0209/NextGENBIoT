@@ -129,43 +129,6 @@ static const char* _at_response_event_str[] = {
 /******************  E X P O R T E D    F U N C T I O N S  ******************/
 /****************************************************************************/
 
-/****************************************************************************
- **                                                                        **
- ** Name:  at_response_encode()                                      **
- **                                                                        **
- ** Description: Encodes AT command response message                       **
- **                                                                        **
- ** Inputs   at_response: AT response data to encode                 **
- **      Others:  None                                       **
- **                                                                        **
- ** Outputs:   buffer:  Pointer to the encoded data buffer         **
- **      Return:  The number of characters in the buffer     **
- **       when data have been successfully encoded;  **
- **       RETURNerror otherwise.                     **
- **      Others:  None                                       **
- **                                                                        **
- ***************************************************************************/
-int at_response_encode(char* buffer, const at_response_t* at_response)
-{
-  LOG_FUNC_IN;
-
-  int bytes = RETURNerror;
-  _at_response_encode_function_t encode;
-
-  if (at_response->id < AT_RESPONSE_ID_MAX) {
-    /* Call encoding function applicable to the AT command response */
-    encode = _at_response_encode_function[at_response->id];
-
-    if (encode != NULL) {
-      bytes = (*encode)(buffer, at_response);
-    } else {
-      /* Generic encoding: OK, ERROR */
-      bytes = 0;
-    }
-  }
-
-  LOG_FUNC_RETURN (bytes);
-}
 
 /****************************************************************************/
 /*********************  L O C A L    F U N C T I O N S  *********************/

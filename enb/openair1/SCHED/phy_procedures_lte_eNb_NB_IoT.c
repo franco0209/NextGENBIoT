@@ -103,118 +103,6 @@
 int npdsch_rep_to_array[3]      = {4,8,16}; //TS 36.213 Table 16.4.1.3-3
 int sib1_startFrame_to_array[4] = {0,16,32,48};//TS 36.213 Table 16.4.1.3-4
 
-//New----------------------------------------------------
-//return -1 whenever no SIB1-NB transmission occur.
-//return sib1_startFrame when transmission occur in the current frame
-uint32_t is_SIB1_NB_IoT(const frame_t          frameP,
-                        long                   schedulingInfoSIB1,   //from the mib
-                        int                    physCellId,           //by configuration
-                        NB_IoT_eNB_NDLSCH_t   *ndlsch_SIB1
-                        )
-{
-  uint8_t    nb_rep=0; // number of sib1-nb repetitions within the 256 radio frames
-  uint32_t   sib1_startFrame;
-  uint32_t   sib1_period_NB_IoT = 256;//from specs TS 36.331 (rf)
-  uint8_t    index;
-  int        offset;
-  int        period_nb; // the number of the actual period over the 1024 frames
-
-        if(schedulingInfoSIB1 > 11 || schedulingInfoSIB1 < 0){
-          LOG_E(RRC, "is_SIB1_NB_IoT: schedulingInfoSIB1 value not allowed");
-          return 0;
-        }
-
-
-        //SIB1-NB period number
-        period_nb = (int) frameP/sib1_period_NB_IoT;
-
-
-        //number of repetitions
-        nb_rep = npdsch_rep_to_array[schedulingInfoSIB1%3];
-
-        //based on number of rep. and the physical cell id we derive the starting radio frame (TS 36.213 Table 16.4.1.3-3/4)
-        switch(nb_rep)
-        {
-        case 4:
-          //physCellId%4 possible value are 0,1,2,3
-          sib1_startFrame = sib1_startFrame_to_array[physCellId%4];
-          break;
-        case 8:
-          //physCellId%2possible value are 0,1
-          sib1_startFrame = sib1_startFrame_to_array[physCellId%2];
-          break;
-        case 16:
-          //physCellId%2 possible value are 0,1
-          if(physCellId%2 == 0)
-            sib1_startFrame = 0;
-          else
-            sib1_startFrame = 1; // the only case in which the starting frame is odd
-          break;
-        default:
-          LOG_E(RRC, "Number of repetitions %d not allowed", nb_rep);
-          return -1;
-        }
-
-        //check the actual frame w.r.t SIB1-NB starting frame
-        if(frameP < sib1_startFrame + period_nb*256){
-          LOG_T(RRC, "the actual frame %d is before the SIB1-NB starting frame %d of the period--> bcch_sdu_legnth = 0", frameP, sib1_startFrame + period_nb*256);
-          return -1;
-        }
-
-
-        //calculate offset between SIB1-NB repetitions (repetitions are equally spaced)
-        offset = (sib1_period_NB_IoT-(16*nb_rep))/nb_rep;
-
-        //loop over the SIB1-NB period
-        for( int i = 0; i < nb_rep; i++)
-        {
-          //find the correct sib1-nb repetition interval in which the actual frame is
-
-          //this is the start frame of a repetition
-          index = sib1_startFrame+ i*(16+offset) + period_nb*256;
-
-          //the actual frame is in a gap between two consecutive repetitions
-          if(frameP < index)
-          {
-              ndlsch_SIB1->sib1_rep_start      = 0;
-              ndlsch_SIB1->relative_sib1_frame = 0;
-                return -1;
-          }
-          //this is needed for ndlsch_procedure
-          else if(frameP == index)
-          {
-            //the actual frame is the start of a new repetition (SIB1-NB should be retransmitted)
-            ndlsch_SIB1->sib1_rep_start      = 1;
-            ndlsch_SIB1->relative_sib1_frame = 1;
-            return sib1_startFrame;
-          }
-          else
-            ndlsch_SIB1->sib1_rep_start = 0;
-
-          //check in the current SIB1_NB repetition
-          if(frameP>= index && frameP <= (index+15))
-          {
-            //find if the actual frame is one of the "every other frame in 16 continuous frame" in which SIB1-NB is transmitted
-
-            for(int y = 0; y < 16; y += 2) //every other frame (increment by 2)
-            {
-              if(frameP == index + y)
-              {
-                //this flag tell which is the number of the current frame w.r.t the 8th (over the continuous 16) in a repetition
-                ndlsch_SIB1->relative_sib1_frame = y/2 + 1; //1st, 2nd, 3rd,...
-                return sib1_startFrame;
-              }
-            }
-
-            //if we are here means that the frame was inside the repetition interval but not considered for SIB1-NB transmission
-            ndlsch_SIB1->relative_sib1_frame = 0;
-            return -1;
-         }
-
-        }
-
-        return -1;
-}
 
 /* For NB-IoT, we put NPBCH in later part, since it would be scheduled by MAC scheduler
 * It generates all the downlink message : NPBCH, NSSS, NPSS, NRS, NPDCCH and NPDSCH
@@ -661,8 +549,6 @@ void generate_eNB_dlsch_params_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t * proc,n
 
 }
 
-
-
 void generate_eNB_ulsch_params_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc,nfapi_hi_dci0_request_pdu_t *hi_dci0_pdu) {
 
   //int UE_id = -1;
@@ -705,10 +591,6 @@ void generate_eNB_ulsch_params_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc,nf
   
 }
 
-
-
-
-
 extern int oai_exit;
 
 /*
@@ -745,8 +627,6 @@ extern int oai_exit;
  * (see schedule_response implementation)
  *
  */
-
-
 
 uint32_t rx_nprach_NB_IoT(PHY_VARS_eNB *eNB, int frame, uint8_t subframe, uint16_t *rnti, uint16_t *preamble_index, uint16_t *timing_advance) {
 
@@ -839,10 +719,8 @@ void fill_rx_indication_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc,uint8_t d
       //  pdu->rx_ue_information.handle          = eNB->ulsch[UE_id]->handle;
       // pdu->rx_ue_information.tl.tag          = NFAPI_RX_UE_INFORMATION_TAG;
       //pdu->rx_indication_rel8.tl.tag         = NFAPI_RX_INDICATION_REL8_TAG;
-      
-     
 
-      /*if(msg3_flag == 1)
+/*if(msg3_flag == 1)
       {
           pdu->rx_indication_rel8.length         = 6; //eNB->ulsch_NB_IoT[0]->harq_process->TBS>>3;
           int m =0;
@@ -864,8 +742,6 @@ void fill_rx_indication_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc,uint8_t d
       pthread_mutex_unlock(&eNB->UL_INFO_mutex);
 
 }
-
-
 
 void npusch_procedures(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc)
 {

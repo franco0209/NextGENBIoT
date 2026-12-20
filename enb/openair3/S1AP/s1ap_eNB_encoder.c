@@ -439,29 +439,6 @@ int s1ap_eNB_encode_initial_ue_message(
                                           initialUEMessage_p);
 }
 
-static inline
-int s1ap_eNB_encode_trace_failure(
-  S1ap_TraceFailureIndicationIEs_t *trace_failure_ies_p,
-  uint8_t                         **buffer,
-  uint32_t                         *length)
-{
-  S1ap_TraceFailureIndication_t  trace_failure;
-  S1ap_TraceFailureIndication_t *trace_failure_p = &trace_failure;
-
-  memset((void *)trace_failure_p, 0, sizeof(trace_failure));
-
-  if (s1ap_encode_s1ap_tracefailureindicationies(
-        trace_failure_p, trace_failure_ies_p) < 0) {
-    return -1;
-  }
-
-  return s1ap_generate_initiating_message(buffer,
-                                          length,
-                                          S1ap_ProcedureCode_id_TraceFailureIndication,
-                                          S1ap_Criticality_reject,
-                                          &asn_DEF_S1ap_TraceFailureIndication,
-                                          trace_failure_p);
-}
 
 static inline
 int s1ap_eNB_encode_initial_context_setup_response(

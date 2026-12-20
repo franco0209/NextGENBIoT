@@ -45,8 +45,6 @@ Description Defines the EPS Mobility Management procedures executed at
 #include "emmData.h"
 #include "user_defs.h"
 
-
-
 /****************************************************************************/
 /****************  E X T E R N A L    D E F I N I T I O N S  ****************/
 /****************************************************************************/
@@ -185,27 +183,6 @@ static const emm_fsm_handler_t _emm_fsm_handlers[EMM_STATE_MAX] = {
 /******************  E X P O R T E D    F U N C T I O N S  ******************/
 /****************************************************************************/
 
-/****************************************************************************
- **                                                                        **
- ** Name:    emm_fsm_initialize()                                      **
- **                                                                        **
- ** Description: Initializes the EMM state machine                         **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:    None                                       **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    None                                       **
- **      Others:    _emm_fsm_status                            **
- **                                                                        **
- ***************************************************************************/
-emm_fsm_state_t emm_fsm_initialize()
-{
-  LOG_FUNC_IN;
-
-  LOG_FUNC_OUT;
-  return EMM_NULL;
-}
 
 /****************************************************************************
  **                                                                        **

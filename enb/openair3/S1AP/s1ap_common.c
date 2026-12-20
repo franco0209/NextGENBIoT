@@ -122,40 +122,6 @@ ssize_t s1ap_generate_successfull_outcome(
   return encoded;
 }
 
-ssize_t s1ap_generate_unsuccessfull_outcome(
-  uint8_t               **buffer,
-  uint32_t               *length,
-  e_S1ap_ProcedureCode         procedureCode,
-  S1ap_Criticality_t           criticality,
-  asn_TYPE_descriptor_t  *td,
-  void                   *sptr)
-{
-  S1AP_PDU_t pdu;
-  ssize_t    encoded;
-
-  memset(&pdu, 0, sizeof(S1AP_PDU_t));
-
-  pdu.present = S1AP_PDU_PR_unsuccessfulOutcome;
-  pdu.choice.successfulOutcome.procedureCode = procedureCode;
-  pdu.choice.successfulOutcome.criticality   = criticality;
-  ANY_fromType_aper(&pdu.choice.successfulOutcome.value, td, sptr);
-
-  if (asn1_xer_print) {
-    xer_fprint(stdout, &asn_DEF_S1AP_PDU, (void *)&pdu);
-  }
-
-  /* We can safely free list of IE from sptr */
-  ASN_STRUCT_FREE_CONTENTS_ONLY(*td, sptr);
-
-  if ((encoded = aper_encode_to_new_buffer(&asn_DEF_S1AP_PDU, 0, &pdu,
-                 (void **)buffer)) < 0) {
-    return -1;
-  }
-
-  *length = encoded;
-
-  return encoded;
-}
 
 S1ap_IE_t *s1ap_new_ie(
   S1ap_ProtocolIE_ID_t   id,
@@ -190,7 +156,3 @@ S1ap_IE_t *s1ap_new_ie(
   return buff;
 }
 
-void s1ap_handle_criticality(S1ap_Criticality_t criticality)
-{
-
-}

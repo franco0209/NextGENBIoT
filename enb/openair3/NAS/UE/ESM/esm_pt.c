@@ -69,34 +69,6 @@ static int _esm_pt_get_available_entry(esm_pt_data_t *esm_pt_data);
 /******************  E X P O R T E D    F U N C T I O N S  ******************/
 /****************************************************************************/
 
-/****************************************************************************
- **                                                                        **
- ** Name:    esm_pt_initialize()                                       **
- **                                                                        **
- ** Description: Initialize ESM procedure transaction data                 **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:    None                                       **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    None                                       **
- **                                                                        **
- ***************************************************************************/
-esm_pt_data_t *esm_pt_initialize(void)
-{
-  LOG_FUNC_IN;
-  esm_pt_data_t *esm_pt_data = calloc_or_fail(sizeof(esm_pt_data_t));
-  int i;
-
-  esm_pt_data->index = 0;
-
-  for (i = 0; i < ESM_PT_DATA_SIZE + 1; i++) {
-    esm_pt_data->context[i] = NULL;
-  }
-
-  LOG_FUNC_OUT;
-  return esm_pt_data;
-}
 
 /****************************************************************************
  **                                                                        **
@@ -391,39 +363,6 @@ int esm_pt_set_status(esm_pt_data_t *esm_pt_data, int pti, esm_pt_state status)
   LOG_FUNC_RETURN (RETURNerror);
 }
 
-/****************************************************************************
- **                                                                        **
- ** Name:    esm_pt_get_status()                                       **
- **                                                                        **
- ** Description: Get the current status value of the specified procedure   **
- **      transaction                                               **
- **                                                                        **
- ** Inputs:  pti:       The identity of the procedure transaction  **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    The current value of the ESM procedure     **
- **             transaction status                         **
- **      Others:    None                                       **
- **                                                                        **
- ***************************************************************************/
-esm_pt_state esm_pt_get_status(esm_pt_data_t *esm_pt_data, int pti)
-{
-  if ( (pti < ESM_PTI_MIN) || (pti > ESM_PTI_MAX) ) {
-    return (ESM_PT_INACTIVE);
-  }
-
-  if (esm_pt_data->context[pti - ESM_PTI_MIN] == NULL) {
-    /* Procedure transaction not allocated */
-    return (ESM_PT_INACTIVE);
-  }
-
-  if (esm_pt_data->context[pti - ESM_PTI_MIN]->pti != pti) {
-    /* Procedure transaction not assigned */
-    return (ESM_PT_INACTIVE);
-  }
-
-  return (esm_pt_data->context[pti - ESM_PTI_MIN]->status);
-}
 
 /****************************************************************************
  **                                                                        **

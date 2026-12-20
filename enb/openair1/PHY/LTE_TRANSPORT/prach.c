@@ -269,8 +269,6 @@ PRACH_TDD_PREAMBLE_MAP tdd_preamble_map[64][7] = {
   }
 };
 
-
-
 uint16_t prach_root_sequence_map0_3[838] = { 129, 710, 140, 699, 120, 719, 210, 629, 168, 671, 84, 755, 105, 734, 93, 746, 70, 769, 60, 779,
                                              2, 837, 1, 838,
                                              56, 783, 112, 727, 148, 691,
@@ -342,26 +340,6 @@ uint16_t prach_root_sequence_map4[138] = {  1,138,2,137,3,136,4,135,5,134,6,133,
                                          };
 
 #ifdef USER_MODE
-void dump_prach_config(LTE_DL_FRAME_PARMS *frame_parms,uint8_t subframe)
-{
-
-  FILE *fd;
-
-  fd = fopen("prach_config.txt","w");
-  fprintf(fd,"prach_config: subframe          = %d\n",subframe);
-  fprintf(fd,"prach_config: N_RB_UL           = %d\n",frame_parms->N_RB_UL);
-  fprintf(fd,"prach_config: frame_type        = %s\n",(frame_parms->frame_type==1) ? "TDD":"FDD");
-
-  if(frame_parms->frame_type==1) fprintf(fd,"prach_config: tdd_config        = %d\n",frame_parms->tdd_config);
-
-  fprintf(fd,"prach_config: rootSequenceIndex = %d\n",frame_parms->prach_config_common.rootSequenceIndex);
-  fprintf(fd,"prach_config: prach_ConfigIndex = %d\n",frame_parms->prach_config_common.prach_ConfigInfo.prach_ConfigIndex);
-  fprintf(fd,"prach_config: Ncs_config        = %d\n",frame_parms->prach_config_common.prach_ConfigInfo.zeroCorrelationZoneConfig);
-  fprintf(fd,"prach_config: highSpeedFlag     = %d\n",frame_parms->prach_config_common.prach_ConfigInfo.highSpeedFlag);
-  fprintf(fd,"prach_config: n_ra_prboffset    = %d\n",frame_parms->prach_config_common.prach_ConfigInfo.prach_FreqOffset);
-  fclose(fd);
-
-}
 #endif
 
 // This function computes the du
@@ -1491,11 +1469,8 @@ void rx_prach(PHY_VARS_eNB *eNB,
     if (new_dft == 1) {
       new_dft = 0;
       Xu=(int16_t*)eNB->X_u[preamble_offset-first_nonzero_root_idx];
-      
 
-
-      
-      k = (12*n_ra_prb) - 6*eNB->frame_parms.N_RB_UL;
+k = (12*n_ra_prb) - 6*eNB->frame_parms.N_RB_UL;
       
       if (k<0)
 	k+=(eNB->frame_parms.ofdm_symbol_size);
@@ -1508,10 +1483,8 @@ void rx_prach(PHY_VARS_eNB *eNB,
       
       // printf("First prach carrier : k %d\n",k);
       k*=2;
-      
 
-      
-      memset( prachF, 0, sizeof(int16_t)*2*1024 );
+memset( prachF, 0, sizeof(int16_t)*2*1024 );
 #ifdef PRACH_DEBUG
       write_output("prach_rx0.m","prach_rx0",prach[0],6144+792,1,1);
 #endif

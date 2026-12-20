@@ -193,46 +193,6 @@ int udp_eNB_create_socket(int port, char *ip_addr, task_id_t task_id)
   return sd;
 }
 
-int
-udp_eNB_send_to(
-  int sd,
-  uint16_t port,
-  uint32_t address,
-  const uint8_t *buffer,
-  uint32_t length)
-{
-  struct sockaddr_in to;
-  socklen_t          to_length;
-
-  if (sd <= 0 || ((buffer == NULL) && (length > 0))) {
-    LOG_E(UDP_, "udp_send_to: bad param\n");
-    return -1;
-  }
-
-  memset(&to, 0, sizeof(struct sockaddr_in));
-  to_length = sizeof(to);
-
-  to.sin_family      = AF_INET;
-  to.sin_port        = htons(port);
-  to.sin_addr.s_addr = address;
-
-  if (sendto(sd, (void *)buffer, (size_t)length, 0, (struct sockaddr *)&to,
-             to_length) < 0) {
-    LOG_E(UDP_,
-          "[SD %d] Failed to send data to "IPV4_ADDR" on port %d, buffer size %u\n",
-          sd, IPV4_ADDR_FORMAT(address), port, length);
-    return -1;
-  }
-
-#if defined(LOG_UDP) && LOG_UDP > 0
-  LOG_I(UDP_, "[SD %d] Successfully sent to "IPV4_ADDR
-        " on port %d, buffer size %u, buffer address %x\n",
-        sd, IPV4_ADDR_FORMAT(address), port, length, buffer);
-#endif
-  return 0;
-}
-
-
 void udp_eNB_receiver(struct udp_socket_desc_s *udp_sock_pP)
 {
   uint8_t                   l_buffer[2048];

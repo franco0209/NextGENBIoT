@@ -256,51 +256,8 @@ uint8_t abstraction_flag=0;
 struct timespec min_diff_time = { .tv_sec = 0, .tv_nsec = 0 };
 struct timespec max_diff_time = { .tv_sec = 0, .tv_nsec = 0 };
 
-struct timespec clock_difftime(struct timespec start, struct timespec end) {
-    struct timespec temp;
-    if ((end.tv_nsec-start.tv_nsec)<0) {
-        temp.tv_sec = end.tv_sec-start.tv_sec-1;
-        temp.tv_nsec = 1000000000+end.tv_nsec-start.tv_nsec;
-    } else {
-        temp.tv_sec = end.tv_sec-start.tv_sec;
-        temp.tv_nsec = end.tv_nsec-start.tv_nsec;
-    }
-    return temp;
-}
-
-void print_difftimes(void) {
-#ifdef DEBUG
-    printf("difftimes min = %lu ns ; max = %lu ns\n", min_diff_time.tv_nsec, max_diff_time.tv_nsec);
-#else
-    LOG_I(HW,"difftimes min = %lu ns ; max = %lu ns\n", min_diff_time.tv_nsec, max_diff_time.tv_nsec);
-#endif
-}
-
-void update_difftimes(struct timespec start, struct timespec end) {
-    struct timespec diff_time = { .tv_sec = 0, .tv_nsec = 0 };
-    int             changed = 0;
-    diff_time = clock_difftime(start, end);
-    if ((min_diff_time.tv_nsec == 0) || (diff_time.tv_nsec < min_diff_time.tv_nsec)) {
-        min_diff_time.tv_nsec = diff_time.tv_nsec;
-        changed = 1;
-    }
-    if ((max_diff_time.tv_nsec == 0) || (diff_time.tv_nsec > max_diff_time.tv_nsec)) {
-        max_diff_time.tv_nsec = diff_time.tv_nsec;
-        changed = 1;
-    }
-#if 1
-    if (changed) print_difftimes();
-#endif
-}
-
 /*------------------------------------------------------------------------*/
 
-unsigned int build_rflocal(int txi, int txq, int rxi, int rxq) {
-    return (txi + (txq<<6) + (rxi<<12) + (rxq<<18));
-}
-unsigned int build_rfdc(int dcoff_i_rxfe, int dcoff_q_rxfe) {
-    return (dcoff_i_rxfe + (dcoff_q_rxfe<<8));
-}
 
 #if !defined(ENABLE_ITTI)
 void signal_handler(int sig) {
@@ -510,9 +467,6 @@ static void *scope_thread(void *arg) {
 }
 #endif
 
-
-
-
 #if defined(ENABLE_ITTI)
 void *l2l1_task(void *arg) {
     MessageDef *message_p = NULL;
@@ -587,9 +541,6 @@ void *l2l1_task(void *arg) {
     return NULL;
 }
 #endif
-
-
-
 
 static void get_options (int argc, char **argv) {
     int c;
@@ -1140,9 +1091,7 @@ static void get_options (int argc, char **argv) {
 
                 frame_parms_NB_IoT[CC_id]->threequarter_fs    = threequarter_fs;
 
-
-
-                frame_parms[CC_id]->nb_antennas_tx_NB_IoT      =  enb_properties->properties[i]->nb_antennas_tx[CC_id];
+frame_parms[CC_id]->nb_antennas_tx_NB_IoT      =  enb_properties->properties[i]->nb_antennas_tx[CC_id];
                 frame_parms[CC_id]->control_region_size        =  2;
                 //} // j
             }
@@ -1317,9 +1266,6 @@ void set_default_frame_parms_NB_IoT(NB_IoT_DL_FRAME_PARMS *frame_parms[MAX_NUM_C
 
 }
 
-
-
-
 void init_openair0(void);
 
 void init_openair0() {
@@ -1361,10 +1307,7 @@ void init_openair0() {
             openair0_cfg[card].rx_bw = 1.5e6;
         }
 
-
-
-
-    if (frame_parms[0]->frame_type==TDD)
+if (frame_parms[0]->frame_type==TDD)
       openair0_cfg[card].duplex_mode = duplex_mode_TDD;
     else //FDD
       openair0_cfg[card].duplex_mode = duplex_mode_FDD;
@@ -1382,9 +1325,7 @@ void init_openair0() {
            PHY_vars_eNB_g[0][0]->frame_parms.nb_antennas_rx);
     openair0_cfg[card].Mod_id = 0;
 
-     
-
-    openair0_cfg[card].num_rb_dl=frame_parms[0]->N_RB_DL;
+openair0_cfg[card].num_rb_dl=frame_parms[0]->N_RB_DL;
 
     openair0_cfg[card].clock_source = clock_source;
 
@@ -1452,17 +1393,11 @@ int main( int argc, char **argv ) {
 
     set_default_frame_parms_NB_IoT(frame_parms_NB_IoT);
 
-
-
-    // initialize logging
+// initialize logging
     logInit();
 
     // get options and fill parameters from configuration file
     get_options (argc, argv); //Command-line options, enb_properties
-
-
-
-
 
 #if T_TRACER
     T_init(T_port, T_wait, T_dont_fork);
@@ -1564,10 +1499,7 @@ int main( int argc, char **argv ) {
   // init the parameters
   for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
 
-    
-
-
-    //XXXX we need to modify it for NB-IoT????
+//XXXX we need to modify it for NB-IoT????
     init_ul_hopping(frame_parms[CC_id]);
     init_frame_parms(frame_parms[CC_id],1);
     //   phy_init_top(frame_parms[CC_id]);
@@ -1586,9 +1518,7 @@ int main( int argc, char **argv ) {
 
   }
 
-
-
-    for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
+for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
         //init prach for openair1 test
 
         // prach_fmt = get_prach_fmt(frame_parms->prach_config_common.prach_ConfigInfo.prach_ConfigIndex, frame_parms->frame_type);
@@ -1716,8 +1646,6 @@ int main( int argc, char **argv ) {
 
     init_openair0();
 
-
-
 #ifndef DEADLINE_SCHEDULER
 
     /* Currently we set affinity for UHD to CPU 0 for eNB/UE and only if number of CPUS >2 */
@@ -1757,10 +1685,7 @@ int main( int argc, char **argv ) {
 
     openair0_cfg[0].log_level = glog_level;
 
-
-
-
-    int eMBMS_active=0;
+int eMBMS_active=0;
     if (node_function[0] <= NGFI_RAU_IF4p5) { // don't initialize L2 for RRU
 
       // MP, Nick: Initialization of IF module for NB-IoT should be here
@@ -1788,8 +1713,6 @@ int main( int argc, char **argv ) {
 
     }
 
-
-
 #if defined(ENABLE_ITTI)
 
     if ( 
@@ -1808,9 +1731,7 @@ int main( int argc, char **argv ) {
             mac_xface->mrbch_phy_sync_failure (0, 0, 0);
     }
 
-
-
-    mlockall(MCL_CURRENT | MCL_FUTURE);
+mlockall(MCL_CURRENT | MCL_FUTURE);
 
     pthread_cond_init(&sync_cond,NULL);
     pthread_mutex_init(&sync_mutex, NULL);
@@ -1854,9 +1775,7 @@ int main( int argc, char **argv ) {
 
     rt_sleep_ns(10*100000000ULL);
 
-
-
-    // start the main thread
+// start the main thread
     {
 
 #ifdef NB_IOT
@@ -1879,11 +1798,7 @@ int main( int argc, char **argv ) {
     // connect the TX/RX buffers
     {
 
-
-
-
-
-        printf("Setting eNB buffer to all-RX\n");
+printf("Setting eNB buffer to all-RX\n");
 
         // Set LSBs for antenna switch (ExpressMIMO)
         for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {

@@ -36,7 +36,8 @@ def equilibrado(lineas):
 def inicio_real(lineas, i):
     """Primera línea (índice) de la definición que ctags sitúa en i: sube por el tipo de retorno y su comentario."""
     while i > 0 and lineas[i - 1].strip() and not re.search(r"[;}]\s*(//.*|/\*.*\*/\s*)?$", lineas[i - 1]) \
-            and not lineas[i - 1].lstrip().startswith("#") and "*/" not in lineas[i - 1] and not lineas[i - 1].lstrip().startswith("//"):
+            and not lineas[i - 1].lstrip().startswith("#") and not re.match(r"\s*[A-Z][A-Z0-9_]+\s*\(|.*\)\s*$", lineas[i - 1]) \
+            and "*/" not in lineas[i - 1] and not lineas[i - 1].lstrip().startswith("//"):
         i -= 1
     j = i
     while j > 0 and (lineas[j - 1].lstrip().startswith("//") and "INCLUDE" not in lineas[j - 1]):
@@ -77,6 +78,10 @@ def main():
             for i in range(a, b):
                 ocupadas[i] = True
             n = (f, nombre, a, b)
+            if re.fullmatch(r"[A-Z][A-Z0-9_]+", nombre):          # RB_GENERATE(...) y similares: no son funciones
+                for i in range(a, b):
+                    ocupadas[i] = False
+                continue
             # en las cabeceras, las funciones se conservan siempre (static inline, macros de árbol...)
             cuerpo = " ".join(lim[a:b])
             nodos[n] = set(PALABRA.findall(cuerpo[cuerpo.find("{"):]))
@@ -88,13 +93,28 @@ def main():
             resto = re.sub(r"^\s*#.*$", "", resto, flags=re.M)
         # lo que no es un prototipo: se queda con las sentencias que tienen «=» o llaves
         for s in re.split(r";", re.sub(r"^\s*#\s*(?!define).*$", "", resto, flags=re.M)):
-            if "=" in s or "{" in s or "define" in s:
+            # un prototipo empieza en la primera columna; lo sangrado es el cuerpo de una función que ctags no entendió
+            primera = next((l for l in s.split("\n") if l.strip()), "")
+            if "=" in s or "{" in s or "define" in s or not re.match(r"[A-Za-z_]", primera):
                 libres |= set(PALABRA.findall(s))
+
+    # trozo de archivo que habría que borrar para quitar cada función; None si corta una directiva #if por la mitad
+    trozo = {}
+    for n in nodos:
+        if n[0] not in fuentes or n[0] not in texto:
+            continue
+        lineas = texto[n[0]]
+        a, b = inicio_real(lineas, n[2]), n[3]
+        if not equilibrado(lineas[a:b]):
+            a = n[2]
+            while not equilibrado(lineas[a:b]) and a > max(0, n[2] - 12):
+                a -= 1
+        trozo[n] = (a, b) if equilibrado(lineas[a:b]) else None
 
     cola = []
     for n in nodos:
         f, nombre = n[0], n[1]
-        if f.endswith(".h") or nombre in datos["vivas"].get(f, []) or nombre in libres or nombre == "main":
+        if trozo.get(n) is None or f.endswith(".h") or nombre in datos["vivas"].get(f, []) or nombre in libres or nombre == "main":
             cola.append(n)
     queda = set(cola)
     while cola:
@@ -108,16 +128,8 @@ def main():
     for f in sorted(fuentes):
         if f not in texto or f.startswith("tests/"):
             continue
-        lineas, fuera = texto[f], []
-        for n in [n for n in nodos if n[0] == f and n not in queda]:
-            a, b = inicio_real(lineas, n[2]), n[3]
-            if not equilibrado(lineas[a:b]):
-                a = n[2]
-                while not equilibrado(lineas[a:b]) and a > max(0, n[2] - 12):
-                    a -= 1
-                if not equilibrado(lineas[a:b]):
-                    continue
-            fuera.append((a, b))
+        lineas = texto[f]
+        fuera = [trozo[n] for n in nodos if n[0] == f and n not in queda]
         if not fuera:
             continue
         borrar = [False] * len(lineas)

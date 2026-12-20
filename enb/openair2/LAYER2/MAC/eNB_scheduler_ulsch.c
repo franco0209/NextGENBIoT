@@ -500,24 +500,6 @@ void rx_sdu(const module_id_t enb_mod_idP,
   stop_meas(&eNB->rx_ulsch_sdu);
 }
 
-
-uint32_t bytes_to_bsr_index(int32_t nbytes)
-{
-
-  uint32_t i=0;
-
-  if (nbytes<0) {
-    return(0);
-  }
-
-  while ((i<BSR_TABLE_SIZE)&&
-         (BSR_TABLE[i]<=nbytes)) {
-    i++;
-  }
-
-  return(i-1);
-}
-
 void add_ue_ulsch_info(module_id_t module_idP, int CC_id, int UE_id, sub_frame_t subframeP, UE_ULSCH_STATUS status)
 {
 
@@ -631,9 +613,7 @@ void schedule_ulsch(module_id_t module_idP,
 		    sub_frame_t subframeP, 
 		    unsigned char sched_subframe) {
 
-
-
-  uint16_t first_rb[MAX_NUM_CCs],i;
+uint16_t first_rb[MAX_NUM_CCs],i;
   int CC_id;
   eNB_MAC_INST *eNB=&eNB_mac_inst[module_idP];
 
@@ -687,8 +667,6 @@ void schedule_ulsch(module_id_t module_idP,
   stop_meas(&eNB->schedule_ulsch);
 
 }
-
-
 
 void schedule_ulsch_rnti(module_id_t   module_idP,
                          unsigned char cooperation_flag,

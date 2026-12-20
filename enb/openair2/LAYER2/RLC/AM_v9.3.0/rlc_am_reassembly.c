@@ -35,14 +35,6 @@
 #include "msc.h"
 
 //-----------------------------------------------------------------------------
-inline void
-rlc_am_clear_rx_sdu (
-  const protocol_ctxt_t* const ctxt_pP,
-  rlc_am_entity_t * const      rlc_pP)
-{
-  rlc_pP->output_sdu_size_to_write = 0;
-}
-//-----------------------------------------------------------------------------
 void
 rlc_am_reassembly (
   const protocol_ctxt_t* const ctxt_pP,
@@ -152,8 +144,6 @@ rlc_am_send_sdu (
       }
 
       message_string_size += sprintf(&message_string[message_string_size], " |\n");
-
-
 
 #      if ENABLE_ITTI
       msg_p = itti_alloc_new_message_sized (ctxt_pP->enb_flag > 0 ? TASK_RLC_ENB:TASK_RLC_UE ,

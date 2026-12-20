@@ -103,29 +103,6 @@ void init_RA_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, uint8_t preamble_index, ce_le
 
 }
 
-//	triggered time :
-//	1) after tx rar, wait msg3 timeout
-//	2) number of retransmit msg3 meet maximum or absent of ack/nack
-//	3) number of retransmit msg4 meet maximum or absent of ack/nack
-void cancel_ra(uint16_t rnti){
-	//uint32_t i;
-}
-
-uint16_t find_suit_i_delay(uint32_t rmax, uint32_t r, uint32_t dci_candidate){
-    uint32_t i;
-	uint32_t num_candidates = rmax / r;
-	uint32_t left_candidates = num_candidates - dci_candidate - 1;	// 0-7
-	uint32_t resource_gap = left_candidates * r;
-	resource_gap = ((resource_gap * 10)>>3);	//	x1.125
-	for(i=0;i<8;++i){
-		if(resource_gap <= get_scheduling_delay(i, rmax)){
-			return i;
-		}
-	}
-	return 0;
-}
-
-
 void schedule_rar_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 
 	RA_TEMPLATE_NB_IoT *msg2_nodes = mac_inst->RA_msg2_list.head;
@@ -382,22 +359,6 @@ void schedule_rar_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 	return ;
 }
 
-void msg3_do_retransmit_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, rnti_t c_rnti){
-    RA_TEMPLATE_NB_IoT *msg3_nodes = mac_inst->RA_msg3_list.head;
-	//RA_TEMPLATE_NB_IoT *migrate_node;
-
-	if((RA_TEMPLATE_NB_IoT *)0 != msg3_nodes)
-	while((RA_TEMPLATE_NB_IoT *)0 != msg3_nodes){
-		if(msg3_nodes->ue_rnti == c_rnti){
-		    msg3_nodes->wait_msg3_ack = 0;
-		    msg3_nodes->msg3_retransmit_count++;
-		    return ;
-		}
-		msg3_nodes = msg3_nodes->next;
-	}
-	
-	return ;
-}
 
 void msg4_do_retransmit_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, rnti_t c_rnti){
     RA_TEMPLATE_NB_IoT *msg4_nodes = mac_inst->RA_msg4_list.head;
@@ -1039,57 +1000,6 @@ void fill_rar_NB_IoT(
 	rar[5] = (uint8_t)(ra_template->ue_rnti&0xff);
 }
 
-
-//  Generate MSG4 MAC PDU
-int fill_msg4_NB_IoT(
-	eNB_MAC_INST_NB_IoT *inst, 
-	RA_TEMPLATE_NB_IoT *ra_template
-)
-{
-	int length = 0;
-	uint8_t *dlsch_buffer = &ra_template->msg4_buffer[0];
-	// we have three subheader here: 1 for Control element of Contention resolution, 2 for CCCH
-	SCH_SUBHEADER_FIXED_NB_IoT *msg4_sub_1 = (SCH_SUBHEADER_FIXED_NB_IoT*)dlsch_buffer;
-	msg4_sub_1->R = 0;
-	msg4_sub_1->E = 1;
-	msg4_sub_1->LCID = UE_CONTENTION_RESOLUTION;
-	length+=1;
-
-	SCH_SUBHEADER_FIXED_NB_IoT *msg4_sub_2 = (SCH_SUBHEADER_FIXED_NB_IoT *) (msg4_sub_1 +1);
-	msg4_sub_2->R= 0;
-	msg4_sub_2->E= 0;
-	msg4_sub_2->LCID = CCCH_NB_IoT;
-	length+=1;
-
-	uint8_t *con_res = (uint8_t *)(dlsch_buffer+2);
-
-	con_res[0] = ra_template->ccch_buffer[0];
-	con_res[1] = ra_template->ccch_buffer[1];
-	con_res[2] = ra_template->ccch_buffer[2];
-	con_res[3] = ra_template->ccch_buffer[3];
-	con_res[4] = ra_template->ccch_buffer[4];
-	con_res[5] = ra_template->ccch_buffer[5];
-	length+=6;
-
-	uint8_t *msg4_rrc_sdu = (uint8_t *) (dlsch_buffer+8);
-
-	msg4_rrc_sdu[0] = ra_template->msg4_rrc_buffer[0];
-	msg4_rrc_sdu[1] = ra_template->msg4_rrc_buffer[1];
-	msg4_rrc_sdu[2] = ra_template->msg4_rrc_buffer[2];
-	msg4_rrc_sdu[3] = ra_template->msg4_rrc_buffer[3];
-	msg4_rrc_sdu[4] = ra_template->msg4_rrc_buffer[4];
-	msg4_rrc_sdu[5] = ra_template->msg4_rrc_buffer[5];
-	msg4_rrc_sdu[6] = ra_template->msg4_rrc_buffer[6];
-	length+=7;
-/*
-	printf("MSG4 PDU = ");
-	for(int i=0; i<length;i++)
-		printf("%02x ",dlsch_buffer[i]);
-	printf("\n");
-*/
-	return length;
-}
-
 //  Generate MSG4 MAC PDU
 int fill_msg4_NB_IoT_dedicated(
 	eNB_MAC_INST_NB_IoT *inst, 
@@ -1134,40 +1044,6 @@ int fill_msg4_NB_IoT_dedicated(
 	msg4_rrc_sdu[8] = ra_template->msg4_rrc_buffer[8];
 	msg4_rrc_sdu[9] = ra_template->msg4_rrc_buffer[9];
 	length+=10;
-/*
-	printf("MSG4 PDU = ");
-	for(int i=0; i<length;i++)
-		printf("%02x ",dlsch_buffer[i]);
-	printf("\n");
-*/
-	return length;
-}
-//  Generate MSG4 MAC PDU
-int fill_msg4_NB_IoT_fixed(
-	eNB_MAC_INST_NB_IoT *inst, 
-	RA_TEMPLATE_NB_IoT *ra_template
-)
-{
-	int length = 0;
-	uint8_t *dlsch_buffer = &ra_template->msg4_buffer[0];
-	// we have three subheader here: 1 for Control element of Contention resolution, 2 for CCCH
-
-	SCH_SUBHEADER_FIXED_NB_IoT *msg4_sub_1 = (SCH_SUBHEADER_FIXED_NB_IoT*)dlsch_buffer;
-	msg4_sub_1->R = 0;
-	msg4_sub_1->E = 0;
-	msg4_sub_1->LCID = UE_CONTENTION_RESOLUTION;
-	length+=1;
-
-	//dlsch_buffer[0] = 28;
-	uint8_t *con_res = (uint8_t *)(dlsch_buffer+1);
-
-	con_res[0] = ra_template->ccch_buffer[0];
-	con_res[1] = ra_template->ccch_buffer[1];
-	con_res[2] = ra_template->ccch_buffer[2];
-	con_res[3] = ra_template->ccch_buffer[3];
-	con_res[4] = ra_template->ccch_buffer[4];
-	con_res[5] = ra_template->ccch_buffer[5];
-	length+=6;
 /*
 	printf("MSG4 PDU = ");
 	for(int i=0; i<length;i++)

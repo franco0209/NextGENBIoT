@@ -89,40 +89,6 @@ static IdleMode_callback_t _emm_indication_notify;
 /******************  E X P O R T E D    F U N C T I O N S  ******************/
 /****************************************************************************/
 
-/****************************************************************************
- **                                                                        **
- ** Name:    IdleMode_initialize()                                     **
- **                                                                        **
- ** Description: Initializes EMM internal data used when the UE operates   **
- **      in idle mode                                              **
- **                                                                        **
- ** Inputs:  cb:        The function to executed whenever a net-   **
- **             work indication is received                **
- **      Others:    None                                       **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    None                                       **
- **      Others:    _emm_plmn_list, _emm_indication_notify     **
- **                                                                        **
- ***************************************************************************/
-void IdleMode_initialize(nas_user_t *user, IdleMode_callback_t cb)
-{
-  emm_plmn_list_t *emm_plmn_list = calloc_or_fail( sizeof(emm_plmn_list_t));
-  user->emm_plmn_list = emm_plmn_list;
-  /* Initialize the list of available PLMNs */
-  emm_plmn_list->n_plmns = 0;
-  emm_plmn_list->index = 0;
-  emm_plmn_list->hplmn = -1;
-  emm_plmn_list->fplmn = -1;
-  emm_plmn_list->splmn = -1;
-  emm_plmn_list->rplmn = -1;
-
-  /* Initialize the network notification handler */
-  _emm_indication_notify = *cb;
-
-  /* Initialize EMM Service Access Point */
-  emm_sap_initialize(user);
-}
 
 /*
  *---------------------------------------------------------------------------
@@ -130,25 +96,6 @@ void IdleMode_initialize(nas_user_t *user, IdleMode_callback_t cb)
  *---------------------------------------------------------------------------
  */
 
-/****************************************************************************
- **                                                                        **
- ** Name:    IdleMode_get_nb_plmns()                                   **
- **                                                                        **
- ** Description: Get the number of available PLMNs in the ordered list.    **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:    _emm_plmn_list                             **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    The number of PLMNs in the ordered list of **
- **             available PLMNs                            **
- **      Others:    None                                       **
- **                                                                        **
- ***************************************************************************/
-int IdleMode_get_nb_plmns(emm_plmn_list_t *emm_plmn_list)
-{
-  return emm_plmn_list->n_plmns;
-}
 
 /****************************************************************************
  **                                                                        **
@@ -171,26 +118,6 @@ int IdleMode_get_hplmn_index(emm_plmn_list_t *emm_plmn_list)
   return emm_plmn_list->hplmn;
 }
 
-/****************************************************************************
- **                                                                        **
- ** Name:    IdleMode_get_rplmn_index()                                **
- **                                                                        **
- ** Description: Get the index of the registered PLMN in the ordered list  **
- **      of available PLMNs.                                       **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:    _emm_plmn_list                             **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    The index of the registered PLMN in the    **
- **             list                                       **
- **      Others:    None                                       **
- **                                                                        **
- ***************************************************************************/
-int IdleMode_get_rplmn_index(emm_plmn_list_t *emm_plmn_list)
-{
-  return emm_plmn_list->rplmn;
-}
 
 /****************************************************************************
  **                                                                        **

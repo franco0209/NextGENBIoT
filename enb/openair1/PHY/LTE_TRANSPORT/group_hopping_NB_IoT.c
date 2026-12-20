@@ -35,61 +35,6 @@
 
 //#define DEBUG_GROUPHOP 1
 
-void generate_grouphop_NB_IoT(LTE_DL_FRAME_PARMS *frame_parms)
-{
-
-  uint8_t ns; 
-  uint8_t reset=1; 
-  uint32_t x1, x2, s=0;
-  uint16_t Nseq_RU[4] = {16,12,14,30}; // Table 10.1.4.1.3-1
-  // This is from Section 10.1.4.1.3
-  uint32_t fss_npusch_nn = frame_parms->Nid_cell + frame_parms->npusch_config_common.ul_ReferenceSignalsNPUSCH.groupAssignmentNPUSCH;
-  uint32_t fss_npusch; 
-  int k; 
-
-  if (frame_parms->npusch_config_common.ul_ReferenceSignalsNPUSCH.groupHoppingEnabled){
-
-    for (k=0;k<4;k++){ // all four possible sucarrier configurations
-      fss_npusch = fss_npusch_nn % Nseq_RU[k]; 
-      x2 = (uint32_t) floor(frame_parms->Nid_cell/Nseq_RU[k]); 
-
-      // x2 = frame_parms->Nid_cell/30;
-    #ifdef DEBUG_GROUPHOP
-      printf("[PHY] GroupHop:");
-    #endif
-
-      for (ns=0; ns<20; ns++) { // slot number
-        // if (k==0){ // 1 subcarrier --> initialize at the beginning of the sequence 
-        if ((ns&3) == 0) {
-          s = lte_gold_generic_NB_IoT(&x1,&x2,reset);
-          reset = 0;
-        }
-        // }else{ // 3, 6, 12 subcarriers --> initialize at every even slot number
-        //   if ((ns%2) == 0) {
-        //     s = lte_gold_generic_NB_IoT(&x1,&x2,reset);
-        //     reset = 1;
-        //   }         
-        // }
-
-        frame_parms->npusch_config_common.ul_ReferenceSignalsNPUSCH.grouphop[ns][k] = (((uint8_t*)&s)[ns&3]%Nseq_RU[k]+fss_npusch)%Nseq_RU[k]; 
-
-    #ifdef DEBUG_GROUPHOP
-        printf("%d.",frame_parms->npusch_config_common.ul_ReferenceSignalsNPUSCH.grouphop[ns]);
-    #endif
-      }
-    }
-  }else{
-    for (ns=0; ns<20; ns++) {
-      for (k=0;k<4;k++){
-        frame_parms->npusch_config_common.ul_ReferenceSignalsNPUSCH.grouphop[ns][k] = frame_parms->Nid_cell % Nseq_RU[k]; 
-      }
-    }
-  }
-
-#ifdef DEBUG_GROUPHOP
-  printf("\n");
-#endif
-}
 
 // void generate_seqhop(LTE_DL_FRAME_PARMS *frame_parms)
 // {
@@ -164,10 +109,3 @@ void generate_grouphop_NB_IoT(LTE_DL_FRAME_PARMS *frame_parms)
 // #endif
 // }
 
-void init_ul_hopping_NB_IoT(NB_IoT_DL_FRAME_PARMS *frame_parms)
-{
-
-  ////////////////////////////////////////generate_grouphop(frame_parms);
-  // generate_seqhop(frame_parms);
-  // generate_nPRS(frame_parms);
-}

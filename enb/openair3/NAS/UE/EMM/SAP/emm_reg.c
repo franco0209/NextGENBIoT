@@ -59,29 +59,6 @@ Description Defines the EMMREG Service Access Point that provides
 /******************  E X P O R T E D    F U N C T I O N S  ******************/
 /****************************************************************************/
 
-/****************************************************************************
- **                                                                        **
- ** Name:    emm_reg_initialize()                                      **
- **                                                                        **
- ** Description: Initializes the EMMREG Service Access Point               **
- **                                                                        **
- ** Inputs:  None                                                      **
- **      Others:    None                                       **
- **                                                                        **
- ** Outputs:     None                                                      **
- **      Return:    None                                       **
- **      Others:    NONE                                       **
- **                                                                        **
- ***************************************************************************/
-void emm_reg_initialize(nas_user_t *user)
-{
-  LOG_FUNC_IN;
-
-  /* Initialize the EMM state machine */
-  user->emm_fsm_status = emm_fsm_initialize();
-
-  LOG_FUNC_OUT;
-}
 
 /****************************************************************************
  **                                                                        **

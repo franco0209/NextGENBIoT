@@ -1107,22 +1107,9 @@ void compute_ext16(llr_t* alpha,llr_t* beta,llr_t* m_11,llr_t* m_10,llr_t* ext, 
   }
 }
 
-
-
 //int pi2[n],pi3[n+8],pi5[n+8],pi4[n+8],pi6[n+8],
 int *pi2tab16[188],*pi5tab16[188],*pi4tab16[188],*pi6tab16[188];
 
-void free_td16(void)
-{
-  int ind;
-
-  for (ind=0; ind<188; ind++) {
-    free(pi2tab16[ind]);
-    free(pi5tab16[ind]);
-    free(pi4tab16[ind]);
-    free(pi6tab16[ind]);
-  }
-}
 
 void init_td16()
 {
@@ -1242,13 +1229,9 @@ unsigned char phy_threegpplte_turbo_decoder16(short *y,
     return 255;
   }
 
+start_meas(init_stats);
 
-
-  start_meas(init_stats);
-
-
-
-  for (iind=0; iind < 188 && f1f2mat[iind].nb_bits != n; iind++);
+for (iind=0; iind < 188 && f1f2mat[iind].nb_bits != n; iind++);
 
   if ( iind == 188 ) {
     printf("Illegal frame length!\n");
@@ -1281,18 +1264,13 @@ break;
   yp128 = (int16x8_t*)y;
 #endif
 
-
-
-
-  s = systematic0;
+s = systematic0;
   s1 = systematic1;
   s2 = systematic2;
   yp1 = yparity1;
   yp2 = yparity2;
 
-
-
-  for (i=0; i<n; i+=8) {
+for (i=0; i<n; i+=8) {
     pi2_p = &pi2tab16[iind][i];
 
     j=pi2_p[0];
@@ -1493,9 +1471,7 @@ break;
 
     log_map16(systematic2,yparity2,m11,m10,alpha,beta,ext2,n,1,F,offset8_flag,alpha_stats,beta_stats,gamma_stats,ext_stats);
 
-
-
-    pi5_p=pi5tab16[iind];
+pi5_p=pi5tab16[iind];
 
     for (i=0; i<(n>>3); i++) {
 #if defined(__x86_64__) || defined(__i386__)
@@ -2024,7 +2000,4 @@ break;
 #endif
   return(iteration_cnt);
 }
-
-
-
 

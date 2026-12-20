@@ -163,23 +163,6 @@ crc16 (unsigned char * inptr, int bitlen)
   return crc;
 }
 
-unsigned int
-crc12 (unsigned char * inptr, int bitlen)
-{
-  int             octetlen, resbit;
-  unsigned int             crc = 0;
-  octetlen = bitlen / 8;        /* Change in octets */
-  resbit = (bitlen % 8);
-
-  while (octetlen-- > 0) {
-    crc = (crc << 8) ^ (crc12Table[(*inptr++) ^ (crc >> 24)] << 16);
-  }
-
-  if (resbit > 0)
-    crc = (crc << resbit) ^ (crc12Table[((*inptr) >> (8 - resbit)) ^ (crc >> (32 - resbit))] << 16);
-
-  return crc;
-}
 
 unsigned int
 crc8 (unsigned char * inptr, int bitlen)

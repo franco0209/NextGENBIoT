@@ -45,17 +45,6 @@ int decode_additional_update_result(AdditionalUpdateResult *additionalupdateresu
   return decoded;
 }
 
-int decode_u8_additional_update_result(AdditionalUpdateResult *additionalupdateresult, uint8_t iei, uint8_t value, uint32_t len)
-{
-  int decoded = 0;
-  uint8_t *buffer = &value;
-  *additionalupdateresult = *buffer & 0x3;
-  decoded++;
-#if defined (NAS_DEBUG)
-  dump_additional_update_result_xml(additionalupdateresult, iei);
-#endif
-  return decoded;
-}
 
 int encode_additional_update_result(AdditionalUpdateResult *additionalupdateresult, uint8_t iei, uint8_t *buffer, uint32_t len)
 {
@@ -71,19 +60,6 @@ int encode_additional_update_result(AdditionalUpdateResult *additionalupdateresu
   return encoded;
 }
 
-uint8_t encode_u8_additional_update_result(AdditionalUpdateResult *additionalupdateresult)
-{
-  uint8_t bufferReturn;
-  uint8_t *buffer = &bufferReturn;
-  uint8_t encoded = 0;
-  uint8_t iei = 0;
-  dump_additional_update_result_xml(additionalupdateresult, 0);
-  *(buffer + encoded) = 0x00 | (iei & 0xf0) |
-                        (*additionalupdateresult & 0x3);
-  encoded++;
-
-  return bufferReturn;
-}
 
 void dump_additional_update_result_xml(AdditionalUpdateResult *additionalupdateresult, uint8_t iei)
 {

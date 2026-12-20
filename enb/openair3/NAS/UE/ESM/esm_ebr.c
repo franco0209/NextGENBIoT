@@ -110,37 +110,6 @@ static int _esm_ebr_get_available_entry(esm_ebr_data_t *esm_ebr_data);
  **                                                                        **
  ***************************************************************************/
 
-esm_ebr_data_t *esm_ebr_initialize(void)
-{
-
-  LOG_FUNC_IN;
-
-  int i;
-  esm_ebr_data_t *esm_ebr_data = calloc_or_fail(sizeof(esm_ebr_data_t));
-
-  esm_ebr_data->index = 0;
-
-  /* Initialize EPS bearer context data */
-  for (i = 0; i < ESM_EBR_DATA_SIZE + 1; i++) {
-    esm_ebr_data->context[i] = NULL;
-  }
-
-  LOG_FUNC_OUT;
-  return esm_ebr_data;
-}
-
-void esm_ebr_register_callback(esm_indication_callback_t cb)
-{
-
-  LOG_FUNC_IN;
-
-  /* Initialize the user notification callback */
-  _esm_ebr_callback = *cb;
-
-  LOG_FUNC_OUT;
-}
-
-
 /****************************************************************************
  **                                                                        **
  ** Name:    esm_ebr_assign()                                          **
@@ -269,8 +238,6 @@ int esm_ebr_release(esm_ebr_data_t *esm_ebr_data,
   LOG_TRACE(INFO, "ESM-FSM   - EPS bearer context %d released", ebi);
   LOG_FUNC_RETURN (RETURNok);
 }
-
-
 
 /****************************************************************************
  **                                                                        **

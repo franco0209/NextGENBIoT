@@ -644,8 +644,6 @@ uint8_t reset_ack(LTE_DL_FRAME_PARMS *frame_parms,
   return get_reset_ack(frame_parms, harq_ack, subframe_tx, subframe_rx, o_ACK, pN_bundled, cw_idx, 1);
 }
 
-
-
 uint8_t Np6[4]= {0,1,3,5};
 uint8_t Np15[4]= {0,3,8,13};
 uint8_t Np25[4]= {0,5,13,22};
@@ -1109,12 +1107,6 @@ int8_t find_ue_NB_IoT(uint16_t rnti, PHY_VARS_eNB *eNB)
   return(-1);
 }
 
-NB_IoT_DL_FRAME_PARMS *get_NB_IoT_frame_parms(module_id_t Mod_id, uint8_t  CC_id)
-{
-
-  return(&PHY_vars_eNB_NB_IoT_g[Mod_id][CC_id]->frame_parms_NB_IoT);
-
-}
 
 /*
 

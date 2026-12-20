@@ -45,17 +45,6 @@ int decode_tmsi_status(TmsiStatus *tmsistatus, uint8_t iei, uint8_t *buffer, uin
   return decoded;
 }
 
-int decode_u8_tmsi_status(TmsiStatus *tmsistatus, uint8_t iei, uint8_t value, uint32_t len)
-{
-  int decoded = 0;
-  uint8_t *buffer = &value;
-  *tmsistatus = *buffer & 0x1;
-  decoded++;
-#if defined (NAS_DEBUG)
-  dump_tmsi_status_xml(tmsistatus, iei);
-#endif
-  return decoded;
-}
 
 int encode_tmsi_status(TmsiStatus *tmsistatus, uint8_t iei, uint8_t *buffer, uint32_t len)
 {
@@ -71,19 +60,6 @@ int encode_tmsi_status(TmsiStatus *tmsistatus, uint8_t iei, uint8_t *buffer, uin
   return encoded;
 }
 
-uint8_t encode_u8_tmsi_status(TmsiStatus *tmsistatus)
-{
-  uint8_t bufferReturn;
-  uint8_t *buffer = &bufferReturn;
-  uint8_t encoded = 0;
-  uint8_t iei = 0;
-  dump_tmsi_status_xml(tmsistatus, 0);
-  *(buffer + encoded) = 0x00 | (iei & 0xf0) |
-                        (*tmsistatus & 0x1);
-  encoded++;
-
-  return bufferReturn;
-}
 
 void dump_tmsi_status_xml(TmsiStatus *tmsistatus, uint8_t iei)
 {

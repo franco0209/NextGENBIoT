@@ -35,53 +35,6 @@
 
 //#define DEBUG_SSS
 
-
-int generate_sss(int32_t **txdataF,
-                 int16_t amp,
-                 LTE_DL_FRAME_PARMS *frame_parms,
-                 uint16_t symbol,
-                 uint16_t slot_offset)
-{
-
-  uint8_t i,aa,Nsymb;
-  int16_t *d,k;
-  uint8_t Nid2;
-  uint16_t Nid1;
-  int16_t a;
-
-  Nid2 = frame_parms->Nid_cell % 3;
-  Nid1 = frame_parms->Nid_cell/3;
-
-  if (slot_offset < 3)
-    d = &d0_sss[62*(Nid2 + (Nid1*3))];
-  else
-    d = &d5_sss[62*(Nid2 + (Nid1*3))];
-
-  Nsymb = (frame_parms->Ncp==NORMAL)?14:12;
-  k = frame_parms->ofdm_symbol_size-3*12+5;
-  a = (frame_parms->nb_antenna_ports_eNB == 1) ? amp : (amp*ONE_OVER_SQRT2_Q15)>>15;
-
-  for (i=0; i<62; i++) {
-    for (aa=0; aa<frame_parms->nb_antenna_ports_eNB; aa++) {
-
-      ((int16_t*)txdataF[aa])[2*(slot_offset*Nsymb/2*frame_parms->ofdm_symbol_size +
-                                 symbol*frame_parms->ofdm_symbol_size + k)] =
-                                   (a * d[i]);
-      ((int16_t*)txdataF[aa])[2*(slot_offset*Nsymb/2*frame_parms->ofdm_symbol_size +
-                                 symbol*frame_parms->ofdm_symbol_size + k)+1] = 0;
-    }
-
-    k+=1;
-
-    if (k >= frame_parms->ofdm_symbol_size) {
-      k++;
-      k-=frame_parms->ofdm_symbol_size;
-    }
-  }
-
-  return(0);
-}
-
 int pss_ch_est(PHY_VARS_UE *ue,
                int32_t pss_ext[4][72],
                int32_t sss_ext[4][72])
@@ -153,9 +106,7 @@ int _do_pss_sss_extract(PHY_VARS_UE *ue,
 					uint8_t subframe) // add flag to indicate extracting only PSS, only SSS, or both
 {
 
-
-
-  uint16_t rb,nb_rb=6;
+uint16_t rb,nb_rb=6;
   uint8_t i,aarx;
   int32_t *pss_rxF,*pss_rxF_ext;
   int32_t *sss_rxF,*sss_rxF_ext;
@@ -266,24 +217,6 @@ int pss_sss_extract(PHY_VARS_UE *phy_vars_ue,
 {
   return _do_pss_sss_extract(phy_vars_ue, pss_ext, sss_ext, 1 /* doPss */, 1 /* doSss */, subframe);
 }
-
-int pss_only_extract(PHY_VARS_UE *phy_vars_ue,
-                    int32_t pss_ext[4][72],
-                    uint8_t subframe)
-{
-  static int32_t dummy[4][72];
-  return _do_pss_sss_extract(phy_vars_ue, pss_ext, dummy, 1 /* doPss */, 0 /* doSss */, subframe);
-}
-
-
-int sss_only_extract(PHY_VARS_UE *phy_vars_ue,
-                    int32_t sss_ext[4][72],
-                    uint8_t subframe)
-{
-  static int32_t dummy[4][72];
-  return _do_pss_sss_extract(phy_vars_ue, dummy, sss_ext, 0 /* doPss */, 1 /* doSss */, subframe);
-}
-
 
 int16_t phase_re[7] = {16383, 25101, 30791, 32767, 30791, 25101, 16383};
 int16_t phase_im[7] = {-28378, -21063, -11208, 0, 11207, 21062, 28377};
@@ -414,9 +347,7 @@ int rx_sss(PHY_VARS_UE *ue,int32_t *tot_metric,uint8_t *flip_max,uint8_t *phase_
              pss_ext,
              sss5_ext);
 
-
-
-  // now do the SSS detection based on the precomputed sequences in PHY/LTE_TRANSPORT/sss.h
+// now do the SSS detection based on the precomputed sequences in PHY/LTE_TRANSPORT/sss.h
 
   *tot_metric = -99999999;
 

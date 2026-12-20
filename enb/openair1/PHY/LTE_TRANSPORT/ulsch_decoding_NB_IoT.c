@@ -101,8 +101,6 @@ void free_eNB_ulsch_NB_IoT(NB_IoT_eNB_NULSCH_t *ulsch)
   }
 }
 
-
-
 NB_IoT_eNB_NULSCH_t *new_eNB_ulsch_NB_IoT(uint8_t max_turbo_iterations,uint8_t N_RB_UL, uint8_t abstraction_flag)
 {
 
@@ -181,63 +179,7 @@ NB_IoT_eNB_NULSCH_t *new_eNB_ulsch_NB_IoT(uint8_t max_turbo_iterations,uint8_t N
   return(NULL);
 }
 
-
-
-
-
-
-
-void clean_eNb_ulsch_NB_IoT(NB_IoT_eNB_NULSCH_t *ulsch)
-{
-
- // unsigned char i;
-
-  //ulsch = (LTE_eNB_ULSCH_t *)malloc16(sizeof(LTE_eNB_ULSCH_t));
-  if (ulsch) {
-    ulsch->rnti = 0;
-
-    
-      if (ulsch->harq_process) {
-        //    ulsch->harq_processes[i]->Ndi = 0;
-        ulsch->harq_process->status = 0;
-        ulsch->harq_process->subframe_scheduling_flag = 0;
-        //ulsch->harq_processes[i]->phich_active = 0; //this will be done later after transmission of PHICH
-        ulsch->harq_process->phich_ACK = 0;
-        ulsch->harq_process->round = 0;
-      }
-    
-
-  }
-}
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /*
 void free_eNB_ulsch(LTE_eNB_ULSCH_t *ulsch)
@@ -430,8 +372,6 @@ NB_IoT_eNB_NULSCH_t *new_eNB_ulsch_NB(uint8_t abstraction_flag)
   return(NULL);
 }
 
-
-
 void clean_eNb_ulsch(LTE_eNB_ULSCH_t *ulsch)
 {
 
@@ -456,30 +396,8 @@ void clean_eNb_ulsch(LTE_eNB_ULSCH_t *ulsch)
 }
 */
 
-uint8_t extract_cqi_crc_NB_IoT(uint8_t *cqi,uint8_t CQI_LENGTH)
-{
-
-  uint8_t crc;
-
-  crc = cqi[CQI_LENGTH>>3];
-  //  printf("crc1: %x, shift %d\n",crc,CQI_LENGTH&0x7);
-  crc = (crc<<(CQI_LENGTH&0x7));
-  // clear crc bits
-  //  ((char *)cqi)[CQI_LENGTH>>3] &= 0xff>>(8-(CQI_LENGTH&0x7));
-  //  printf("crc2: %x, cqi0 %x\n",crc,cqi[1+(CQI_LENGTH>>3)]);
-  crc |= (cqi[1+(CQI_LENGTH>>3)])>>(8-(CQI_LENGTH&0x7));
-  // clear crc bits
-  //(((char *)cqi)[1+(CQI_LENGTH>>3)]) = 0;
-
-  //  printf("crc : %x\n",crc);
-  return(crc);
-
-}
 
 /*
-
-
-
 
 int ulsch_decoding_data_2thread0(td_params* tdp) {
 
@@ -522,9 +440,7 @@ int ulsch_decoding_data_2thread0(td_params* tdp) {
   else
     tc = phy_threegpplte_turbo_decoder8;
 
-
-
-  // go through first half of segments to get r_offset
+// go through first half of segments to get r_offset
   for (r=0; r<(ulsch_harq->C/2); r++) {
 
     // Get Turbo interleaver parameters
@@ -921,201 +837,9 @@ int ulsch_decoding_data_2thread(PHY_VARS_eNB *eNB,int UE_id,int harq_pid,int llr
 
 // NB_IoT: functions in ulsch_decoding_data_NB_IoT must be defined
 
-int ulsch_decoding_data_NB_IoT(PHY_VARS_eNB *eNB,int UE_id,int harq_pid,int llr8_flag) {
-
-  unsigned int r,r_offset=0,Kr,Kr_bytes,iind;
-  uint8_t crc_type;
-  int offset = 0;
-  int ret = 1;
-  int16_t dummy_w[MAX_NUM_ULSCH_SEGMENTS_NB_IoT][3*(6144+64)];
-  NB_IoT_eNB_NULSCH_t *ulsch = eNB->ulsch_NB_IoT[UE_id];
-  // NB_IoT_UL_eNB_HARQ_t *ulsch_harq = ulsch->harq_process[harq_pid];
-  NB_IoT_UL_eNB_HARQ_t *ulsch_harq = ulsch->harq_process;
-  //int Q_m = get_Qm_ul(ulsch_harq->mcs);
-  int G = ulsch_harq->G;
-  unsigned int E;
-
-  uint8_t (*tc)(int16_t *y,
-                uint8_t *,
-                uint16_t,
-                uint16_t,
-                uint16_t,
-                uint8_t,
-                uint8_t,
-                uint8_t,
-                time_stats_t *,
-                time_stats_t *,
-                time_stats_t *,
-                time_stats_t *,
-                time_stats_t *,
-                time_stats_t *,
-                time_stats_t *);
-
-  if (llr8_flag == 0)
-    tc = phy_threegpplte_turbo_decoder16;
-  else
-    tc = phy_threegpplte_turbo_decoder8;
-
-
-  for (r=0; r<ulsch_harq->C; r++) {
-
-    //    printf("before subblock deinterleaving c[%d] = %p\n",r,ulsch_harq->c[r]);
-    // Get Turbo interleaver parameters
-    if (r<ulsch_harq->Cminus)
-      Kr = ulsch_harq->Kminus;
-    else
-      Kr = ulsch_harq->Kplus;
-
-    Kr_bytes = Kr>>3;
-
-    if (Kr_bytes<=64)
-      iind = (Kr_bytes-5);
-    else if (Kr_bytes <=128)
-      iind = 59 + ((Kr_bytes-64)>>1);
-    else if (Kr_bytes <= 256)
-      iind = 91 + ((Kr_bytes-128)>>2);
-    else if (Kr_bytes <= 768)
-      iind = 123 + ((Kr_bytes-256)>>3);
-    else {
-      LOG_E(PHY,"ulsch_decoding: Illegal codeword size %d!!!\n",Kr_bytes);
-      return(-1);
-    }
-
-#ifdef DEBUG_ULSCH_DECODING
-    printf("f1 %d, f2 %d, F %d\n",f1f2mat_old[2*iind],f1f2mat_old[1+(2*iind)],(r==0) ? ulsch_harq->F : 0);
-#endif
-
-    memset(&dummy_w[r][0],0,3*(6144+64)*sizeof(short));
-    ulsch_harq->RTC[r] = generate_dummy_w(4+(Kr_bytes*8),
-                                          (uint8_t*)&dummy_w[r][0],
-                                          (r==0) ? ulsch_harq->F : 0);
-
-#ifdef DEBUG_ULSCH_DECODING
-    printf("Rate Matching Segment %d (coded bits (G) %d,unpunctured/repeated bits %d, Q_m %d, nb_rb %d, Nl %d)...\n",
-        r, G,
-        Kr*3,
-        Q_m,
-        nb_rb,
-        ulsch_harq->Nl);
-#endif
-
-    //start_meas(&eNB->ulsch_rate_unmatching_stats);
-
-    if (lte_rate_matching_turbo_rx(ulsch_harq->RTC[r],
-                                   G,
-                                   ulsch_harq->w[r],
-                                   (uint8_t*) &dummy_w[r][0],
-                                   ulsch_harq->e+r_offset,
-                                   ulsch_harq->C,
-                                   NSOFT,
-                                   0,   //Uplink
-                                   1,
-                                   ulsch_harq->rvidx,
-                                   (ulsch_harq->round==0)?1:0,  // clear
-                                   get_Qm_ul(ulsch_harq->mcs),
-                                   1,
-                                   r,
-                                   &E)==-1) {
-      LOG_E(PHY,"ulsch_decoding.c: Problem in rate matching\n");
-      return(-1);
-    }
-
-   // stop_meas(&eNB->ulsch_rate_unmatching_stats);
-    r_offset += E;
-
-   // start_meas(&eNB->ulsch_deinterleaving_stats);
-    sub_block_deinterleaving_turbo(4+Kr,
-                                   &ulsch_harq->d[r][96],
-                                   ulsch_harq->w[r]);
-   // stop_meas(&eNB->ulsch_deinterleaving_stats);
-
-    if (ulsch_harq->C == 1)
-      crc_type = CRC24_A;
-    else
-      crc_type = CRC24_B;
-   
-   // start_meas(&eNB->ulsch_turbo_decoding_stats);
-    
-    ret = tc(&ulsch_harq->d[r][96],
-	     ulsch_harq->c[r],
-	     Kr,
-	     f1f2mat_old[iind*2],
-	     f1f2mat_old[(iind*2)+1],
-	     ulsch->max_turbo_iterations,//MAX_TURBO_ITERATIONS,
-	     crc_type,
-	     (r==0) ? ulsch_harq->F : 0,
-	     &eNB->ulsch_tc_init_stats,
-	     &eNB->ulsch_tc_alpha_stats,
-	     &eNB->ulsch_tc_beta_stats,
-	     &eNB->ulsch_tc_gamma_stats,
-	     &eNB->ulsch_tc_ext_stats,
-	     &eNB->ulsch_tc_intl1_stats,
-	     &eNB->ulsch_tc_intl2_stats);
-    
-   // stop_meas(&eNB->ulsch_turbo_decoding_stats);
-    
-  // Reassembly of Transport block here
-
-    if (ret != (1+ulsch->max_turbo_iterations)) {
-      if (r<ulsch_harq->Cminus)
-	Kr = ulsch_harq->Kminus;
-      else
-	Kr = ulsch_harq->Kplus;
-      
-      Kr_bytes = Kr>>3;
-      
-      if (r==0) {
-	memcpy(ulsch_harq->b,
-	       &ulsch_harq->c[0][(ulsch_harq->F>>3)],
-	       Kr_bytes - (ulsch_harq->F>>3) - ((ulsch_harq->C>1)?3:0));
-	offset = Kr_bytes - (ulsch_harq->F>>3) - ((ulsch_harq->C>1)?3:0);
-      } else {
-	memcpy(ulsch_harq->b+offset,
-	       ulsch_harq->c[r],
-	       Kr_bytes - ((ulsch_harq->C>1)?3:0));
-	offset += (Kr_bytes- ((ulsch_harq->C>1)?3:0));
-      }
-      
-    } else {
-      break;
-    }
-    
-  }
-
-  return(ret);
-}
-
-
-
 // NB_IoT: functions in ulsch_decoding_data_NB_IoT must be defined :ulsch_decoding_data_NB_IoT (defined in this file)
 
 static inline unsigned int lte_gold_unscram_NB_IoT(unsigned int *x1, unsigned int *x2, unsigned char reset) __attribute__((always_inline));
-static inline unsigned int lte_gold_unscram_NB_IoT(unsigned int *x1, unsigned int *x2, unsigned char reset)
-{
-  int n;
-
-  if (reset) {
-    *x1 = 1+ (1<<31);
-    *x2=*x2 ^ ((*x2 ^ (*x2>>1) ^ (*x2>>2) ^ (*x2>>3))<<31);
-
-    // skip first 50 double words (1600 bits)
-    //      printf("n=0 : x1 %x, x2 %x\n",x1,x2);
-    for (n=1; n<50; n++) {
-      *x1 = (*x1>>1) ^ (*x1>>4);
-      *x1 = *x1 ^ (*x1<<31) ^ (*x1<<28);
-      *x2 = (*x2>>1) ^ (*x2>>2) ^ (*x2>>3) ^ (*x2>>4);
-      *x2 = *x2 ^ (*x2<<31) ^ (*x2<<30) ^ (*x2<<29) ^ (*x2<<28);
-    }
-  }
-
-  *x1 = (*x1>>1) ^ (*x1>>4);
-  *x1 = *x1 ^ (*x1<<31) ^ (*x1<<28);
-  *x2 = (*x2>>1) ^ (*x2>>2) ^ (*x2>>3) ^ (*x2>>4);
-  *x2 = *x2 ^ (*x2<<31) ^ (*x2<<30) ^ (*x2<<29) ^ (*x2<<28);
-  return(*x1^*x2);
-  //  printf("n=%d : c %x\n",n,x1^x2);
-
-}
 
 /*
 unsigned int  ulsch_decoding_NB_IoT(PHY_VARS_eNB     *eNB,
@@ -1304,8 +1028,6 @@ unsigned int  ulsch_decoding_NB_IoT(PHY_VARS_eNB     *eNB,
 //   }
 
 //   G = nb_rb * (12 * Q_m) * (ulsch_harq->Nsymb_pusch);
-
-
 
 //   Q_CQI = Q_m * Qprime;
 // #ifdef DEBUG_ULSCH_DECODING
@@ -1510,10 +1232,7 @@ unsigned int  ulsch_decoding_NB_IoT(PHY_VARS_eNB     *eNB,
   //   break;
  // }
 
-
-
-
-  // if (i!=(H+Q_RI))
+// if (i!=(H+Q_RI))
 //  if (i!=(H))
 //    LOG_D(PHY,"ulsch_decoding.c: Error in input buffer length (j %d, H+Q_RI %d)\n",i,H+Q_RI);
 
@@ -1935,12 +1654,6 @@ int ulsch_abstraction(double* sinr_dB, uint8_t TM, uint8_t mcs,uint16_t nrb, uin
 #endif
 }
 
-
-
-
-
-
-
 int ulsch_abstraction_MIESM(double* sinr_dB,uint8_t TM, uint8_t mcs,uint16_t nrb, uint16_t frb)
 {
   int index;
@@ -2153,9 +1866,7 @@ int ulsch_abstraction_MIESM(double* sinr_dB,uint8_t TM, uint8_t mcs,uint16_t nrb
     sinr_eff = sinr_eff * beta2_dlsch_MI[TM][mcs];
   }
 
-
-
-  else if (mcs>9 && mcs<17) {
+else if (mcs>9 && mcs<17) {
 
     start = 0;
     end = 196;
@@ -2300,9 +2011,7 @@ uint32_t ulsch_decoding_emul(PHY_VARS_eNB *eNB, eNB_rxtx_proc_t *proc,
    flag = 1;
    else flag = 0;///
 
-
-  
-  //SINRdbPost = eNB->sinr_dB_eNB;
+//SINRdbPost = eNB->sinr_dB_eNB;
   mcsPost = eNB->ulsch[UE_id]->harq_processes[harq_pid]->mcs,
   nrbPost = eNB->ulsch[UE_id]->harq_processes[harq_pid]->nb_rb;
   frbPost = eNB->ulsch[UE_id]->harq_processes[harq_pid]->first_rb;

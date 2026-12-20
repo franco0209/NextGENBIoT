@@ -45,17 +45,6 @@ int decode_imeisv_request(ImeisvRequest *imeisvrequest, uint8_t iei, uint8_t *bu
   return decoded;
 }
 
-int decode_u8_imeisv_request(ImeisvRequest *imeisvrequest, uint8_t iei, uint8_t value, uint32_t len)
-{
-  int decoded = 0;
-  uint8_t *buffer = &value;
-  *imeisvrequest = *buffer & 0x7;
-  decoded++;
-#if defined (NAS_DEBUG)
-  dump_imeisv_request_xml(imeisvrequest, iei);
-#endif
-  return decoded;
-}
 
 int encode_imeisv_request(ImeisvRequest *imeisvrequest, uint8_t iei, uint8_t *buffer, uint32_t len)
 {
@@ -71,19 +60,6 @@ int encode_imeisv_request(ImeisvRequest *imeisvrequest, uint8_t iei, uint8_t *bu
   return encoded;
 }
 
-uint8_t encode_u8_imeisv_request(ImeisvRequest *imeisvrequest)
-{
-  uint8_t bufferReturn;
-  uint8_t *buffer = &bufferReturn;
-  uint8_t encoded = 0;
-  uint8_t iei = 0;
-  dump_imeisv_request_xml(imeisvrequest, 0);
-  *(buffer + encoded) = 0x00 | (iei & 0xf0) |
-                        (*imeisvrequest & 0x7);
-  encoded++;
-
-  return bufferReturn;
-}
 
 void dump_imeisv_request_xml(ImeisvRequest *imeisvrequest, uint8_t iei)
 {

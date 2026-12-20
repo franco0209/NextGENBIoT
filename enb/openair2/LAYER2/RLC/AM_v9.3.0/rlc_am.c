@@ -187,15 +187,6 @@ rlc_am_get_buffer_occupancy_in_bytes (
   return rlc_pP->status_buffer_occupancy + rlc_pP->retrans_num_bytes_to_retransmit + rlc_pP->sdu_buffer_occupancy;
 }
 //-----------------------------------------------------------------------------
-void
-rlc_am_release (
-  const protocol_ctxt_t* const ctxt_pP,
-  rlc_am_entity_t * const      rlc_pP
-)
-{
-  // empty
-}
-//-----------------------------------------------------------------------------
 /* Narrowcast-NB: 1 mientras RRC configura una conexion NUEVA: empezar con numeracion limpia */
 int nbiot_rlc_reset = 0;
 void

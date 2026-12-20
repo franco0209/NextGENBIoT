@@ -5,56 +5,6 @@
 static void lfds700_btree_au_internal_inorder_walk_from_largest_get_next_smallest_element( struct lfds700_btree_au_element **baue );
 static void lfds700_btree_au_internal_inorder_walk_from_smallest_get_next_largest_element( struct lfds700_btree_au_element **baue );
 
-
-
-
-
-/****************************************************************************/
-int lfds700_btree_au_get_by_key( struct lfds700_btree_au_state *baus,
-                                 void *key,
-                                 struct lfds700_btree_au_element **baue )
-{
-  int
-    compare_result = !0,
-    rv = 1;
-
-  LFDS700_PAL_ASSERT( baus != NULL );
-  // TRD : key can be NULL
-  LFDS700_PAL_ASSERT( baue != NULL );
-
-  LFDS700_MISC_BARRIER_LOAD;
-
-  *baue = baus->root;
-
-  LFDS700_MISC_BARRIER_LOAD;
-
-  while( *baue != NULL and compare_result != 0 )
-  {
-    compare_result = baus->key_compare_function( key, (*baue)->key );
-
-    if( compare_result < 0 )
-    {
-      *baue = (*baue)->left;
-      LFDS700_MISC_BARRIER_LOAD;
-    }
-
-    if( compare_result > 0 )
-    {
-      *baue = (*baue)->right;
-      LFDS700_MISC_BARRIER_LOAD;
-    }
-  }
-
-  if( *baue == NULL )
-    rv = 0;
-
-  return( rv );
-}
-
-
-
-
-
 /****************************************************************************/
 int lfds700_btree_au_get_by_absolute_position( struct lfds700_btree_au_state *baus, struct lfds700_btree_au_element **baue, enum lfds700_btree_au_absolute_position absolute_position )
 {
@@ -100,10 +50,6 @@ int lfds700_btree_au_get_by_absolute_position( struct lfds700_btree_au_state *ba
 
   return( rv );
 }
-
-
-
-
 
 /****************************************************************************/
 int lfds700_btree_au_get_by_relative_position( struct lfds700_btree_au_element **baue, enum lfds700_btree_au_relative_position relative_position )
@@ -176,10 +122,6 @@ int lfds700_btree_au_get_by_relative_position( struct lfds700_btree_au_element *
 
   return( rv );
 }
-
-
-
-
 
 /****************************************************************************/
 static void lfds700_btree_au_internal_inorder_walk_from_largest_get_next_smallest_element( struct lfds700_btree_au_element **baue )
@@ -315,10 +257,6 @@ static void lfds700_btree_au_internal_inorder_walk_from_largest_get_next_smalles
   return;
 }
 
-
-
-
-
 /****************************************************************************/
 static void lfds700_btree_au_internal_inorder_walk_from_smallest_get_next_largest_element( struct lfds700_btree_au_element **baue )
 {
@@ -441,10 +379,6 @@ static void lfds700_btree_au_internal_inorder_walk_from_smallest_get_next_larges
 
   return;
 }
-
-
-
-
 
 /****************************************************************************/
 int lfds700_btree_au_get_by_absolute_position_and_then_by_relative_position( struct lfds700_btree_au_state *baus, struct lfds700_btree_au_element **baue, enum lfds700_btree_au_absolute_position absolute_position, enum lfds700_btree_au_relative_position relative_position )

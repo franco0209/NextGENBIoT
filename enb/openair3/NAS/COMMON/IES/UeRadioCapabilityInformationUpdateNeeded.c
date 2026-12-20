@@ -45,17 +45,6 @@ int decode_ue_radio_capability_information_update_needed(UeRadioCapabilityInform
   return decoded;
 }
 
-int decode_u8_ue_radio_capability_information_update_needed(UeRadioCapabilityInformationUpdateNeeded *ueradiocapabilityinformationupdateneeded, uint8_t iei, uint8_t value, uint32_t len)
-{
-  int decoded = 0;
-  uint8_t *buffer = &value;
-  *ueradiocapabilityinformationupdateneeded = *buffer & 0x1;
-  decoded++;
-#if defined (NAS_DEBUG)
-  dump_ue_radio_capability_information_update_needed_xml(ueradiocapabilityinformationupdateneeded, iei);
-#endif
-  return decoded;
-}
 
 int encode_ue_radio_capability_information_update_needed(UeRadioCapabilityInformationUpdateNeeded *ueradiocapabilityinformationupdateneeded, uint8_t iei, uint8_t *buffer, uint32_t len)
 {
@@ -71,19 +60,6 @@ int encode_ue_radio_capability_information_update_needed(UeRadioCapabilityInform
   return encoded;
 }
 
-uint8_t encode_u8_ue_radio_capability_information_update_needed(UeRadioCapabilityInformationUpdateNeeded *ueradiocapabilityinformationupdateneeded)
-{
-  uint8_t bufferReturn;
-  uint8_t *buffer = &bufferReturn;
-  uint8_t encoded = 0;
-  uint8_t iei = 0;
-  dump_ue_radio_capability_information_update_needed_xml(ueradiocapabilityinformationupdateneeded, 0);
-  *(buffer + encoded) = 0x00 | (iei & 0xf0) |
-                        (*ueradiocapabilityinformationupdateneeded & 0x1);
-  encoded++;
-
-  return bufferReturn;
-}
 
 void dump_ue_radio_capability_information_update_needed_xml(UeRadioCapabilityInformationUpdateNeeded *ueradiocapabilityinformationupdateneeded, uint8_t iei)
 {

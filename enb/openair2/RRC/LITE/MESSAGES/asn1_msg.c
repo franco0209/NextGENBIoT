@@ -186,219 +186,6 @@ uint8_t get_adjacent_cell_mod_id(uint16_t phyCellId)
   return 0xFF; //error!
 }
 
-/*
-uint8_t do_SIB1(LTE_DL_FRAME_PARMS *frame_parms, uint8_t *buffer,
-    SystemInformationBlockType1_t *sib1) {
-
-
-  PLMN_IdentityInfo_t PLMN_identity_info;
-  MCC_MNC_Digit_t dummy;
-  asn_enc_rval_t enc_rval;
-  SchedulingInfo_t schedulingInfo;
-  SIB_Type_t sib_type;
-
-  memset(sib1,0,sizeof(SystemInformationBlockType1_t));
-  memset(&PLMN_identity_info,0,sizeof(PLMN_IdentityInfo_t));
-  memset(&schedulingInfo,0,sizeof(SchedulingInfo_t));
-  memset(&sib_type,0,sizeof(SIB_Type_t));
-
-  PLMN_identity_info.plmn_Identity.mcc = CALLOC(1,sizeof(*PLMN_identity_info.plmn_Identity.mcc));
-  memset(PLMN_identity_info.plmn_Identity.mcc,0,sizeof(*PLMN_identity_info.plmn_Identity.mcc));
-
-  asn_set_empty(&PLMN_identity_info.plmn_Identity.mcc->list);//.size=0;
-
-  dummy=2;ASN_SEQUENCE_ADD(&PLMN_identity_info.plmn_Identity.mcc->list,&dummy);
-  dummy=6;ASN_SEQUENCE_ADD(&PLMN_identity_info.plmn_Identity.mcc->list,&dummy);
-  dummy=2;ASN_SEQUENCE_ADD(&PLMN_identity_info.plmn_Identity.mcc->list,&dummy);
-
-  PLMN_identity_info.plmn_Identity.mnc.list.size=0;
-  PLMN_identity_info.plmn_Identity.mnc.list.count=0;
-  dummy=8;ASN_SEQUENCE_ADD(&PLMN_identity_info.plmn_Identity.mnc.list,&dummy);
-  dummy=0;ASN_SEQUENCE_ADD(&PLMN_identity_info.plmn_Identity.mnc.list,&dummy);
-  //assign_enum(&PLMN_identity_info.cellReservedForOperatorUse,PLMN_IdentityInfo__cellReservedForOperatorUse_notReserved);
-  PLMN_identity_info.cellReservedForOperatorUse=PLMN_IdentityInfo__cellReservedForOperatorUse_notReserved;
-
-  ASN_SEQUENCE_ADD(&sib1->cellAccessRelatedInfo.plmn_IdentityList.list,&PLMN_identity_info);
-
-
-  // 16 bits
-  sib1->cellAccessRelatedInfo.trackingAreaCode.buf = MALLOC(2);
-  sib1->cellAccessRelatedInfo.trackingAreaCode.buf[0]=0x00;
-  sib1->cellAccessRelatedInfo.trackingAreaCode.buf[1]=0x10;
-  sib1->cellAccessRelatedInfo.trackingAreaCode.size=2;
-  sib1->cellAccessRelatedInfo.trackingAreaCode.bits_unused=0;
-
-  // 28 bits
-  sib1->cellAccessRelatedInfo.cellIdentity.buf = MALLOC(8);
-  sib1->cellAccessRelatedInfo.cellIdentity.buf[0]=0x01;
-  sib1->cellAccessRelatedInfo.cellIdentity.buf[1]=0x48;
-  sib1->cellAccessRelatedInfo.cellIdentity.buf[2]=0x0f;
-  sib1->cellAccessRelatedInfo.cellIdentity.buf[3]=0x03;
-  sib1->cellAccessRelatedInfo.cellIdentity.size=4;
-  sib1->cellAccessRelatedInfo.cellIdentity.bits_unused=4;
-
-  //  assign_enum(&sib1->cellAccessRelatedInfo.cellBarred,SystemInformationBlockType1__cellAccessRelatedInfo__cellBarred_notBarred);
-  sib1->cellAccessRelatedInfo.cellBarred=SystemInformationBlockType1__cellAccessRelatedInfo__cellBarred_notBarred;
-
-  //  assign_enum(&sib1->cellAccessRelatedInfo.intraFreqReselection,SystemInformationBlockType1__cellAccessRelatedInfo__intraFreqReselection_allowed);
-  sib1->cellAccessRelatedInfo.intraFreqReselection=SystemInformationBlockType1__cellAccessRelatedInfo__intraFreqReselection_allowed;
-  sib1->cellAccessRelatedInfo.csg_Indication=0;
-
-  sib1->cellSelectionInfo.q_RxLevMin=-70;
-  sib1->cellSelectionInfo.q_RxLevMinOffset=NULL;
-
-  sib1->freqBandIndicator = 2;
-
-  //  assign_enum(&schedulingInfo.si_Periodicity,SchedulingInfo__si_Periodicity_rf8);
-  schedulingInfo.si_Periodicity=SchedulingInfo__si_Periodicity_rf8;
-
-  //  assign_enum(&sib_type,SIB_Type_sibType3);
-  sib_type=SIB_Type_sibType3;
-
-  ASN_SEQUENCE_ADD(&schedulingInfo.sib_MappingInfo.list,&sib_type);
-  ASN_SEQUENCE_ADD(&sib1->schedulingInfoList.list,&schedulingInfo);
-
-  sib1->tdd_Config = CALLOC(1,sizeof(struct TDD_Config));
-
-  //assign_enum(&sib1->tdd_Config->subframeAssignment,TDD_Config__subframeAssignment_sa3);
-  sib1->tdd_Config->subframeAssignment=frame_parms->tdd_config; //TDD_Config__subframeAssignment_sa3;
-
-  //  assign_enum(&sib1->tdd_Config->specialSubframePatterns,TDD_Config__specialSubframePatterns_ssp0);
-  sib1->tdd_Config->specialSubframePatterns=frame_parms->tdd_config_S;//TDD_Config__specialSubframePatterns_ssp0;
-
-  //  assign_enum(&sib1->si_WindowLength,SystemInformationBlockType1__si_WindowLength_ms10);
-  sib1->si_WindowLength=SystemInformationBlockType1__si_WindowLength_ms10;
-  sib1->systemInfoValueTag=0;
-  //  sib1.nonCriticalExtension = calloc(1,sizeof(*sib1.nonCriticalExtension));
-
-#ifdef USER_MODE
-  xer_fprint(stdout, &asn_DEF_SystemInformationBlockType1, (void*)sib1);
-#endif
-
-  enc_rval = uper_encode_to_buffer(&asn_DEF_SystemInformationBlockType1,
-           (void*)sib1,
-           buffer,
-           200);
-#ifdef USER_MODE
-  LOG_D(RRC,"[eNB] SystemInformationBlockType1 Encoded %d bits (%d bytes)\n",enc_rval.encoded,(enc_rval.encoded+7)/8);
-#endif
-
-  if (enc_rval.encoded==-1)
-    return(-1);
-  return((enc_rval.encoded+7)/8);
-}
-*/
-// AT4 packet
-uint8_t do_MIB(uint8_t Mod_id, LTE_DL_FRAME_PARMS *frame_parms, uint32_t frame, uint8_t *buffer)
-{
-
-  asn_enc_rval_t enc_rval;
-  BCCH_BCH_Message_t mib;
-  uint8_t sfn = (uint8_t)((frame>>2)&0xff);
-  uint16_t spare=0;
-
-  switch (frame_parms->N_RB_DL) {
-
-  case 6:
-    mib.message.dl_Bandwidth = MasterInformationBlock__dl_Bandwidth_n6;
-    break;
-
-  case 15:
-    mib.message.dl_Bandwidth = MasterInformationBlock__dl_Bandwidth_n15;
-    break;
-
-  case 25:
-    mib.message.dl_Bandwidth = MasterInformationBlock__dl_Bandwidth_n25;
-    break;
-
-  case 50:
-    mib.message.dl_Bandwidth = MasterInformationBlock__dl_Bandwidth_n50;
-    break;
-
-  case 75:
-    mib.message.dl_Bandwidth = MasterInformationBlock__dl_Bandwidth_n75;
-    break;
-
-  case 100:
-    mib.message.dl_Bandwidth = MasterInformationBlock__dl_Bandwidth_n100;
-    break;
-
-  default:
-    mib.message.dl_Bandwidth = MasterInformationBlock__dl_Bandwidth_n6;
-    break;
-  }
-
-  switch (frame_parms->phich_config_common.phich_resource) {
-  case oneSixth:
-    mib.message.phich_Config.phich_Resource = 0;
-    break;
-
-  case half:
-    mib.message.phich_Config.phich_Resource = 1;
-    break;
-
-  case one:
-    mib.message.phich_Config.phich_Resource = 2;
-    break;
-
-  case two:
-    mib.message.phich_Config.phich_Resource = 3;
-    break;
-  }
-
-  printf("[MIB] systemBandwidth %x, phich_duration %x, phich_resource %x,sfn %x\n",
-         (uint32_t)mib.message.dl_Bandwidth,
-         (uint32_t)frame_parms->phich_config_common.phich_duration,
-         (uint32_t)mib.message.phich_Config.phich_Resource,
-         (uint32_t)sfn);
-  mib.message.phich_Config.phich_Duration = frame_parms->phich_config_common.phich_duration;
-  mib.message.systemFrameNumber.buf = &sfn;
-  mib.message.systemFrameNumber.size = 1;
-  mib.message.systemFrameNumber.bits_unused=0;
-  mib.message.spare.buf = (uint8_t *)&spare;
-  mib.message.spare.size = 2;
-  mib.message.spare.bits_unused = 6;  // This makes a spare of 10 bits
-
-  enc_rval = uper_encode_to_buffer(&asn_DEF_BCCH_BCH_Message,
-                                   (void*)&mib,
-                                   buffer,
-                                   100);
-  AssertFatal (enc_rval.encoded > 0, "ASN1 message encoding failed (%s, %lu)!\n",
-               enc_rval.failed_type->name, enc_rval.encoded);
-
-#if defined(ENABLE_ITTI)
-# if !defined(DISABLE_XER_SPRINT)
-  {
-    char        message_string[20000];
-    size_t      message_string_size;
-
-    if ((message_string_size = xer_sprint(message_string, sizeof(message_string), &asn_DEF_BCCH_BCH_Message, (void *) &mib)) > 0) {
-      MessageDef *msg_p;
-
-      msg_p = itti_alloc_new_message_sized (TASK_RRC_ENB, RRC_DL_BCCH, message_string_size + sizeof (IttiMsgText));
-      msg_p->ittiMsg.rrc_dl_bcch.size = message_string_size;
-      memcpy(&msg_p->ittiMsg.rrc_dl_bcch.text, message_string, message_string_size);
-
-      itti_send_msg_to_task(TASK_UNKNOWN, Mod_id, msg_p);
-    }
-  }
-# endif
-#endif
-
-  if (enc_rval.encoded==-1) {
-    return(-1);
-  }
-
-  return((enc_rval.encoded+7)/8);
-  /*
-  printf("MIB: %x ((MIB>>10)&63)+(MIB&3<<6)=SFN %x, MIB>>2&3 = phich_resource %d, MIB>>4&1 = phich_duration %d, MIB>>5&7 = system_bandwidth %d)\n",*(uint32_t *)buffer,
-   (((*(uint32_t *)buffer)>>10)&0x3f)+(((*(uint32_t *)buffer)&3)<<6),
-   ((*(uint32_t *)buffer)>>2)&0x3,
-   ((*(uint32_t *)buffer)>>4)&0x1,
-   ((*(uint32_t *)buffer)>>5)&0x7
-   );
-  */
-}
 
 uint8_t do_SIB1(uint8_t Mod_id, int CC_id,
                 LTE_DL_FRAME_PARMS *frame_parms, uint8_t *buffer,
@@ -428,9 +215,7 @@ uint8_t do_SIB1(uint8_t Mod_id, int CC_id,
   memset(&schedulingInfo,0,sizeof(SchedulingInfo_t));
   memset(&sib_type,0,sizeof(SIB_Type_t));
 
-
-
-  PLMN_identity_info.plmn_Identity.mcc = CALLOC(1,sizeof(*PLMN_identity_info.plmn_Identity.mcc));
+PLMN_identity_info.plmn_Identity.mcc = CALLOC(1,sizeof(*PLMN_identity_info.plmn_Identity.mcc));
   memset(PLMN_identity_info.plmn_Identity.mcc,0,sizeof(*PLMN_identity_info.plmn_Identity.mcc));
 
   asn_set_empty(&PLMN_identity_info.plmn_Identity.mcc->list);//.size=0;
@@ -2499,9 +2284,7 @@ uint8_t do_MeasurementReport(uint8_t Mod_id, uint8_t *buffer,int measid,int phy_
                                    buffer,
                                    100);
 
-
-
-  AssertFatal (enc_rval.encoded > 0, "ASN1 message encoding failed (%s, %lu)!\n",
+AssertFatal (enc_rval.encoded > 0, "ASN1 message encoding failed (%s, %lu)!\n",
                enc_rval.failed_type->name, enc_rval.encoded);
 
 #if defined(ENABLE_ITTI)
@@ -2528,70 +2311,6 @@ uint8_t do_MeasurementReport(uint8_t Mod_id, uint8_t *buffer,int measid,int phy_
 #endif
 
   return((enc_rval.encoded+7)/8);
-}
-
-uint8_t do_DLInformationTransfer(uint8_t Mod_id, uint8_t **buffer, uint8_t transaction_id, uint32_t pdu_length, uint8_t *pdu_buffer)
-{
-  ssize_t encoded;
-
-  DL_DCCH_Message_t dl_dcch_msg;
-
-  memset(&dl_dcch_msg, 0, sizeof(DL_DCCH_Message_t));
-
-  dl_dcch_msg.message.present           = DL_DCCH_MessageType_PR_c1;
-  dl_dcch_msg.message.choice.c1.present = DL_DCCH_MessageType__c1_PR_dlInformationTransfer;
-  dl_dcch_msg.message.choice.c1.choice.dlInformationTransfer.rrc_TransactionIdentifier = transaction_id;
-  dl_dcch_msg.message.choice.c1.choice.dlInformationTransfer.criticalExtensions.present = DLInformationTransfer__criticalExtensions_PR_c1;
-  dl_dcch_msg.message.choice.c1.choice.dlInformationTransfer.criticalExtensions.choice.c1.present = DLInformationTransfer__criticalExtensions__c1_PR_dlInformationTransfer_r8;
-  dl_dcch_msg.message.choice.c1.choice.dlInformationTransfer.criticalExtensions.choice.c1.choice.dlInformationTransfer_r8.dedicatedInfoType.present =
-    DLInformationTransfer_r8_IEs__dedicatedInfoType_PR_dedicatedInfoNAS;
-  dl_dcch_msg.message.choice.c1.choice.dlInformationTransfer.criticalExtensions.choice.c1.choice.dlInformationTransfer_r8.dedicatedInfoType.choice.dedicatedInfoNAS.size = pdu_length;
-  dl_dcch_msg.message.choice.c1.choice.dlInformationTransfer.criticalExtensions.choice.c1.choice.dlInformationTransfer_r8.dedicatedInfoType.choice.dedicatedInfoNAS.buf = pdu_buffer;
-
-  encoded = uper_encode_to_new_buffer (&asn_DEF_DL_DCCH_Message, NULL, (void*) &dl_dcch_msg, (void **) buffer);
-
-#if defined(ENABLE_ITTI)
-# if !defined(DISABLE_XER_SPRINT)
-  {
-    char        message_string[10000];
-    size_t      message_string_size;
-
-    if ((message_string_size = xer_sprint(message_string, sizeof(message_string), &asn_DEF_DL_DCCH_Message, (void *)&dl_dcch_msg)) > 0) {
-      MessageDef *msg_p;
-
-      msg_p = itti_alloc_new_message_sized (TASK_RRC_ENB, RRC_DL_DCCH, message_string_size + sizeof (IttiMsgText));
-      msg_p->ittiMsg.rrc_dl_dcch.size = message_string_size;
-      memcpy(&msg_p->ittiMsg.rrc_dl_dcch.text, message_string, message_string_size);
-
-      itti_send_msg_to_task(TASK_UNKNOWN, Mod_id, msg_p);
-    }
-  }
-# endif
-#endif
-
-  return encoded;
-}
-
-uint8_t do_ULInformationTransfer(uint8_t **buffer, uint32_t pdu_length, uint8_t *pdu_buffer)
-{
-  ssize_t encoded;
-
-  UL_DCCH_Message_t ul_dcch_msg;
-
-  memset(&ul_dcch_msg, 0, sizeof(UL_DCCH_Message_t));
-
-  ul_dcch_msg.message.present           = UL_DCCH_MessageType_PR_c1;
-  ul_dcch_msg.message.choice.c1.present = UL_DCCH_MessageType__c1_PR_ulInformationTransfer;
-  ul_dcch_msg.message.choice.c1.choice.ulInformationTransfer.criticalExtensions.present = ULInformationTransfer__criticalExtensions_PR_c1;
-  ul_dcch_msg.message.choice.c1.choice.ulInformationTransfer.criticalExtensions.choice.c1.present = DLInformationTransfer__criticalExtensions__c1_PR_dlInformationTransfer_r8;
-  ul_dcch_msg.message.choice.c1.choice.ulInformationTransfer.criticalExtensions.choice.c1.choice.ulInformationTransfer_r8.dedicatedInfoType.present =
-    ULInformationTransfer_r8_IEs__dedicatedInfoType_PR_dedicatedInfoNAS;
-  ul_dcch_msg.message.choice.c1.choice.ulInformationTransfer.criticalExtensions.choice.c1.choice.ulInformationTransfer_r8.dedicatedInfoType.choice.dedicatedInfoNAS.size = pdu_length;
-  ul_dcch_msg.message.choice.c1.choice.ulInformationTransfer.criticalExtensions.choice.c1.choice.ulInformationTransfer_r8.dedicatedInfoType.choice.dedicatedInfoNAS.buf = pdu_buffer;
-
-  encoded = uper_encode_to_new_buffer (&asn_DEF_UL_DCCH_Message, NULL, (void*) &ul_dcch_msg, (void **) buffer);
-
-  return encoded;
 }
 
 OAI_UECapability_t *fill_ue_capability(char *UE_EUTRA_Capability_xer_fname)
@@ -2788,19 +2507,6 @@ OAI_UECapability_t *fill_ue_capability(char *UE_EUTRA_Capability_xer_fname)
 }
 
 #ifndef USER_MODE
-int init_module(void)
-{
-  printk("Init asn1_msg module\n");
-
-  // A non 0 return means init_module failed; module can't be loaded.
-  return 0;
-}
-
-
-void cleanup_module(void)
-{
-  printk("Stopping asn1_msg module\n");
-}
 
 EXPORT_SYMBOL(do_SIB1);
 EXPORT_SYMBOL(do_SIB23);

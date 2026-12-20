@@ -84,8 +84,6 @@ int16_t w_n[256] = {
   1,-1,-1, 1,-1, 1, 1,-1,-1, 1, 1,-1, 1,-1,-1, 1
 }; 
 
-
-
 // void generate_ul_ref_sigs(void)
 // {
 //   double qbar,phase;
@@ -291,18 +289,6 @@ void generate_ul_ref_sigs_rx_NB_IoT(void)
   }
 }
 
-void free_ul_ref_sigs_NB_IoT(void)
-{
-
-  unsigned int u,index_Nsc_RU;
-
-  for (index_Nsc_RU=0; index_Nsc_RU<4; index_Nsc_RU++) {
-    for (u=0; u<30; u++) {
-        if (ul_ref_sigs_rx_NB_IoT[u][index_Nsc_RU])
-          free16(ul_ref_sigs_rx_NB_IoT[u][index_Nsc_RU],4*sizeof(int16_t)*sequence_length[index_Nsc_RU]);
-    }
-  }
-}
 
 // void free_ul_ref_sigs(void)
 // {

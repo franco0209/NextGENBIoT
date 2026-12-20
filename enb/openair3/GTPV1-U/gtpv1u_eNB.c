@@ -374,29 +374,6 @@ NwGtpv1uRcT gtpv1u_eNB_process_stack_req(
   return NW_GTPV1U_OK;
 }
 
-
-//-----------------------------------------------------------------------------
-int data_recv_callback(uint16_t  portP,
-                       uint32_t  address,
-                       uint8_t  *buffer,
-                       uint32_t  length,
-                       void     *arg_p)
-{
-  gtpv1u_data_t        *gtpv1u_data_p;
-
-  if (arg_p == NULL) {
-    return -1;
-  }
-
-  gtpv1u_data_p = (gtpv1u_data_t *)arg_p;
-
-  return nwGtpv1uProcessUdpReq(gtpv1u_data_p->gtpv1u_stack,
-                               buffer,
-                               length,
-                               portP,
-                               address);
-}
-
 //int
 //gtpv1u_create_tunnel_endpoint(
 //    gtpv1u_data_t *gtpv1u_data_pP,
@@ -538,36 +515,6 @@ gtpv1u_stop_timer_wrapper(
   NwGtpv1uRcT rc = NW_GTPV1U_OK;
 
   return rc;
-}
-
-
-//-----------------------------------------------------------------------------
-int
-gtpv1u_initial_req(
-  gtpv1u_data_t *gtpv1u_data_pP,
-  teid_t         teidP,
-  tcp_udp_port_t portP,
-  uint32_t       address)
-{
-  NwGtpv1uUlpApiT ulp_req;
-  NwGtpv1uRcT     rc = NW_GTPV1U_FAILURE;
-
-  memset(&ulp_req, 0, sizeof(NwGtpv1uUlpApiT));
-
-  ulp_req.apiType = NW_GTPV1U_ULP_API_INITIAL_REQ;
-  ulp_req.apiInfo.initialReqInfo.teid     = teidP;
-  ulp_req.apiInfo.initialReqInfo.peerPort = portP;
-  ulp_req.apiInfo.initialReqInfo.peerIp   = address;
-
-  rc = nwGtpv1uProcessUlpReq(gtpv1u_data_pP->gtpv1u_stack, &ulp_req);
-
-  if (rc == NW_GTPV1U_OK) {
-    LOG_D(GTPU, "Successfully sent initial req for teid %u\n", teidP);
-  } else {
-    LOG_W(GTPU, "Could not send initial req for teid %u\n", teidP);
-  }
-
-  return (rc == NW_GTPV1U_OK) ? 0 : -1;
 }
 
 //-----------------------------------------------------------------------------
@@ -805,8 +752,6 @@ gtpv1u_create_s1u_tunnel(
         create_tunnel_resp_pP->status);
   return 0;
 }
-
-
 
 //-----------------------------------------------------------------------------
 static int gtpv1u_delete_s1u_tunnel(

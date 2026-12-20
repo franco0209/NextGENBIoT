@@ -31,28 +31,6 @@
 #include "rlc_am.h"
 #include "UTIL/LOG/log.h"
 //-----------------------------------------------------------------------------
-signed int rlc_am_in_tx_window(
-  const protocol_ctxt_t* const  ctxt_pP,
-  const rlc_am_entity_t* const rlc_pP,
-  const rlc_sn_t snP)
-{
-  rlc_usn_t shifted_sn;
-  rlc_usn_t upper_bound;
-
-  if (snP >= RLC_AM_SN_MODULO) {
-    return 0;
-  }
-
-  shifted_sn  = ((rlc_usn_t)(snP - rlc_pP->vt_a)) % RLC_AM_SN_MODULO;
-  upper_bound = ((rlc_usn_t)(rlc_pP->vt_ms - rlc_pP->vt_a)) % RLC_AM_SN_MODULO;
-
-  if ((shifted_sn >= 0) && (shifted_sn < upper_bound)) {
-    return 1;
-  } else {
-    return 0;
-  }
-}
-//-----------------------------------------------------------------------------
 signed int
 rlc_am_in_rx_window(
   const protocol_ctxt_t* const  ctxt_pP,
