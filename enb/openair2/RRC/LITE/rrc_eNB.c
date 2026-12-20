@@ -1,4 +1,5 @@
 /* Modificado para nextGeNBIot (2026-12): O9 y O10 (docs/correcciones.md). */
+#include "ccch_nb.h"
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 /*
@@ -3390,48 +3391,26 @@ openair_rrc_eNB_configuration(
 int
 rrc_eNB_decode_ccch_NB_IoT(
   protocol_ctxt_t* const ctxt_pP,
-  const SRB_INFO_NB_IoT*        const Srb_info,
+  const uint8_t *sdu,
+  size_t sdu_size,
   const int              CC_id
 )
 //-----------------------------------------------------------------------------
 {
-  LOG_D(RRC,"recieve MSG3 CCCH SDU from MAC\n");
-  asn_dec_rval_t                      dec_rval;
-
-  LOG_D(RRC,"Decoding UL CCCH %x.%x.%x.%x.%x.%x.%x.%x.%x (%p)\n",
-        ((uint8_t *) Srb_info->Rx_buffer.Payload)[0],
-        ((uint8_t *) Srb_info->Rx_buffer.Payload)[1],
-        ((uint8_t *) Srb_info->Rx_buffer.Payload)[2],
-        ((uint8_t *) Srb_info->Rx_buffer.Payload)[3],
-        ((uint8_t *) Srb_info->Rx_buffer.Payload)[4],
-        ((uint8_t *) Srb_info->Rx_buffer.Payload)[5],
-        ((uint8_t *) Srb_info->Rx_buffer.Payload)[6], 
-        ((uint8_t *) Srb_info->Rx_buffer.Payload)[7], 
-        ((uint8_t *) Srb_info->Rx_buffer.Payload)[8],  
-        (uint8_t *) Srb_info->Rx_buffer.Payload);
-
-  RRCConnectionRequest_NB_r13_IEs_t* rrcConnectionRequest_NB = NULL;
-  UL_CCCH_Message_NB_t* ul_ccch_msg_NB = NULL;
-  dec_rval = uper_decode(
-               NULL,
-               &asn_DEF_UL_CCCH_Message_NB,
-               (void**)&ul_ccch_msg_NB,
-               (uint8_t*) Srb_info->Rx_buffer.Payload,
-               100,
-               0,
-               0);
-  dec_rval = dec_rval;
+  UL_CCCH_Message_NB_t *ul_ccch_msg_NB = nb_decode_msg3(sdu, sdu_size);
+  if (!ul_ccch_msg_NB) {
+    LOG_W(RRC, "Invalid or unsupported UL CCCH NB-IoT message (%zu bytes)\n", sdu_size);
+    return -1;
+  }
+  RRCConnectionRequest_NB_r13_IEs_t *rrcConnectionRequest_NB =
+      &ul_ccch_msg_NB->message.choice.c1.choice.rrcConnectionRequest_r13.criticalExtensions.choice.rrcConnectionRequest_r13;
   module_id_t                                   Idx;
   int                                  rval;
   struct rrc_eNB_ue_context_s*                  ue_context_p = NULL;
   uint64_t                                      random_value = 0;
   int                                           stmsi_received = 0;
 
-  if (ul_ccch_msg_NB->message.present == UL_CCCH_MessageType_NB_PR_c1) 
-  {
-    switch (ul_ccch_msg_NB->message.choice.c1.present) 
-    {
-      case UL_CCCH_MessageType_NB__c1_PR_rrcConnectionRequest_r13:
+  rval = 0;
               T(T_ENB_RRC_CONNECTION_REQUEST, T_INT(ctxt_pP->module_id), T_INT(ctxt_pP->frame),
         T_INT(ctxt_pP->subframe), T_INT(ctxt_pP->rnti));
 
@@ -3449,14 +3428,13 @@ rrc_eNB_decode_ccch_NB_IoT(
         MSC_LOG_RX_DISCARDED_MESSAGE(
           MSC_RRC_ENB,
           MSC_RRC_UE,
-          Srb_info->Rx_buffer.Payload,
-          dec_rval.consumed,
-          MSC_AS_TIME_FMT" RRCConnectionRequest UE %x size %u (UE already in context)",
+          sdu,
+          sdu_size,
+          MSC_AS_TIME_FMT" RRCConnectionRequest UE %x size %zu (UE already in context)",
           MSC_AS_TIME_ARGS(ctxt_pP),
           ue_context_p->ue_context.rnti,
-          dec_rval.consumed);
+          sdu_size);
       } else {
-        rrcConnectionRequest_NB = &ul_ccch_msg_NB->message.choice.c1.choice.rrcConnectionRequest_r13.criticalExtensions.choice.rrcConnectionRequest_r13;
         {
           if (InitialUE_Identity_PR_randomValue == rrcConnectionRequest_NB->ue_Identity_r13.present) {
             AssertFatal(rrcConnectionRequest_NB->ue_Identity_r13.choice.randomValue.size == 5,
@@ -3473,7 +3451,7 @@ rrc_eNB_decode_ccch_NB_IoT(
                     ctxt_pP->rnti, ue_context_p->ue_context.rnti, ctxt_pP->rnti);
         rrc_mac_remove_ue(ctxt_pP->module_id, ctxt_pP->rnti);
               ue_context_p = NULL;
-              return 0;
+              goto done;
             } else {
               ue_context_p = rrc_eNB_get_next_free_ue_context(ctxt_pP, random_value);
             }
@@ -3500,27 +3478,26 @@ rrc_eNB_decode_ccch_NB_IoT(
             } else {
         LOG_I(RRC," S-TMSI doesn't exist, setting Initialue_identity_s_TMSI.m_tmsi to %p => %x\n",ue_context_p,m_tmsi);
               ue_context_p = rrc_eNB_get_next_free_ue_context(ctxt_pP, NOT_A_RANDOM_UE_IDENTITY);
-              if (ue_context_p == NULL)
-                LOG_E(RRC, "%s:%d:%s: rrc_eNB_get_next_free_ue_context returned NULL\n", __FILE__, __LINE__, __FUNCTION__);
-              if (ue_context_p != NULL) {
-          ue_context_p->ue_context.Initialue_identity_s_TMSI.presence = TRUE;
-          ue_context_p->ue_context.Initialue_identity_s_TMSI.mme_code = mme_code;
-          ue_context_p->ue_context.Initialue_identity_s_TMSI.m_tmsi = m_tmsi;
-              } else {
-                /* TODO: do we have to break here? */
-                //break;
+              if (!ue_context_p) {
+                LOG_E(RRC, "Cannot allocate UE context for S-TMSI\n");
+                rrc_mac_remove_ue(ctxt_pP->module_id, ctxt_pP->rnti);
+                rval = -1;
+                goto done;
               }
+              ue_context_p->ue_context.Initialue_identity_s_TMSI.presence = TRUE;
+              ue_context_p->ue_context.Initialue_identity_s_TMSI.mme_code = mme_code;
+              ue_context_p->ue_context.Initialue_identity_s_TMSI.m_tmsi = m_tmsi;
             }
 
             MSC_LOG_RX_MESSAGE(
               MSC_RRC_ENB,
               MSC_RRC_UE,
-              Srb_info->Rx_buffer.Payload,
-              dec_rval.consumed,
-              MSC_AS_TIME_FMT" RRCConnectionRequest UE %x size %u (s-TMSI mmec %u m_TMSI %u random UE id (0x%" PRIx64 ")",
+              sdu,
+              sdu_size,
+              MSC_AS_TIME_FMT" RRCConnectionRequest UE %x size %zu (s-TMSI mmec %u m_TMSI %u random UE id (0x%" PRIx64 ")",
               MSC_AS_TIME_ARGS(ctxt_pP),
               ue_context_p->ue_context.rnti,
-              dec_rval.consumed,
+              sdu_size,
               ue_context_p->ue_context.Initialue_identity_s_TMSI.mme_code,
               ue_context_p->ue_context.Initialue_identity_s_TMSI.m_tmsi,
               ue_context_p->ue_context.random_ue_identity);
@@ -3531,7 +3508,8 @@ rrc_eNB_decode_ccch_NB_IoT(
             rrc_eNB_generate_RRCConnectionReject(ctxt_pP,
                              rrc_eNB_get_ue_context(&eNB_rrc_inst[ctxt_pP->module_id], ctxt_pP->rnti),
                              CC_id);
-            break;
+            rval = -1;
+            goto done;
           }
 
         }
@@ -3566,7 +3544,8 @@ rrc_eNB_decode_ccch_NB_IoT(
                 PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP),
                 random_value);
     rrc_mac_remove_ue(ctxt_pP->module_id,ctxt_pP->rnti);
-          return -1;
+          rval = -1;
+          goto done;
         }
       }
 
@@ -3628,19 +3607,8 @@ rrc_eNB_decode_ccch_NB_IoT(
                              );
       { extern int nbiot_rlc_reset; nbiot_rlc_reset = 0; }
 
-      break;
-      default:
-        LOG_I(RRC,"unknown error at RRC\n");
-        break;
-    }
-
-    rval = 0;
-  } else {
-    LOG_E(RRC, PROTOCOL_RRC_CTXT_UE_FMT"  Unknown error \n",
-          PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP));
-    rval = -1;
-  }
-
+done:
+  ASN_STRUCT_FREE(asn_DEF_UL_CCCH_Message_NB, ul_ccch_msg_NB);
   return rval;
 }
 
@@ -4754,7 +4722,6 @@ rrc_enb_task(
   const char                         *msg_name_p;
   instance_t                          instance;
   int                                 result;
-  SRB_INFO                           *srb_info_p;
   int                                 CC_id;
 
   protocol_ctxt_t                     ctxt;
@@ -4789,14 +4756,12 @@ rrc_enb_task(
             msg_name_p);
 
       CC_id = RRC_MAC_CCCH_DATA_IND(msg_p).CC_id;
-      srb_info_p = &eNB_rrc_inst[instance].carrier[CC_id].Srb0;
-
-      memcpy(srb_info_p->Rx_buffer.Payload,
-             RRC_MAC_CCCH_DATA_IND(msg_p).sdu,
-             RRC_MAC_CCCH_DATA_IND(msg_p).sdu_size);
-      srb_info_p->Rx_buffer.payload_size = RRC_MAC_CCCH_DATA_IND(msg_p).sdu_size;
-      LOG_I(RRC,"NB-IoT Test function !!!\n");
-      rrc_eNB_decode_ccch_NB_IoT(&ctxt, srb_info_p, CC_id);
+      if (RRC_MAC_CCCH_DATA_IND(msg_p).sdu_size > sizeof(RRC_MAC_CCCH_DATA_IND(msg_p).sdu)) {
+        LOG_W(RRC, "Invalid CCCH SDU length\n");
+        break;
+      }
+      rrc_eNB_decode_ccch_NB_IoT(&ctxt, RRC_MAC_CCCH_DATA_IND(msg_p).sdu,
+                                 RRC_MAC_CCCH_DATA_IND(msg_p).sdu_size, CC_id);
       break;
 
       /* Messages from PDCP */

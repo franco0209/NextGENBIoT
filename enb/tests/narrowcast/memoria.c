@@ -1,12 +1,34 @@
 /* nextGeNBIot: se enlaza con los objetos reales del eNB mediante --wrap=main. */
 #include <assert.h>
 #include <stdint.h>
+#include <string.h>
 #include <sys/types.h>
 #include "PHY/defs.h"
 #include "PHY/extern.h"
 #include "SCHED/defs.h"
 #include "../../targets/RT/USER/stats.h"
 #include "UTIL/MEM/mem_block.h"
+
+#include "../../openair2/RRC/LITE/ccch_nb.h"
+
+/* SDU del Msg3 simulado, 72 bits tras retirar la cabecera MAC y PHR/DVI. */
+static void test_msg3(void)
+{
+  const uint8_t sdu[] = {0x22, 0x24, 0x68, 0xac, 0xf1, 0x34, 0x40, 0, 0};
+  assert(!nb_decode_msg3(NULL, sizeof(sdu)));
+  for (size_t n = 0; n < sizeof(sdu); ++n)
+    assert(!nb_decode_msg3(sdu, n));
+  UL_CCCH_Message_NB_t *msg = nb_decode_msg3(sdu, sizeof(sdu));
+  assert(msg);
+  const RRCConnectionRequest_NB_r13_IEs_t *request =
+      &msg->message.choice.c1.choice.rrcConnectionRequest_r13.criticalExtensions.choice.rrcConnectionRequest_r13;
+  const uint8_t expected[] = {0x12, 0x34, 0x56, 0x78, 0x9a};
+  assert(request->ue_Identity_r13.present == InitialUE_Identity_PR_randomValue);
+  assert(request->ue_Identity_r13.choice.randomValue.size == sizeof(expected));
+  assert(!memcmp(request->ue_Identity_r13.choice.randomValue.buf, expected, sizeof(expected)));
+  assert(request->establishmentCause_r13 == 1);
+  ASN_STRUCT_FREE(asn_DEF_UL_CCCH_Message_NB, msg);
+}
 
 /* Las estadísticas y la baja deben funcionar sin los canales de LTE. */
 static void test_sin_lte(void)
@@ -27,6 +49,7 @@ static void test_sin_lte(void)
 
 int __wrap_main(void)
 {
+  test_msg3();
   test_sin_lte();
   static mem_block_t *blocks[65537];
   for (int pass = 0; pass < 2; ++pass) {

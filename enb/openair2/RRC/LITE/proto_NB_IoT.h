@@ -409,7 +409,8 @@ void *rrc_enb_task_NB_IoT(void *args_p);
    \param Srb_info Pointer to SRB0 information structure (buffer, etc.)*/
 int rrc_eNB_decode_ccch_NB_IoT(
   protocol_ctxt_t* const ctxt_pP,
-  const SRB_INFO_NB_IoT*        const Srb_info,
+  const uint8_t *sdu,
+  size_t sdu_size,
   const int              CC_id
 );
 

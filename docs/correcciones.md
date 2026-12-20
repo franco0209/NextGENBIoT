@@ -69,3 +69,15 @@ Continúan la numeración de las del fork de Narrowcast-NB (O1–O7, en `docs/fo
 
 - `maintain_available_resource`: si caducaba el **último** tramo de una lista, escribía en `NULL->prev` (SIGSEGV). El mismo código estaba repetido cinco veces; ahora es una función, `avanzar_recurso_UL`.
 - `adjust_UL_resource_list`: al borrar el único tramo, también escribía en `NULL`. Al partir un tramo no actualizaba el `prev` del siguiente, que quedaba apuntando a un nodo que podía liberarse después.
+
+## O12 — Longitud y ciclo de vida del Msg3 en RRC
+
+El manejador de `RRC_MAC_CCCH_DATA_IND` copiaba los datos de MAC a un `SRB_INFO` de LTE y lo pasaba como `SRB_INFO_NB_IoT`. Aunque ambos tipos compartían el desplazamiento de recepción, el decodificador usaba siempre 100 bytes, ignoraba el estado devuelto por ASN.1 y conservaba la memoria del mensaje al salir.
+
+RRC comprueba el tamaño frente al espacio disponible en el mensaje ITTI y entrega directamente la SDU y su longitud a `nb_decode_msg3`. Solo procesa solicitudes de conexión NB-IoT r13 completas. Libera las estructuras parciales o no admitidas y, tras procesar una solicitud, libera el árbol ASN.1 también en las salidas anticipadas. Si falla la reserva del contexto para una identidad S-TMSI, sale antes de acceder a sus campos.
+
+La prueba `python3 /opt/oai/tests/narrowcast/memoria.py`, desde el directorio de compilación del eNB, enlaza el decodificador real. El ejemplo del simulador consume 72 bits tras retirar la cabecera MAC y PHR/DVI. Se comprueban el puntero nulo, las longitudes de 0 a 8 bytes y la solicitud completa de 9 bytes con identidad aleatoria `12 34 56 78 9a` y causa 1. Esa longitud corresponde al ejemplo. El código usa la longitud que MAC entrega en cada ocasión.
+
+La prueba de acceso inyecta el Msg3 y el ACK de Msg4. Quedan pendientes el acceso por radio física, la reconexión con S-TMSI y la simulación de un fallo de reserva del contexto.
+
+Con el binario recompilado y montado en el contenedor de ejecución, todos los bloques comparables coincidieron con O8. Se compararon 27 263 en reposo, 27 260 en acceso, 27 260 con X300 simulada y 8 493 con desbordes. La recepción se recuperó tras cortes de 50,3 y 50,2 ms. Cada receptor recuperó 170 de 170 bloques de subida limpia.
