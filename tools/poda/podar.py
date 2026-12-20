@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Quita de enb/ las funciones que nadie usa.   Uso: podar.py ENB VIVAS.json [--prueba]
 
-Se conserva una función si el enlazador la mantiene o si su nombre aparece en código que se conserva (otra función,
-una tabla, una macro o una función de cabecera). Lo demás se borra con su comentario. Es prudente a propósito: ante la
-duda, se queda. No decide sobre el comportamiento: eso lo comprueban después el oráculo y las pruebas.
+Se conserva una función si el enlazador la mantiene o si la nombra código que se conserva: otra función, una tabla o
+una macro que use algo vivo. Lo demás se borra con su comentario, y una fuente en la que no queda nada vivo (ni datos)
+se borra entera y se quita de CMakeLists.txt. Ante la duda, se queda. No decide sobre el comportamiento: eso lo comprueban después el oráculo y las pruebas.
 """
 import collections
 import json
@@ -66,6 +66,21 @@ def main():
                 f = os.path.relpath(os.path.join(d, x), raiz)
                 texto.setdefault(f, open(os.path.join(d, x), encoding="latin1", newline="").read().split("\n"))
 
+    borrados = []
+    for f in sorted(fuentes):
+        if f in texto and not f.startswith("tests/") and not datos["vivas"].get(f):
+            borrados.append(f)
+            del texto[f]
+            if not prueba:
+                os.remove(os.path.join(raiz, f))
+    fuentes -= set(borrados)
+    if borrados and not prueba:
+        cm = os.path.join(raiz, "CMakeLists.txt")
+        t = open(cm, encoding="utf-8").read()
+        for f in borrados:
+            t = re.sub(r"^[ \t]*\$\{OAI\}/" + re.escape(f) + r"\s*\n", "", t, flags=re.M)
+        open(cm, "w", encoding="utf-8").write(t)
+
     nodos, donde = {}, collections.defaultdict(list)          # (archivo, nombre, ini, fin) y sus palabras
     libres = set()                                            # palabras fuera de funciones: tablas, macros
     for f, lineas in texto.items():
@@ -87,21 +102,31 @@ def main():
             nodos[n] = set(PALABRA.findall(cuerpo[cuerpo.find("{"):]))
             donde[nombre].append(n)
         resto = "\n".join("" if o else l for l, o in zip(lim, ocupadas))
-        if f.endswith(".h"):
-            for m in re.finditer(r"^\s*#\s*define\s+\w+((?:.*\\\r?\n)*.*)$", resto, re.M):
-                libres |= set(PALABRA.findall(m[1]))
-            resto = re.sub(r"^\s*#.*$", "", resto, flags=re.M)
+        for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)((?:.*\\\r?\n)*.*)$", resto, re.M):
+            n = (f, m[1], -1, -1)                             # una macro arrastra lo que nombra, si alguien la usa
+            nodos.setdefault(n, set()).update(PALABRA.findall(m[2]))
+            if n not in donde[m[1]]:
+                donde[m[1]].append(n)
+        resto = re.sub(r"^[ \t]*#(?:.*\\\r?\n)*.*$", "", resto, flags=re.M)
         # lo que no es un prototipo: se queda con las sentencias que tienen «=» o llaves
-        for s in re.split(r";", re.sub(r"^\s*#\s*(?!define).*$", "", resto, flags=re.M)):
+        for s in re.split(r";", resto):
             # un prototipo empieza en la primera columna; lo sangrado es el cuerpo de una función que ctags no entendió
             primera = next((l for l in s.split("\n") if l.strip()), "")
-            if "=" in s or "{" in s or "define" in s or not re.match(r"[A-Za-z_]", primera):
+            if not re.match(r"[A-Za-z_]", primera):
                 libres |= set(PALABRA.findall(s))
+            elif "=" in s or "{" in s:
+                d = re.search(r"(\w+)\s*(?:\[[^\]]*\]\s*)*=", s)                # tabla o variable con valor inicial
+                if d:
+                    n = (f, d[1], -2, -2)
+                    nodos.setdefault(n, set()).update(PALABRA.findall(s[d.end():]))
+                    donde[d[1]].append(n)
+                elif "typedef" not in s and "struct" not in s and "enum" not in s and "union" not in s:
+                    libres |= set(PALABRA.findall(s))
 
     # trozo de archivo que habría que borrar para quitar cada función; None si corta una directiva #if por la mitad
     trozo = {}
     for n in nodos:
-        if n[0] not in fuentes or n[0] not in texto:
+        if n[0] not in fuentes or n[0] not in texto or n[2] < 0:
             continue
         lineas = texto[n[0]]
         a, b = inicio_real(lineas, n[2]), n[3]
@@ -114,7 +139,12 @@ def main():
     cola = []
     for n in nodos:
         f, nombre = n[0], n[1]
-        if trozo.get(n) is None or f.endswith(".h") or nombre in datos["vivas"].get(f, []) or nombre in libres or nombre == "main":
+        if n[2] < 0:                                          # macros y tablas: solo si están vivas o alguien las nombra
+            if n[2] == -2 and nombre in datos["vivas"].get(f, []):
+                cola.append(n)
+        elif f.endswith(".h"):
+            pass                                              # de cabecera: si alguien las nombra
+        elif trozo.get(n) is None or nombre in datos["vivas"].get(f, []) or nombre in libres or nombre == "main":
             cola.append(n)
     queda = set(cola)
     while cola:
@@ -129,7 +159,7 @@ def main():
         if f not in texto or f.startswith("tests/"):
             continue
         lineas = texto[f]
-        fuera = [trozo[n] for n in nodos if n[0] == f and n not in queda]
+        fuera = [trozo[n] for n in nodos if n[0] == f and n[2] >= 0 and n not in queda]
         if not fuera:
             continue
         borrar = [False] * len(lineas)
@@ -142,7 +172,8 @@ def main():
         lineas_fuera += len(lineas) - t.count("\n") - 1
         if not prueba:
             open(os.path.join(raiz, f), "w", encoding="latin1", newline="").write(t)
-    print(f"fuera {total} funciones y {lineas_fuera} líneas; quedan {len([n for n in queda if n[0] in fuentes])} funciones")
+    print(f"fuera {total} funciones y {lineas_fuera} líneas, y {len(borrados)} archivos enteros; quedan "
+          f"{len([n for n in queda if n[0] in fuentes and n[2] >= 0])} funciones en {len(fuentes)} archivos")
 
 
 if __name__ == "__main__":
