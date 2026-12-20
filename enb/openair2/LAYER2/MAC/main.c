@@ -328,7 +328,6 @@ int l2_init(LTE_DL_FRAME_PARMS *frame_parms,int eMBMS_active, char *uecap_xer,ui
   LOG_I(MAC,"[MAIN] PHY Frame configuration \n");
   mac_xface->frame_parms = frame_parms;
 
-  mac_xface->computeRIV             = computeRIV;
   mac_xface->phy_config_sib1_eNB    = phy_config_sib1_eNB;
   mac_xface->phy_config_sib1_ue     = phy_config_sib1_ue;
 

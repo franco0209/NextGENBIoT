@@ -151,12 +151,24 @@ def main():
         elif trozo.get(n) is None or nombre in datos["vivas"].get(f, []) or nombre in libres or nombre == "main":
             cola.append(n)
     queda = set(cola)
+    motivo = {n: "raíz" + (" (no se puede cortar)" if n[2] >= 0 and trozo.get(n) is None and n[0] in fuentes else "") for n in cola}
     while cola:
-        for p in nodos[cola.pop()]:
+        q = cola.pop()
+        for p in nodos[q]:
             for n in donde.get(p, ()):
                 if n not in queda:
+                    motivo[n] = q
                     queda.add(n)
                     cola.append(n)
+
+    if "--motivos" in sys.argv:                               # por qué se quedan las más largas que no se enlazan
+        for n in sorted((n for n in queda if n[2] >= 0 and n[0] in fuentes and n[1] not in datos["vivas"].get(n[0], [])),
+                        key=lambda n: n[2] - n[3])[:60]:
+            cadena, q = [], n
+            while isinstance(q, tuple) and len(cadena) < 8:
+                cadena.append(q[1] + ("*" if q[1] in datos["vivas"].get(q[0], []) else ""))
+                q = motivo[q]
+            print(n[3] - n[2], os.path.basename(n[0]), " <- ".join(cadena), "|", q if isinstance(q, str) else "")
 
     total = lineas_fuera = 0
     for f in sorted(fuentes):
