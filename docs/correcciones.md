@@ -4,7 +4,7 @@ Continúan la numeración de las del fork de Narrowcast-NB (O1–O7, en `docs/fo
 
 ## O8 — SIB1-NB: relleno a cero hasta el TBS (lectura fuera de búfer)
 
-**Estado: corregido; verificado sin radio. Cambia lo que se emite en las subtramas del SIB1 y falta validarlo en campo.**
+**Estado: corregido y verificado sin radio (20-12-2026). Cambia lo que se emite en las subtramas del SIB1 y falta validarlo en campo.**
 
 **Cómo se encontró.** Al compilar en Ubuntu 22.04 (E3a), el oráculo DL dejó de dar idéntico frente a la referencia. Las diferencias estaban solo en la subtrama 4 de las tramas pares, en bloques de 8, es decir, en el SIB1-NB. Un volcado temporal de la codificación del SIB1 en las dos cadenas mostró que los bytes de entrada eran iguales hasta el 32 y distintos después.
 
@@ -18,6 +18,9 @@ Continúan la numeración de las del fork de Narrowcast-NB (O1–O7, en `docs/fo
 
 **Cómo se comprueba.**
 - `tests/narrowcast/run.py`: tras ensuciar el búfer y regenerar el SIB1, todo lo que va después del mensaje queda a cero.
-- Oráculo DL: con O8, la compilación de 16.04 solo difiere de la referencia en las subtramas del SIB1, y la de 22.04 es idéntica a la de 16.04. Resultado en el [plan](plan.md), E3.
+- **Oráculo DL [Medido]:**
+  - 16.04 con O8 frente a la referencia: solo cambian subtramas del SIB1 (658 de 26 400 en reposo y 668 de 26 756 en acceso; ninguna fuera de la subtrama 4 de las tramas pares).
+  - **22.04 con O8 frente a 16.04 con O8: idéntico bit a bit** en reposo (26 400) y en acceso (27 089).
+  - Esa basura era la única diferencia entre los dos compiladores.
 
 **Pendiente.** Una sesión de campo con O8: el SIB1 que recibe el módulo cambia (el relleno pasa de restos del montón a ceros).
