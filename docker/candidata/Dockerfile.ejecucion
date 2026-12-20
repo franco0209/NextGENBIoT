@@ -1,0 +1,10 @@
+# Imagen de ejecución de una candidata, para tools/verificar-imagen.sh: la imagen liviana (docker/e3a, etapa
+# «ejecucion») con el binario de la candidata. No necesita contexto:
+#   docker build -f docker/candidata/Dockerfile.ejecucion --build-arg COMPILACION=nextgenbiot/candidata:NOMBRE \
+#     -t nextgenbiot/ejecucion:NOMBRE docker/candidata
+ARG COMPILACION=nextgenbiot/candidata:dl
+ARG LIVIANA=nextgenbiot/enb:22.04
+FROM ${COMPILACION} AS compilacion
+FROM ${LIVIANA}
+COPY --from=compilacion /opt/nextgenbiot/lte-softmodem /opt/nextgenbiot/liboai_device.so /opt/nextgenbiot/
+RUN ! ldd /opt/nextgenbiot/lte-softmodem /opt/nextgenbiot/liboai_device.so | grep "not found"

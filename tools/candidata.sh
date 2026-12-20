@@ -2,7 +2,8 @@
 # Ciclo de trabajo: compila el árbol actual de enb/ en Ubuntu 22.04 y lo compara con la última versión aceptada
 # (oráculo DL en reposo y en acceso, docs/plan.md). No emite: radio falsa y sin red. Tarda 1-2 minutos.
 #   tools/candidata.sh NOMBRE [SEGUNDOS]
-#     rápido: recompila solo lo que cambia respecto a BASE (docker/candidata). No ve cambios de CMakeLists.txt.
+#     rápido: recompila solo lo que cambia respecto a BASE (docker/candidata). Si cambia un CMakeLists.txt, make vuelve
+#     a configurar y lo recompila todo (unos 2 GB más de disco).
 #   DESDE_CERO=1 tools/candidata.sh NOMBRE
 #     definitivo: construye docker/e3a entero y prueba la imagen liviana (nextgenbiot/enb:22.04) tal cual.
 # Variables: BASE=imagen de compilación de partida · REF=prefijo de las capturas aceptadas (por defecto

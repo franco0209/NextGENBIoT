@@ -60,12 +60,14 @@
 
 ### Bajada propia (`nb/phy/dl`): hecha, empezar por aquí
 
+**Falta la construcción desde cero** (`DESDE_CERO=1 tools/candidata.sh`), que exige la regla del ciclo de trabajo: no había disco. Lo verificado es una candidata incremental sobre `compilacion:22.04` (`nextgenbiot/candidata:dl` y `nextgenbiot/ejecucion:dl`). El `docker/e3a/Dockerfile` modificado, con la prueba `bajada.py` y el error si g++ < 10, aún no se ha ejecutado.
+
 Es la primera pieza de OAI sustituida entera por código propio. Está escrita desde TS 36.211 y 36.212, en C++20 (`nb/phy/dl/bajada.hpp`, con interfaz en C en `nb_dl.h`), e incluye NPSS, NSSS, NRS, la CRS de LTE en el PRB ancla, NPBCH, la codificación y aleatorización de NPDCCH y NPDSCH, la colocación en QPSK y el giro por símbolo. La codificación convolucional con cola circular está en `nb/comun/convolucional.hpp`.
 
 - **Separa el contenido de la rejilla.** Cada subtrama se arma en el PRB ancla (14 × 12) y `nb_dl_colocar` la gira y la copia en la rejilla LTE. Para pasar a 1,92 MS/s solo hay que cambiar esa colocación.
 - **Idéntica bit a bit a la de OAI en todas las celdas [Medido].** `tests/narrowcast/bajada.py` comparó 309 260 casos con las funciones de OAI enlazadas: los 504 PCI, los seis anchos, todos los PRB ancla, los cuatro modos, 136 tramas de NPBCH por celda y bloques al azar. Solo difieren los 252 casos de la NSSS en los que OAI mandaba otra secuencia ([O15](correcciones.md)). Las huellas quedaron en `bajada_huellas.txt`. La prueba sigue valiendo sin OAI y se ejecuta en cada construcción.
 - **En el eNB, idéntica al oráculo [Medido].** `tools/verificar-imagen.sh` dio coincidencia con O8 en todos los bloques comparables: 27 263 en reposo, 27 260 en acceso, 27 260 con el X300 simulado y 8572 con dos RX OVERFLOW, de los que se recuperó. Los dos receptores pasan la subida limpia. La CPU media por subtrama baja a 60 µs en reposo y 64 µs en acceso, con un máximo de 454 µs y ninguna por encima de 1 ms. La memoria en acceso pasa de 326 a 323 MB. El registro está en `oraculo/dl-bajada-propia.log`.
-- Fuera de OAI: 13 archivos (3,4 MB, de ellos 3,3 MB de tablas de NSSS) y un búfer de 2 MiB que solo servía a la bajada heredada. El eNB pasa de 669 a 654 archivos.
+- Fuera de OAI: 13 archivos (3,4 MB, de ellos 3,3 MB de tablas de NSSS) y un búfer de 2 MiB que solo servía a la bajada heredada. Los archivos .c, .h y .cpp de `enb/` (sin pruebas) pasan de 667 a 654 [Medido].
 - `SIB_NB_IoT.c` y `NB_IoT_TX_procedure` siguen decidiendo qué va en cada subtrama (SIB1, SIB2/3, repeticiones de NPDCCH y NPDSCH). Reproducen dos defectos de OAI que el oráculo no ve ([O16](correcciones.md)).
 - **La cadena de 16.04 ya no compila el árbol actual.** `enb/CMakeLists.txt` exige g++ ≥ 10. `docker/e2` y `docker/referencia` solo sirven para la referencia congelada de 8bb4c94.
 - Solo una antena: el eNB se detiene con un mensaje si `nb_antennas_tx` o `nb_antenna_ports` valen más de 1.
@@ -75,7 +77,10 @@ Para seguir:
 1. Llevar a `nb/phy/dl` la decisión de cada subtrama (SIB1, SIB2/3 y repeticiones), con el oráculo DL como comprobación. Después, corregir O16 con un acceso con R > 4 y `npdsch_ue` de srsRAN.
 2. Muestrear a 1,92 MS/s en standalone (E6): rejilla de 128 con el PRB ancla en el centro, una nueva `nb_dl_colocar` y la subida al mismo ritmo.
 3. `NB_NUCLEO` ya está siempre definido: quitar las ramas `#else` del código heredado (`unifdef -DNB_NUCLEO`).
-4. **Disco:** el 20-12 quedaron 75 MB libres en `/`. Al cambiar el `CMakeLists.txt` la candidata se recompila entera y ocupa unos 2 GB. Para seguir hay que liberar sitio, por ejemplo borrando las candidatas viejas (`compilacion:e7`, `compilacion:memoria` y sus `ejecucion:*`). La regresión se puede ejecutar desde una carpeta en `/tmp` con enlaces a `tools`, `tests`, `config`, `nb` y las capturas `o8-22-*`.
+4. **Disco:** al terminar el 20-12 quedaban 599 MB libres en `/`, y `candidata.sh` pide 2,5 GB. Al cambiar el `CMakeLists.txt` la candidata se recompila entera y ocupa unos 2 GB. Hay que liberar sitio antes de seguir, por ejemplo borrando las candidatas viejas (`compilacion:e7`, `compilacion:memoria`, `ejecucion:e7`, `ejecucion:memoria` y `ejecucion:phy`). La regresión se puede ejecutar desde una carpeta en `/tmp` con enlaces a `tools`, `tests`, `config`, `nb` y las capturas `o8-22-*`.
+5. Hasta reconstruir `compilacion:22.04`, usar `BASE=nextgenbiot/candidata:dl`: es la única imagen de compilación configurada con el `CMakeLists.txt` actual. `docker/candidata` ya copia los `CMakeLists.txt` y deja el binario para `docker/candidata/Dockerfile.ejecucion`, que hace la imagen de ejecución que pide `tools/verificar-imagen.sh`.
+6. Configurar la celda en la iniciación del PHY, donde antes se llamaba a `lte_gold`, y no en la primera subtrama de transmisión. Hoy la comprobación de una antena salta cuando la radio ya arrancó. Además, `lte-enb.c` conserva la ruta de dos hilos (`proc_rxtx[1]`): si se usa, el segundo hilo puede entrar antes de que estén las tablas. Necesita compilar.
+7. En modo huellas, `bajada.py` compila `nb_dl.cpp` con sus propias opciones. Desde el directorio de compilación debería tomarlas de `compile_commands.json`, como hace con OAI. Así comprobaría todas las celdas con la biblioteca que se enlaza; hoy, con esas opciones, solo la PCI 0 del oráculo.
 
 ### Retirada de OAI: en curso
 
