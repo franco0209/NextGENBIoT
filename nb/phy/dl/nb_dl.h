@@ -41,8 +41,10 @@ enum { NB_DL_RAR = 0, NB_DL_DATOS = 1 };   /* los dos NPDSCH: RAR (Msg2) y datos
 void nb_dl_sib1(const uint8_t *pdu, int tbs, int scheduling_info);
 /* SIB2/3-NB: nsf subtramas (2 u 8). Con pdu nulo solo se olvida el contenido */
 void nb_dl_sib23(const uint8_t *pdu, int tbs, int nsf);
-/* DCI (N0, N1 o N1 de RAR) con agregación 2: bits de la DCI, el RNTI que enmascara el CRC y R repeticiones */
-void nb_dl_dci(uint16_t rnti, const uint8_t *pdu, int bits, int repeticiones);
+/* DCI (N0, N1 o N1 de RAR) con agregación 2: bits de la DCI, el RNTI que enmascara el CRC y R repeticiones. desde_k0:
+ * subtramas (de cualquier clase) entre k0, el inicio del espacio de búsqueda, y la próxima llamada a nb_dl_subtrama; 0 si
+ * empieza ahí. La aleatorización se reinicia cada 4 subtramas de NPDCCH contadas desde k0 (TS 36.211 10.2.5.2, O21) */
+void nb_dl_dci(uint16_t rnti, const uint8_t *pdu, int bits, int repeticiones, int desde_k0);
 /* NPDSCH: nsf subtramas por bloque y repeticiones; empieza en la próxima subtrama libre */
 void nb_dl_npdsch(int canal, uint16_t rnti, const uint8_t *pdu, int tbs, int nsf, int repeticiones);
 void nb_dl_npdsch_cancelar(int canal);

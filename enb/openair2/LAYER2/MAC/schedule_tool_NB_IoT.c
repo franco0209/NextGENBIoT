@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O10 y O11 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O10, O11 y O21 (docs/correcciones.md). */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 /* Modified for Narrowcast-NB (2026-12): NPDSCH scheduling delay table. */
@@ -452,7 +452,7 @@ void insert_schedule_result(schedule_result_t **list, int subframe, schedule_res
         }
 }
 
-void generate_scheduling_result_UL(int32_t DCI_subframe, int32_t DCI_end_subframe, uint32_t UL_subframe, uint32_t UL_end_subframe, DCIFormatN0_t *DCI_inst, rnti_t rnti, uint8_t *ul_printf_str, uint8_t *dl_printf_str, uint8_t msg3_flag){
+void generate_scheduling_result_UL(int32_t DCI_subframe, int32_t DCI_end_subframe, uint32_t UL_subframe, uint32_t UL_end_subframe, DCIFormatN0_t *DCI_inst, rnti_t rnti, uint8_t *ul_printf_str, uint8_t *dl_printf_str, uint8_t msg3_flag, uint16_t desde_k0){
 
     // create the schedule result node for this time transmission
     schedule_result_t *UL_result = (schedule_result_t*)calloc(1, sizeof(schedule_result_t));
@@ -484,6 +484,7 @@ void generate_scheduling_result_UL(int32_t DCI_subframe, int32_t DCI_end_subfram
         DL_result->direction = UL;
         DL_result->channel = NPDCCH;
         DL_result->rnti = rnti;
+        DL_result->desde_k0 = desde_k0; /* nextGeNBIot O21 */
         DL_result->next = NULL;
         //DL_result->printf_str = dl_printf_str;
         

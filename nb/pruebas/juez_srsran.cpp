@@ -106,7 +106,7 @@ int main() {
       {   // NPDCCH: la DCI N1 empieza por un 1
         uint8_t pdu[3] = {uint8_t(0x80 | azar()), uint8_t(azar()), uint8_t(azar() & 0xFE)};
         const uint16_t rnti = uint16_t(1 + azar() % 65000);
-        nb_dl_dci(rnti, pdu, 23, R);
+        nb_dl_dci(rnti, pdu, 23, R, 0);
         const auto r = recibir(lec, R);
         long mal = 0;
         for (int j = 0; j < R; j++) {

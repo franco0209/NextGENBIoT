@@ -7,6 +7,7 @@
 //  - Una DCI con R = 0 no se manda; OAI la repetía para siempre (O19). El MAC no las pide.
 //  - O16: el NPDCCH con R > 4 se aleatoriza siempre desde los bits codificados; OAI, sobre lo ya aleatorizado.
 //  - O18: el NPDSCH con R > 4 y más de una subtrama se manda entero; OAI lo cortaba tras las 4 primeras.
+//  - O21: la aleatorización del NPDCCH se cuenta desde el inicio del espacio de búsqueda; OAI, desde la propia DCI.
 // Reproduce, en cambio, O20 (una DCI de RAR nueva cambia el RNTI del RAR en curso), que el oráculo no ve.
 // Los punteros de las órdenes se leen al codificar, como en OAI: el MAC puede cambiar el contenido mientras tanto.
 #pragma once
@@ -32,6 +33,9 @@ class transmisor {
     sib23_ = {};
     npdcch_ = {};
     for (auto &x : npdsch_) x = {};
+    orden_ = 0;
+    orden_en_.fill(0);
+    sf_libre_.fill(0);
     configurada_ = true;
     return true;
   }
@@ -52,7 +56,9 @@ class transmisor {
     sib23_.puntero = 0;
     sib23_.activo = true;
   }
-  void dci(uint16_t rnti, const uint8_t *pdu, int bits, int rep) {
+  void dci(uint16_t rnti, const uint8_t *pdu, int bits, int rep, int desde_k0) {
+    npdcch_.desde_k0 = desde_k0;
+    npdcch_.nueva = true;
     npdcch_.rnti = rnti;
     npdcch_.pdu = pdu;
     npdcch_.bits = bits;
@@ -80,6 +86,9 @@ class transmisor {
     nb_dl_prb_t g;
     std::memset(&g, 0, sizeof g);
     bool libre = true, nsss = false;
+    const int t = trama * 10 + sf;
+    orden_en_[size_t(t)] = orden_;
+    if (npdcch_.nueva) situar_npdcch(t);
     const bool con_nsss = trama % 2 == 0;
     if (sf == 5) {
       senales_.npss(g);
@@ -98,13 +107,15 @@ class transmisor {
     if (sf != 0 && sf != 5 && !sib1 && !nsss && enviar_sib23(g, trama, sf)) libre = false;
     int hecho = 0;
     if (sf != 0 && sf != 5 && !nsss && libre) {
-      enviar_npdcch(g, sf);
+      sf_libre_[orden_ % 4] = sf;
+      enviar_npdcch(g);
       if (npdsch_[NB_DL_RAR].activo) {
         hecho |= NB_DL_HECHO_RAR;
         enviar_npdsch(g, npdsch_[NB_DL_RAR], trama, sf);
       } else if (npdsch_[NB_DL_DATOS].activo) {
         enviar_npdsch(g, npdsch_[NB_DL_DATOS], trama, sf);
       }
+      orden_++;
     }
     if (sf != 5 && !(con_nsss && sf == 9)) senales_.nrs(g, sf);
     if (c_.crs_lte && c_.modo < 2) senales_.crs_lte(g, sf, sf == 5 || (con_nsss && sf == 9));
@@ -131,7 +142,9 @@ class transmisor {
     const uint8_t *pdu = nullptr;
     int bits = 0;
     uint32_t rep = 0, contador = 0;
-    bool activo = false;
+    int desde_k0 = 0;
+    uint32_t k0 = 0;                     // orden de la primera subtrama libre del espacio de búsqueda
+    bool activo = false, nueva = false;
     std::array<uint8_t, 320> e{}, s{};   // codificados y aleatorizados
   };
   struct canal_npdsch {
@@ -177,14 +190,27 @@ class transmisor {
     return true;
   }
 
-  // NPDCCH: agregación 2 (el PRB entero), R subtramas. La aleatorización se reinicia cada 4 (TS 36.211 10.2.5)
-  void enviar_npdcch(nb_dl_prb_t &g, int sf) {
+  // Las subtramas libres (sin NPBCH, NPSS, NSSS ni SIB) son las que cuentan como candidatas a NPDCCH (TS 36.213 16.6). Se
+  // numeran según pasan, y la DCI nueva se sitúa respecto a la primera desde k0. Si no hay memoria de k0, empieza en la DCI.
+  void situar_npdcch(int t) {
+    auto &x = npdcch_;
+    x.nueva = false;
+    x.k0 = orden_;
+    if (x.desde_k0 <= 0 || x.desde_k0 >= int(orden_en_.size())) return;
+    const uint32_t k0 = orden_en_[size_t(t - x.desde_k0 + (t < x.desde_k0 ? 10240 : 0))];
+    if (orden_ - k0 <= uint32_t(x.desde_k0)) x.k0 = k0;
+  }
+
+  // NPDCCH: agregación 2 (el PRB entero), R subtramas. La aleatorización se reinicia en k0 y cada 4 subtramas de NPDCCH
+  // desde ahí, con la subtrama en la que se reinicia (TS 36.211 10.2.5.2), aunque esa subtrama no llevara esta DCI
+  void enviar_npdcch(nb_dl_prb_t &g) {
     auto &x = npdcch_;
     if (!x.activo) return;
     if (x.contador == x.rep)
       bajada::codificar_dci({x.pdu, size_t((x.bits + 7) / 8)}, x.bits, x.rnti, {x.e.data(), size_t(G_)});
-    if ((x.rep - x.contador) % 4 == 0)
-      bajada::aleatorizar(x.e.data(), x.s.data(), G_, senales_.cinit_npdcch(sf));
+    const uint32_t en_grupo = (orden_ - x.k0) % 4;
+    if (en_grupo == 0 || x.contador == x.rep)
+      bajada::aleatorizar(x.e.data(), x.s.data(), G_, senales_.cinit_npdcch(sf_libre_[(orden_ - en_grupo) % 4]));
     senales_.mapear(g, x.s.data(), l_inicio_, 0, 12);
     if (--x.contador == 0) x.activo = false;
   }
@@ -227,6 +253,9 @@ class transmisor {
   canal_sib23 sib23_;
   canal_npdcch npdcch_;
   std::array<canal_npdsch, 2> npdsch_;
+  uint32_t orden_ = 0;                        // subtramas libres hasta ahora
+  std::array<uint32_t, 10240> orden_en_{};    // orden_ al llegar a cada subtrama (trama * 10 + sf)
+  std::array<int, 4> sf_libre_{};             // número de subtrama de las 4 últimas libres
 };
 
 }  // namespace nb::dl

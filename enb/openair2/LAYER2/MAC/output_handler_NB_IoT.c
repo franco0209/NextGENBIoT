@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O9, O21 y O22 (docs/correcciones.md). */
 
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
@@ -172,6 +172,7 @@ int output_handler(eNB_MAC_INST_NB_IoT *mac_inst, module_id_t module_id, int CC_
 						dl_config_pdu->npdcch_pdu.npdcch_pdu_rel13.harq_ack_resource                     = ((DCIFormatN1_t *)DCI_pdu)->HARQackRes;
 						dl_config_pdu->npdcch_pdu.npdcch_pdu_rel13.npdcch_order_indication               = ((DCIFormatN1_t *)DCI_pdu)->orderIndicator;
 						dl_config_pdu->npdcch_pdu.npdcch_pdu_rel13.dci_subframe_repetition_number        = ((DCIFormatN1_t *)DCI_pdu)->DCIRep;
+						dl_config_pdu->npdcch_pdu.npdcch_pdu_rel13.desde_k0                              = schedule_result_list_DL->desde_k0;
 						LOG_D(MAC,"[hypersfn:%2d][frame:%2d][subframe:%2d]NB-IoT fill DL DCI, res:%d, rep:%d\n",hypersfn,frame,subframe,dl_config_pdu->npdcch_pdu.npdcch_pdu_rel13.resource_assignment,((DCIFormatN1_t *)DCI_pdu)->RepNum);
 
 					}else if(schedule_result_list_DL->direction == UL) // DCI for uplink
@@ -193,6 +194,8 @@ int output_handler(eNB_MAC_INST_NB_IoT *mac_inst, module_id_t module_id, int CC_
 						hi_dci0_pdu->npdcch_dci_pdu.npdcch_dci_pdu_rel13.repetition_number               = ((DCIFormatN0_t *)DCI_pdu)->RepNum;
 						hi_dci0_pdu->npdcch_dci_pdu.npdcch_dci_pdu_rel13.new_data_indicator              = ((DCIFormatN0_t *)DCI_pdu)->ndi;
 						hi_dci0_pdu->npdcch_dci_pdu.npdcch_dci_pdu_rel13.dci_subframe_repetition_number  = ((DCIFormatN0_t *)DCI_pdu)->DCIRep;
+						hi_dci0_pdu->npdcch_dci_pdu.npdcch_dci_pdu_rel13.desde_k0                        = schedule_result_list_DL->desde_k0;
+						hi_dci0_pdu->npdcch_dci_pdu.npdcch_dci_pdu_rel13.rmax                            = schedule_result_list_DL->rmax;
 					}
 					break;
 				case NPDSCH: // Downlink Data

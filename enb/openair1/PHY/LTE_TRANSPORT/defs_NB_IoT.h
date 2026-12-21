@@ -683,6 +683,9 @@ typedef struct {
   ///pdu of the npbch message
   uint8_t   *pdu[2];
 
+  /* nextGeNBIot: para la DCI que se empaqueta, subtramas desde k0 (O21) y Rmax de la DCI N0 (O22) */
+  uint16_t  desde_k0, rmax_n0;
+
 } NB_IoT_eNB_NPDCCH_t;
 
 

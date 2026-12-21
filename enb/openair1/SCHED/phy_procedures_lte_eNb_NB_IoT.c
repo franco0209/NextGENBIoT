@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md) y bajada en nb/phy/dl (nb_dl.h), máquina de
+/* Modificado para nextGeNBIot (2026-12): O9, O21 y O22 (docs/correcciones.md) y bajada en nb/phy/dl (nb_dl.h), máquina de
  * estados incluida. */
 /* Modified for Narrowcast-NB (2026-12): in-band phase rotation of the NB-IoT
  * downlink (TS 36.211 10.2.8). */
@@ -179,6 +179,8 @@ void generate_eNB_dlsch_params_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t * proc,n
 
   memset(&dci_contenido, 0, sizeof dci_contenido);
 
+  eNB->npdcch_DCI->desde_k0 = dl_config_pdu->npdcch_pdu.npdcch_pdu_rel13.desde_k0;   /* O21 */
+
   // check DCI format is N1 (format 0)
   if(dl_config_pdu->npdcch_pdu.npdcch_pdu_rel13.dci_format == 0)
     {
@@ -343,6 +345,8 @@ void generate_eNB_ulsch_params_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc,nf
   DCI_Content->DCIN0.DCIRep     = hi_dci0_pdu->npdcch_dci_pdu.npdcch_dci_pdu_rel13.dci_subframe_repetition_number;
 
   npdcch               =  eNB->npdcch_DCI;
+  npdcch->desde_k0     =  hi_dci0_pdu->npdcch_dci_pdu.npdcch_dci_pdu_rel13.desde_k0;   /* O21 */
+  npdcch->rmax_n0      =  hi_dci0_pdu->npdcch_dci_pdu.npdcch_dci_pdu_rel13.rmax;       /* O22 */
 
   /*Log for generate ULSCH DCI*/
   LOG_I(PHY,"packing DCI N0\n");

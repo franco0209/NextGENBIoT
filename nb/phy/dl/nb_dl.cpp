@@ -12,7 +12,7 @@ int nb_dl_configurar(const nb_dl_celda_t *c) { return c && tx.configurar(*c) ? 0
 int nb_dl_configurada(void) { return tx.configurada(); }
 void nb_dl_sib1(const uint8_t *pdu, int tbs, int info) { tx.sib1(pdu, tbs, info); }
 void nb_dl_sib23(const uint8_t *pdu, int tbs, int nsf) { tx.sib23(pdu, tbs, nsf); }
-void nb_dl_dci(uint16_t rnti, const uint8_t *pdu, int bits, int rep) { tx.dci(rnti, pdu, bits, rep); }
+void nb_dl_dci(uint16_t rnti, const uint8_t *pdu, int bits, int rep, int desde_k0) { tx.dci(rnti, pdu, bits, rep, desde_k0); }
 void nb_dl_npdsch(int canal, uint16_t rnti, const uint8_t *pdu, int tbs, int nsf, int rep) {
   if (canal == NB_DL_RAR || canal == NB_DL_DATOS) tx.npdsch(canal, rnti, pdu, tbs, nsf, rep);
 }

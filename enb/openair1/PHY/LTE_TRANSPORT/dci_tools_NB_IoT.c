@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md); las DCI van a nb/phy/dl. */
+/* Modificado para nextGeNBIot (2026-12): O9, O21 y O22 (docs/correcciones.md); las DCI van a nb/phy/dl. */
 #include <stdlib.h> /* getenv: patch16 */
 /* Modified for Narrowcast-NB (2026-12): use the announced Rmax for the RAR DCI. */
 /*
@@ -169,7 +169,7 @@ int generate_eNB_ulsch_params_from_dci_NB_IoT(PHY_VARS_eNB            *eNB,
   ndlcch->rnti[ncce_index] = rnti; //we store the RNTI (e.g. for RNTI will be used later)
   ndlcch->active[ncce_index] = 1; //will be activated by the corresponding NDSLCH pdu
 
-  ndlcch->dci_repetitions[ncce_index] = DCIrep_to_real_rep(DCIRep,4);// Rmax set to 4 at the moment, need to check the configuation for setting it
+  ndlcch->dci_repetitions[ncce_index] = DCIrep_to_real_rep(DCIRep, ndlcch->rmax_n0 ? ndlcch->rmax_n0 : 4); /* nextGeNBIot O22 */
 
 
   DCI_flip = npdcch_bufer(ncce_index);
@@ -195,7 +195,7 @@ int generate_eNB_ulsch_params_from_dci_NB_IoT(PHY_VARS_eNB            *eNB,
      * ISF = ResAssign
      */
 
-    nb_dl_dci(rnti, DCI_flip, ndlcch->A[ncce_index], ndlcch->dci_repetitions[ncce_index]);   /* nextGeNBIot: a nb/phy/dl */
+    nb_dl_dci(rnti, DCI_flip, ndlcch->A[ncce_index], ndlcch->dci_repetitions[ncce_index], ndlcch->desde_k0);   /* nextGeNBIot: a nb/phy/dl */
 
     LOG_I(PHY,"DCI packing for N0 done \n");
     return(0);
@@ -316,7 +316,7 @@ int generate_eNB_dlsch_params_from_dci_NB_IoT(PHY_VARS_eNB      *eNB,
 
     ndlcch->TBS[ncce_index]      = TBStable_NB_IoT[mcs][ResAssign];
     //ndlcch->subframe[ncce_index] = subframe;
-    nb_dl_dci(rnti, DCI_flip, ndlcch->A[ncce_index], ndlcch->dci_repetitions[ncce_index]);   /* nextGeNBIot: a nb/phy/dl */
+    nb_dl_dci(rnti, DCI_flip, ndlcch->A[ncce_index], ndlcch->dci_repetitions[ncce_index], ndlcch->desde_k0);   /* nextGeNBIot: a nb/phy/dl */
 
 
     LOG_I(PHY,"DCI packing for N1RAR done \n");
@@ -383,7 +383,7 @@ int generate_eNB_dlsch_params_from_dci_NB_IoT(PHY_VARS_eNB      *eNB,
       printf("%d ",DCI_flip[i]);
     printf("\n");
 
-    nb_dl_dci(rnti, DCI_flip, ndlcch->A[ncce_index], ndlcch->dci_repetitions[ncce_index]);   /* nextGeNBIot: a nb/phy/dl */
+    nb_dl_dci(rnti, DCI_flip, ndlcch->A[ncce_index], ndlcch->dci_repetitions[ncce_index], ndlcch->desde_k0);   /* nextGeNBIot: a nb/phy/dl */
     //}
     //ndlcch->frame[ncce_index]    = frame;
     //ndlcch->subframe[ncce_index] = subframe;

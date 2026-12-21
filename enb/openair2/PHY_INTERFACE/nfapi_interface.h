@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O21 y O22 (docs/correcciones.md). */
 /*
  * Copyright 2017 Cisco Systems, Inc.
  * 
@@ -1632,6 +1633,7 @@ typedef struct {
 	uint8_t direct_indication;
 	uint8_t dci_subframe_repetition_number;
 	uint8_t total_dci_length_including_padding;
+	uint16_t desde_k0; /* nextGeNBIot O21, fuera de FAPI: subtramas desde el inicio del espacio de busqueda */
 } nfapi_dl_config_npdcch_pdu_rel13_t;
 
 #define NFAPI_DL_CONFIG_REQUEST_NPDCCH_PDU_REL13_TAG 0x205D
@@ -2329,6 +2331,8 @@ typedef struct {
 	uint8_t repetition_number;
 	uint8_t new_data_indicator;
 	uint8_t dci_subframe_repetition_number;
+	uint16_t desde_k0; /* nextGeNBIot O21, fuera de FAPI: subtramas desde el inicio del espacio de busqueda */
+	uint16_t rmax;     /* nextGeNBIot O22, fuera de FAPI: Rmax del espacio de busqueda; 0 = 4, el de cada UE */
 } nfapi_hi_dci0_npdcch_dci_pdu_rel13_t;
 
 #define NFAPI_HI_DCI0_REQUEST_NPDCCH_DCI_PDU_REL13_TAG 0x2062

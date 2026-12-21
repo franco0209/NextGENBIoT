@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9 y O10 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O9, O10 y O21 (docs/correcciones.md). */
 #include <stdlib.h> /* getenv: patch16 */
 
 /*! \file eNB_scheduler_NB_IoT.c
@@ -169,12 +169,20 @@ void eNB_dlsch_ulsch_scheduler_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, uint32_t ab
 }
 
 
+/* nextGeNBIot O21: subtramas entre el inicio del espacio de busqueda y la DCI (la cuenta da la vuelta con el H-SFN) */
+static uint16_t nb_desde_k0(uint32_t k0, uint32_t dci)
+{
+	const uint32_t vuelta = 1024*1024*10;
+	return (uint16_t)((dci % vuelta + vuelta - k0 % vuelta) % vuelta);
+}
+
 void schedule_uss_NB_IoT(module_id_t module_id, eNB_MAC_INST_NB_IoT *mac_inst, uint32_t subframe, uint32_t frame, uint32_t hypersfn, int UE_list_index)
 {
 	UE_SCHED_CTRL_NB_IoT_t *UE_sched_ctrl_info;
 	UE_TEMPLATE_NB_IoT *UE_template_temp;
 	DCIFormatN1_t *DCI_N1;
 	DCIFormatN0_t *DCI_N0;
+	const uint32_t k0 = convert_system_number_sf(hypersfn, frame, subframe); /* O21 */
 
 	//SCHEDULE_NB_IoT_t *scheduler =  &eNB->scheduler;
 	mac_inst->scheduling_flag.flag_uss[0]=1;
@@ -210,7 +218,7 @@ void schedule_uss_NB_IoT(module_id_t module_id, eNB_MAC_INST_NB_IoT *mac_inst, u
 	
 		        	DCI_N1 = (DCIFormatN1_t*)calloc(1, sizeof(DCIFormatN1_t));
 		        	fill_DCI_N1(DCI_N1, UE_template_temp, UE_sched_ctrl_info);
-	  				generate_scheduling_result_DL(UE_sched_ctrl_info->NPDCCH_sf_end, UE_sched_ctrl_info->NPDCCH_sf_start, UE_sched_ctrl_info->NPDSCH_sf_end, UE_sched_ctrl_info->NPDSCH_sf_start, UE_sched_ctrl_info->HARQ_sf_end, UE_sched_ctrl_info->HARQ_sf_start, DCI_N1, UE_template_temp->rnti, UE_sched_ctrl_info->TBS, UE_template_temp->DLSCH_pdu.payload);
+					generate_scheduling_result_DL(UE_sched_ctrl_info->NPDCCH_sf_end, UE_sched_ctrl_info->NPDCCH_sf_start, UE_sched_ctrl_info->NPDSCH_sf_end, UE_sched_ctrl_info->NPDSCH_sf_start, UE_sched_ctrl_info->HARQ_sf_end, UE_sched_ctrl_info->HARQ_sf_start, DCI_N1, UE_template_temp->rnti, UE_sched_ctrl_info->TBS, UE_template_temp->DLSCH_pdu.payload, nb_desde_k0(k0, UE_sched_ctrl_info->NPDCCH_sf_start));
 					UE_template_temp->R_dci=UE_sched_ctrl_info->R_dci;
 	      			UE_template_temp->R_dl=UE_sched_ctrl_info->R_dl_data;
 	      			UE_template_temp->I_mcs_dl=UE_sched_ctrl_info->dci_n1_index_mcs;
@@ -226,7 +234,7 @@ void schedule_uss_NB_IoT(module_id_t module_id, eNB_MAC_INST_NB_IoT *mac_inst, u
 	    			DCI_N0 = (DCIFormatN0_t*)calloc(1, sizeof(DCIFormatN0_t));
 	    			//generate DCI-N0 content
                     fill_DCI_N0(DCI_N0, UE_template_temp, UE_sched_ctrl_info);
-	    			generate_scheduling_result_UL(UE_sched_ctrl_info->NPDCCH_sf_start, UE_sched_ctrl_info->NPDCCH_sf_end,UE_sched_ctrl_info->NPUSCH_sf_start+3, UE_sched_ctrl_info->NPUSCH_sf_end+3,DCI_N0, UE_template_temp->rnti, str22, str23, 0);
+					generate_scheduling_result_UL(UE_sched_ctrl_info->NPDCCH_sf_start, UE_sched_ctrl_info->NPDCCH_sf_end,UE_sched_ctrl_info->NPUSCH_sf_start+3, UE_sched_ctrl_info->NPUSCH_sf_end+3,DCI_N0, UE_template_temp->rnti, str22, str23, 0, nb_desde_k0(k0, UE_sched_ctrl_info->NPDCCH_sf_start));
 	    			{ extern int nbiot_ul_wait, nbiot_ul_end; /* Narrowcast-NB */
 	    			  nbiot_ul_wait = 1; nbiot_ul_end = UE_sched_ctrl_info->NPUSCH_sf_end+3; }
 

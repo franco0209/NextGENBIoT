@@ -182,14 +182,37 @@ srsRAN también lo decodifica (tabla de O16).
 
 ## O21 — NPDCCH en un candidato que no es el primero: aleatorización con otra subtrama de inicio
 
-**Estado: encontrado, sin corregir (20-12-2026).** Base: [Leído].
+**Estado: corregido (20-12-2026); hoy no se da en campo.** Base: [Leído] y [Medido] sin radio.
 
-TS 36.211 10.2.5.2 inicia la aleatorización del NPDCCH al principio del espacio de búsqueda (k0) y después cada 4 subtramas de NPDCCH. OAI, y la bajada nueva, la inician donde empieza la DCI. Coincide si la DCI ocupa el primer candidato o si empieza a un múltiplo de 4 subtramas de k0.
+TS 36.211 10.2.5.2 inicia la aleatorización del NPDCCH al principio del espacio de búsqueda (k0) y después cada 4 subtramas de NPDCCH. OAI la inicia donde empieza la DCI. Coincide si la DCI ocupa el primer candidato o si empieza a un múltiplo de 4 subtramas de k0; si no, según la norma, el UE no puede leerla.
 
-- **Datos de cada UE (USS).** Con cobertura normal el MAC usa R = 1 (`dci_rep[0]`) y Rmax = 4, y prueba los 4 candidatos en orden (`schedule_DL_NB_IoT` y `schedule_UL_NB_IoT`). Si el primero está ocupado, por ejemplo por un SIB o por otro UE, la DCI sale en el segundo, el tercero o el cuarto con el c_init de su propia subtrama. Según la norma, el UE no puede leerla.
-- **Acceso.** RAR y Msg4 solo usan el primer candidato. La DCI que pide repetir el Msg3 prueba 8.
-- No se ha medido cuántas veces ocurre en campo.
+**A qué afecta.** A nada de lo que el eNB envía hoy:
 
-Para corregirlo, el MAC tiene que decirle a la capa física cuántas subtramas de NPDCCH hay entre k0 y la DCI, y con qué subtrama empezó el grupo de 4. Hace falta una prueba con candidatos distintos del primero.
+- **Datos de cada UE.** `add_ue_NB_IoT` pone a todos los UE en el nivel 2, con R = 4 = Rmax: solo hay un candidato. La primera versión de esta nota decía que se usaba R = 1 y 4 candidatos, y era un error: el registro de la captura de acceso muestra DCIRep = 2 (R = 4).
+- **Acceso.** RAR y Msg4 solo usan el primer candidato. La DCI que pide repetir el Msg3 prueba 8, pero no se llega a enviar: `wait_msg3_ack` se pone a 1 con el RAR y nada lo devuelve a 0 mientras se espera el Msg3.
 
-**Relacionado, también [Leído]:** la DCI N0 que pide repetir el Msg3 lleva DCIRep = 1. Con el Rmax de acceso de campo (16) eso significa R = 4, pero el MAC reserva Rmax/8 = 2 subtramas y la capa física la manda con R = 2, porque supone Rmax = 4 en toda DCI N0. Conviene revisarlo a la vez.
+La corrección hace falta para usar R < Rmax con los datos (menos subtramas por DCI con buena cobertura) o para activar la repetición del Msg3.
+
+**Qué se cambió.** El MAC pasa a la capa física las subtramas que hay entre k0 y la DCI (`desde_k0`, en `schedule_result_t` y en las PDU de NPDCCH). `transmisor.hpp` numera las subtramas libres según pasan y reinicia la aleatorización cada 4 contadas desde k0, con el número de subtrama de ese momento.
+
+**Comprobado.** `nb/pruebas/transmisor.cpp` envía 3360 DCI en todos los candidatos, con Rmax de 1 a 64, en banda y en standalone, y un SIB2/3 por medio en la mitad. Contando desde la propia DCI, como OAI, fallan 1020; con la corrección, ninguna. La prueba compara con un modelo escrito a partir de la misma lectura de la norma: que un UE espere exactamente esto sigue siendo [Leído], porque el juez de srsRAN solo prueba DCI que empiezan en k0. El oráculo sale idéntico (123 720 bloques en reposo y 87 786 en acceso).
+
+Para comprobar el camino desde el MAC, que hoy no usa otros candidatos, se forzó en un árbol temporal R = 1 y el tercer candidato: las 569 DCI N0 (turnos de subida) salieron a 2 subtramas de NPDCCH del inicio del espacio de búsqueda, contado desde el k0 correcto, también con subtramas de sistema por medio.
+
+**Pendiente antes de usar R < Rmax, [Leído].** El MAC coloca los candidatos con `is_dlsf`, que descuenta NPBCH, NPSS, NSSS y SIB1, pero no el SIB2/3. Con un SIB2/3 entre k0 y la DCI, la pondría donde el UE no la busca (TS 36.213 16.6).
+
+## O22 — La DCI que pide repetir el Msg3 anuncia el doble de repeticiones de las que lleva
+
+**Estado: corregido (20-12-2026); esa DCI no se llega a enviar hoy (ver O21).** Base: [Leído].
+
+Llevaba DCIRep = 1, que con el Rmax de acceso de campo (16) significa R = 4, pero el MAC reservaba Rmax/8 = 2 subtramas y la capa física, que suponía Rmax = 4 en toda DCI N0, la mandaba con R = 2. El UE calcula desde el final de la DCI cuándo transmitir, así que habría enviado el Msg3 a destiempo. Ahora lleva DCIRep = 0 (R = Rmax/8), como el RAR y el Msg4, y el MAC indica a la capa física el Rmax de esa DCI. Con Rmax < 8 ya no se reservan 0 subtramas.
+
+## O23 — A los 17,5 minutos de arrancar no puede entrar ningún módem
+
+**Estado: corregido el límite de 17,5 min (20-12-2026); queda la vuelta de las 2 h 55 min.** Base: [Medido] con la radio falsa.
+
+`schedule_RA_NB_IoT` recortaba la subtrama a 2^20 (1 048 576, 17,5 min), pero el contador del MAC cuenta 1024 hipertramas (10 485 760, unas 2 h 55 min). Pasados los 17,5 min buscaba sitio para el RAR, el Msg4 y la repetición del Msg3 en subtramas ya pasadas y no encontraba ninguno. Los UE ya conectados no lo notaban: su espacio de búsqueda usa el contador completo. Las capturas del oráculo no lo veían porque piden el acceso en la subtrama 15 000.
+
+**Comprobado.** Antes de corregir, con un Msg1 falso a cada lado del límite: en la subtrama 1 048 063 el acceso se completa hasta el ACK del Msg4; en la 1 048 575 no sale el RAR. Con la corrección, ese mismo acceso se completa. El oráculo sigue idéntico.
+
+**Pendiente, [Leído].** Al dar la vuelta la hipertrama (2 h 55 min) queda otro problema: `maintain_available_resource` resta `MAX_SUBFRAME`, que vale 40 960 en vez de 10 485 760, y solo si la subtrama actual es 0, valor que no se da porque el MAC trabaja 4 subtramas por delante. Las listas de recursos quedarían en el futuro y el MAC no podría programar nada. No se ha medido.

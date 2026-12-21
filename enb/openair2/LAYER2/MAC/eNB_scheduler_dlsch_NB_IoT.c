@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O9 y O21 (docs/correcciones.md). */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 /* Modified for Narrowcast-NB (2026-12): valid MCS for CE level 0. */
@@ -455,7 +455,7 @@ void fill_DCI_N1(DCIFormatN1_t *DCI_N1, UE_TEMPLATE_NB_IoT *UE_info, UE_SCHED_CT
 }
 	
 
-void generate_scheduling_result_DL(uint32_t NPDCCH_sf_end, uint32_t NPDCCH_sf_start, uint32_t NPDSCH_sf_end, uint32_t NPDSCH_sf_start, uint32_t HARQ_sf_end, uint32_t HARQ_sf_start, DCIFormatN1_t *DCI_pdu, rnti_t rnti, uint32_t TBS, uint8_t *DLSCH_pdu)
+void generate_scheduling_result_DL(uint32_t NPDCCH_sf_end, uint32_t NPDCCH_sf_start, uint32_t NPDSCH_sf_end, uint32_t NPDSCH_sf_start, uint32_t HARQ_sf_end, uint32_t HARQ_sf_start, DCIFormatN1_t *DCI_pdu, rnti_t rnti, uint32_t TBS, uint8_t *DLSCH_pdu, uint16_t desde_k0)
 {
 	LOG_N(MAC,"DATADCI %d-%d DATA %d-%d HARQ %d-%d TBS %d\n", NPDCCH_sf_start, NPDCCH_sf_end, NPDSCH_sf_start, NPDSCH_sf_end, HARQ_sf_start, HARQ_sf_end, TBS); /* Narrowcast-NB */
 	// create the schedule result node for this time transmission
@@ -475,6 +475,7 @@ void generate_scheduling_result_DL(uint32_t NPDCCH_sf_end, uint32_t NPDCCH_sf_st
 	NPDCCH_result->DCI_pdu = (void*)DCI_pdu;
 	NPDCCH_result->DCI_release = 0;
 	NPDCCH_result->channel = NPDCCH;
+	NPDCCH_result->desde_k0 = desde_k0; /* nextGeNBIot O21 */
 	//NPDCCH_result->debug_str = (uint8_t*)malloc(6*sizeof(uint8_t));
 	//NPDCCH_result->debug_str = dl_str1;
 	NPDCCH_result->next = NULL;

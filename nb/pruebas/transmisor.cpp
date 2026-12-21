@@ -3,7 +3,8 @@
 // su repetición (TS 36.211 10.2.3.1), y ninguna otra subtrama 4 puede llevar SIB1. Es la comprobación de O17: OAI no
 // codificaba el SIB1 cuando esa trama no era la 0 ni la 1. Sin el eNB; la ejecuta tests/narrowcast/bajada.py.
 //
-// También, el orden y la aleatorización de las repeticiones del NPDCCH y del NPDSCH, con R de 1 a 2048 (O16 y O18).
+// También, el orden y la aleatorización de las repeticiones del NPDCCH y del NPDSCH, con R de 1 a 2048 (O16 y O18), y la del
+// NPDCCH en cualquier candidato del espacio de búsqueda, con SIB2/3 por medio (O21).
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -52,7 +53,7 @@ void repeticiones(const nb_dl_celda_t &c, int info, int canal, int nsf, int R, c
   static std::vector<int32_t> lte(14 * 512), ref(14 * 512);
   if (dci) {
     nb_dl_codificar_dci(pdu, 23, rnti, e.data(), G);
-    nb_dl_dci(rnti, pdu, 23, R);
+    nb_dl_dci(rnti, pdu, 23, R, 0);
   } else {
     nb_dl_codificar_npdsch(pdu, bytes, e.data(), N * G);
     nb_dl_npdsch(canal, rnti, pdu, 8 * bytes, N, R);
@@ -79,6 +80,45 @@ void repeticiones(const nb_dl_celda_t &c, int info, int canal, int nsf, int R, c
   if (mal && n.envios_mal++ < 5)
     std::printf("distinta: %s, PCI %d, modo %d, N_SF %d, R %d: %ld subtramas\n", dci ? "NPDCCH" : "NPDSCH", c.pci, c.modo, nsf,
                 R, mal);
+}
+
+// Una DCI en el candidato u de un espacio de búsqueda que empieza en k0. TS 36.213 16.6: el candidato empieza en la
+// subtrama u R de las que quedan sin contar NPBCH, NPSS, NSSS, SIB1 ni SI. TS 36.211 10.2.5.2: la aleatorización se
+// reinicia en k0 y cada 4 de esas subtramas, con el número de subtrama de ese momento, lleve o no esta DCI.
+void candidato(const nb_dl_celda_t &c, int info, int R, int u, cuenta &n) {
+  const int G = c.modo >= 2 ? 320 : 236, l_inicio = c.modo >= 2 ? 0 : 3;
+  const uint16_t rnti = uint16_t(1 + azar() % 65000);
+  uint8_t pdu[3] = {uint8_t(azar()), uint8_t(azar()), uint8_t(azar())}, si[85];
+  for (auto &b : si) b = uint8_t(azar());
+  static std::vector<uint8_t> e(320), s(320);
+  static std::vector<int32_t> lte(14 * 512), ref(14 * 512);
+  nb_dl_codificar_dci(pdu, 23, rnti, e.data(), G);
+  const int k0 = int(azar() % 10240), antes = int(azar() % 20), con_si = int(azar() % 2), donde_si = int(azar() % 24) - 8;
+  long mal = 0;
+  int si_quedan = 0, sf_grupo = 0;
+  for (int d = -8 - antes, j = 0; j < (u + 1) * R + 6; d++) {
+    const int t = (k0 + d + 20480) % 10240, trama = t / 10, sf = t % 10;
+    if (con_si && d == donde_si) { nb_dl_sib23(si, 680, 8); si_quedan = 8; }
+    bool toca = libre(c.pci, info, trama, sf);
+    if (toca && si_quedan) { si_quedan--; toca = false; }
+    if (toca && d >= 0 && j == u * R) nb_dl_dci(rnti, pdu, 23, R, d);
+    nb_dl_subtrama(trama, sf, nullptr, lte.data());
+    if (!toca || d < 0) continue;
+    if (j % 4 == 0) sf_grupo = sf;
+    const bool con_dci = j >= u * R && j < (u + 1) * R;
+    nb_dl_aleatorizar(e.data(), s.data(), G, nb_dl_cinit_npdcch(sf_grupo));
+    nb_dl_prb_t g;
+    std::memset(&g, 0, sizeof g);
+    if (con_dci) nb_dl_mapear(&g, s.data(), l_inicio, 0, 12);
+    nb_dl_nrs(&g, sf);
+    nb_dl_colocar(&g, sf, ref.data());
+    mal += std::memcmp(lte.data(), ref.data(), lte.size() * sizeof(int32_t)) != 0;
+    j++;
+    n.subtramas++;
+  }
+  n.mal += mal;
+  n.envios++;
+  if (mal && n.envios_mal++ < 5) std::printf("distinta: candidato %d, R %d, PCI %d, modo %d: %ld subtramas\n", u, R, c.pci, c.modo, mal);
 }
 }  // namespace
 
@@ -122,7 +162,7 @@ int main() {
       }
   std::printf("%ld subtramas 4 comprobadas, %ld con SIB1, %ld distintas\n", casos, sib1, mal);
 
-  cuenta npdcch, npdsch;
+  cuenta npdcch, npdsch, busqueda;
   for (const auto &[pci, modo] : {std::pair{0, 3}, {251, 0}, {503, 3}}) {
     const nb_dl_celda_t c{pci, modo, 512, 25, 22, 512, 40, 36, 2, 1, 0};
     if (nb_dl_configurar(&c)) return 2;
@@ -135,11 +175,15 @@ int main() {
         if (R <= 128 || nsf == 1 || nsf == 3 || nsf == 10)
           repeticiones(c, info, nsf % 2 ? NB_DL_RAR : NB_DL_DATOS, nsf, R, npdsch);
     }
+    for (int vez = 0; vez < 20; vez++)
+      for (int Rmax : {1, 2, 4, 8, 16, 64})
+        for (int R = Rmax >= 8 ? Rmax / 8 : 1; R <= Rmax; R *= 2)
+          for (int u = 0; u < Rmax / R; u++) candidato(c, info, R, u, busqueda);
   }
-  for (const auto &[nombre, n] : {std::pair{"NPDCCH", npdcch}, {"NPDSCH", npdsch}})
+  for (const auto &[nombre, n] : {std::pair{"NPDCCH", npdcch}, {"NPDSCH", npdsch}, {"NPDCCH por candidatos", busqueda}})
     std::printf("%s: %ld envíos y %ld subtramas comprobados; %ld envíos y %ld subtramas distintos\n", nombre, n.envios,
                 n.subtramas, n.envios_mal, n.mal);
-  if (mal || npdcch.mal || npdsch.mal) return 1;
+  if (mal || npdcch.mal || npdsch.mal || busqueda.mal) return 1;
   std::printf("transmisor PASS\n");
   return 0;
 }

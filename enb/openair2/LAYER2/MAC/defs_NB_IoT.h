@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O9, O21 y O22 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -487,6 +487,8 @@ typedef struct schedule_result{
   int16_t harq_round;
   // determine this uplink data is msg3 or not (different TBS table here)
   uint8_t msg3_flag;
+  /* nextGeNBIot: en las DCI, subtramas desde el inicio del espacio de busqueda (O21) y su Rmax (O22; 0 = el de cada UE) */
+  uint16_t desde_k0, rmax;
   
 }schedule_result_t;
 
