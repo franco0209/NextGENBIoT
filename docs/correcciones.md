@@ -207,12 +207,25 @@ Para comprobar el camino desde el MAC, que hoy no usa otros candidatos, se forz�
 
 Llevaba DCIRep = 1, que con el Rmax de acceso de campo (16) significa R = 4, pero el MAC reservaba Rmax/8 = 2 subtramas y la capa física, que suponía Rmax = 4 en toda DCI N0, la mandaba con R = 2. El UE calcula desde el final de la DCI cuándo transmitir, así que habría enviado el Msg3 a destiempo. Ahora lleva DCIRep = 0 (R = Rmax/8), como el RAR y el Msg4, y el MAC indica a la capa física el Rmax de esa DCI. Con Rmax < 8 ya no se reservan 0 subtramas.
 
-## O23 — A los 17,5 minutos de arrancar no puede entrar ningún módem
+## O23 — A los 17,5 minutos de arrancar no puede entrar ningún módem, y a las 2 h 55 min se para el MAC
 
-**Estado: corregido el límite de 17,5 min (20-12-2026); queda la vuelta de las 2 h 55 min.** Base: [Medido] con la radio falsa.
+**Estado: corregido (20-12-2026), también la vuelta de la hipertrama.** Base: [Medido] con la radio falsa.
 
 `schedule_RA_NB_IoT` recortaba la subtrama a 2^20 (1 048 576, 17,5 min), pero el contador del MAC cuenta 1024 hipertramas (10 485 760, unas 2 h 55 min). Pasados los 17,5 min buscaba sitio para el RAR, el Msg4 y la repetición del Msg3 en subtramas ya pasadas y no encontraba ninguno. Los UE ya conectados no lo notaban: su espacio de búsqueda usa el contador completo. Las capturas del oráculo no lo veían porque piden el acceso en la subtrama 15 000.
 
 **Comprobado.** Antes de corregir, con un Msg1 falso a cada lado del límite: en la subtrama 1 048 063 el acceso se completa hasta el ACK del Msg4; en la 1 048 575 no sale el RAR. Con la corrección, ese mismo acceso se completa. El oráculo sigue idéntico.
 
-**Pendiente, [Leído].** Al dar la vuelta la hipertrama (2 h 55 min) queda otro problema: `maintain_available_resource` resta `MAX_SUBFRAME`, que vale 40 960 en vez de 10 485 760, y solo si la subtrama actual es 0, valor que no se da porque el MAC trabaja 4 subtramas por delante. Las listas de recursos quedarían en el futuro y el MAC no podría programar nada. No se ha medido.
+### La vuelta de la hipertrama, a las 2 h 55 min
+
+**Qué estaba mal.** Al volver el H-SFN de 1023 a 0, el tiempo del MAC pasa de 10 485 763 a 4, pero las listas de recursos y los turnos pendientes se quedaban con los valores de antes. `maintain_available_resource` tenía código para bajarlos, que no se ejecutaba nunca: esperaba que la subtrama valiera 0, cuando el MAC salta de 10 485 763 a 4, y restaba 40 960 en vez de 10 485 760. Desde ese momento ningún módem podía entrar y los conectados dejaban de recibir turnos.
+
+**Qué se cambió.** El MAC compara siempre en una escala continua: `convert_system_number` y `schedule_RA_NB_IoT` ya no recortan. Al detectar la vuelta, `nb_mac_ahora` baja a la vez todo lo que se guarda en subtramas absolutas (`nb_mac_desplazar` y los tiempos del supervisor). `MAX_SUBFRAME` vale lo que dura la cuenta.
+
+**Comprobado, [Medido] sin radio.** `tools/vuelta-hipertrama.sh` arranca el eNB en el H-SFN 1021 (ajuste de prueba `hsfn_inicial`), cruza la vuelta y compara todo lo emitido con otro que arranca en 509 y no la cruza. En unas 130 000 subtramas después de la vuelta solo cambia el SIB1, que lleva los bits altos del H-SFN. También coinciden la trama y la subtrama en las que el eNB escucha cada NPUSCH; la radio falsa no trae señal de subida, así que la recepción en sí no se prueba ahí.
+
+| | Turnos de subida al UE conectado | Acceso que empieza en la vuelta | Subtramas distintas, sin contar el SIB1 |
+|---|---|---|---|
+| Sin bajar los contadores | se cortan (97 en total) | no sale el RAR | más de 9500 en cada caso |
+| Corregido | siguen (921) | se completa | 0 y 0 |
+
+Los datos de bajada no salen en esta captura. Forzándolos en un árbol temporal (1719 envíos), también coinciden. Ninguno cruza la vuelta, porque el planificador no pone un envío y su ACK a los dos lados de una ventana NPRACH y la vuelta coincide con una si el periodo NPRACH es el de campo (320 ms) o cualquier otro menos 240 ms.

@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026-12): O23 (docs/correcciones.md). */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 #include "IF_Module_L2_primitives_NB_IoT.h"
@@ -109,11 +110,30 @@ static void nbiot_supervisor(int now, int frame, int subframe)
   }
 }
 
+/* nextGeNBIot O23: subtrama para la que se programa (4 por delante de la recibida), siempre menor que MAX_SUBFRAME. Cuando el
+ * H-SFN da la vuelta, baja a la vez todo lo que el MAC guarda en subtramas absolutas. */
+static uint32_t nb_mac_ahora(const UL_IND_NB_IoT_t *u)
+{
+  static int64_t anterior = -1;
+  const uint32_t ahora = (u->hypersfn*10240 + u->frame*10 + u->subframe + 4) % MAX_SUBFRAME;
+  if (anterior < 0) {
+    if (nb_ajustes()->hsfn_inicial) nb_mac_desplazar(mac_inst, nb_ajustes()->hsfn_inicial*10240); /* solo pruebas */
+  } else if (anterior - ahora > MAX_SUBFRAME/2) {
+    nb_mac_desplazar(mac_inst, -MAX_SUBFRAME);
+    nbiot_ul_end -= MAX_SUBFRAME;
+    nbiot_ra_until -= MAX_SUBFRAME;
+    if (nbiot_ul_last >= 0) nbiot_ul_last -= MAX_SUBFRAME;
+    LOG_I(MAC, "vuelta de la hipertrama: el tiempo del MAC pasa de %d a %u\n", (int)anterior, ahora);
+  }
+  anterior = ahora;
+  return ahora;
+}
+
 // Sched_INFO as a input for the scheduler
 void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
 {
     int i=0;
-    uint32_t abs_subframe;
+    const uint32_t abs_subframe = nb_mac_ahora(UL_INFO);
     UE_TEMPLATE_NB_IoT *ue_info = (UE_TEMPLATE_NB_IoT *)0;
     uint16_t tmp_rnti;
 
@@ -132,7 +152,7 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
         if(UE_state_machine == initial_access )
         {
           // initiate_ra here, some useful inforamtion : 
-          nbiot_ra_until = UL_INFO->hypersfn*10240+UL_INFO->frame*10+UL_INFO->subframe + 600; /* Narrowcast-NB */
+          nbiot_ra_until = abs_subframe + 596; /* Narrowcast-NB */
           LOG_D(MAC,"Init_RA_NB_IoT in, index of sc = %d\n",(UL_INFO->nrach_ind.nrach_pdu_list+i)->nrach_indication_rel13.initial_sc);
           init_RA_NB_IoT(mac_inst,
                       (UL_INFO->nrach_ind.nrach_pdu_list+i)->nrach_indication_rel13.initial_sc,
@@ -262,8 +282,7 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
       LOG_D(MAC,"IF L2 hypersfn:%d frame: %d ,subframe: %d \n",UL_INFO->hypersfn,UL_INFO->frame,UL_INFO->subframe);
     }
     
-    nbiot_supervisor(UL_INFO->hypersfn*10240+UL_INFO->frame*10+UL_INFO->subframe +4, UL_INFO->frame, UL_INFO->subframe);
-    abs_subframe = UL_INFO->hypersfn*10240+UL_INFO->frame*10+UL_INFO->subframe +4;
+    nbiot_supervisor(abs_subframe, UL_INFO->frame, UL_INFO->subframe);
     //abs_subframe = UL_INFO->frame*10+UL_INFO->subframe +4;
 
     //LOG_I(MAC,"Enter scheduler in subframe %d\n",abs_subframe);

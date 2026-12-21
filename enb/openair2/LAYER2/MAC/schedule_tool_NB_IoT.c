@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O10, O11 y O21 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O10, O11, O21 y O23 (docs/correcciones.md). */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 /* Modified for Narrowcast-NB (2026-12): NPDSCH scheduling delay table. */
@@ -654,10 +654,8 @@ void add_ue_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, uint16_t rnti, ce_level_t ce, 
 //Transfrom source into hyperSF, Frame, Subframe format
 void convert_system_number(uint32_t source_sf,uint32_t *hyperSF, uint32_t *frame, uint32_t *subframe)
 {
-    if(source_sf>=1024*1024*10)
-    {
-        source_sf=source_sf%(1024*1024*10);
-    }
+    /* nextGeNBIot O23: sin recortar (H-SFN puede dar 1024 cerca de la vuelta), para que convert_system_number_sf devuelva
+     * el mismo valor y todo se compare en la misma escala */
     *hyperSF = (source_sf/10)/1024;
     *frame = (source_sf/10)%1024;
     *subframe = (source_sf%10240)%10;
@@ -914,11 +912,52 @@ static void avanzar_recurso_UL(available_resource_UL_t **cabeza, uint32_t actual
     }
 }
 
+/* nextGeNBIot O23: mueve en el tiempo todo lo que el MAC guarda en subtramas absolutas (listas de recursos y resultados
+ * pendientes). Lo que quedaria antes de 0 ya paso: se deja en 0 y se retira como cualquier tramo caducado. */
+static uint32_t nb_mover_subtrama(uint32_t sf, int32_t delta)
+{
+    const int64_t r = (int64_t)sf + delta;
+    return r < 0 ? 0 : (uint32_t)r;
+}
+
+static void nb_mover_recursos_UL(available_resource_UL_t *n, uint32_t *fin, int32_t delta)
+{
+    for(; n; n = n->next){
+        n->start_subframe = nb_mover_subtrama(n->start_subframe, delta);
+        n->end_subframe = nb_mover_subtrama(n->end_subframe, delta);
+    }
+    *fin = nb_mover_subtrama(*fin, delta);
+}
+
+static void nb_mover_resultados(schedule_result_t *n, int32_t delta)
+{
+    for(; n; n = n->next){
+        n->output_subframe = nb_mover_subtrama(n->output_subframe, delta);
+        n->end_subframe = nb_mover_subtrama(n->end_subframe, delta);
+    }
+}
+
+void nb_mac_desplazar(eNB_MAC_INST_NB_IoT *mac_inst, int32_t delta)
+{
+    available_resource_DL_t *n;
+    for(n = available_resource_DL; n; n = n->next){
+        n->start_subframe = nb_mover_subtrama(n->start_subframe, delta);
+        n->end_subframe = nb_mover_subtrama(n->end_subframe, delta);
+    }
+    mac_inst->schedule_subframe_DL = nb_mover_subtrama(mac_inst->schedule_subframe_DL, delta);
+    nb_mover_recursos_UL(available_resource_UL->singletone1_Head, &available_resource_UL->singletone1_end_subframe, delta);
+    nb_mover_recursos_UL(available_resource_UL->singletone2_Head, &available_resource_UL->singletone2_end_subframe, delta);
+    nb_mover_recursos_UL(available_resource_UL->singletone3_Head, &available_resource_UL->singletone3_end_subframe, delta);
+    nb_mover_recursos_UL(available_resource_UL->sixtone_Head, &available_resource_UL->sixtone_end_subframe, delta);
+    nb_mover_recursos_UL(available_resource_UL->threetone_Head, &available_resource_UL->threetone_end_subframe, delta);
+    nb_mover_resultados(schedule_result_list_DL, delta);
+    nb_mover_resultados(schedule_result_list_UL, delta);
+    mac_inst->current_subframe = nb_mover_subtrama(mac_inst->current_subframe, delta);
+}
+
 void maintain_available_resource(eNB_MAC_INST_NB_IoT *mac_inst){
 
-    available_resource_DL_t *pfree, *iterator;
-    available_resource_UL_t *iterator2;
-    schedule_result_t *iterator1;
+    available_resource_DL_t *pfree;
     if(available_resource_DL != (available_resource_DL_t *)0){
     LOG_D(MAC,"[maintain]current:%d, end:%d\n",mac_inst->current_subframe,available_resource_DL->end_subframe);
     if(mac_inst->current_subframe >= available_resource_DL->end_subframe){
@@ -950,91 +989,6 @@ void maintain_available_resource(eNB_MAC_INST_NB_IoT *mac_inst){
     avanzar_recurso_UL(&available_resource_UL->singletone3_Head, mac_inst->current_subframe);
     avanzar_recurso_UL(&available_resource_UL->sixtone_Head, mac_inst->current_subframe);
     avanzar_recurso_UL(&available_resource_UL->threetone_Head, mac_inst->current_subframe);
-    if(mac_inst->current_subframe == 0){
-        //  DL available cross zero
-        iterator = available_resource_DL;
-        while(iterator != (available_resource_DL_t *)0){
-            if(iterator->start_subframe >= MAX_SUBFRAME)
-                iterator->start_subframe -= MAX_SUBFRAME;
-            if(iterator->end_subframe >= MAX_SUBFRAME)
-                iterator->end_subframe -= MAX_SUBFRAME;
-            iterator = iterator->next;
-        }
-        if(mac_inst->schedule_subframe_DL >= MAX_SUBFRAME)
-            mac_inst->schedule_subframe_DL -= MAX_SUBFRAME;
-        //  UL available cross zero
-        iterator2 = available_resource_UL->sixtone_Head;
-        while(iterator2 != (available_resource_UL_t *)0){
-            if(iterator2->start_subframe >= MAX_SUBFRAME)
-                iterator2->start_subframe -= MAX_SUBFRAME;
-            if(iterator2->end_subframe >= MAX_SUBFRAME)
-                iterator2->end_subframe -= MAX_SUBFRAME;
-            iterator2 = iterator2->next;
-        }
-        iterator2 = available_resource_UL->threetone_Head;
-        while(iterator2 != (available_resource_UL_t *)0){
-            if(iterator2->start_subframe >= MAX_SUBFRAME)
-                iterator2->start_subframe -= MAX_SUBFRAME;
-            if(iterator2->end_subframe >= MAX_SUBFRAME)
-                iterator2->end_subframe -= MAX_SUBFRAME;
-            iterator2 = iterator2->next;
-        }
-        iterator2 = available_resource_UL->singletone3_Head;
-        while(iterator2 != (available_resource_UL_t *)0){
-            if(iterator2->start_subframe >= MAX_SUBFRAME)
-                iterator2->start_subframe -= MAX_SUBFRAME;
-            if(iterator2->end_subframe >= MAX_SUBFRAME)
-                iterator2->end_subframe -= MAX_SUBFRAME;
-            iterator2 = iterator2->next;
-        }
-        iterator2 = available_resource_UL->singletone1_Head;
-        while(iterator2 != (available_resource_UL_t *)0){
-            if(iterator2->start_subframe >= MAX_SUBFRAME)
-                iterator2->start_subframe -= MAX_SUBFRAME;
-            if(iterator2->end_subframe >= MAX_SUBFRAME)
-                iterator2->end_subframe -= MAX_SUBFRAME;
-            iterator2 = iterator2->next;
-        }
-        iterator2 = available_resource_UL->singletone2_Head;
-        while(iterator2 != (available_resource_UL_t *)0){
-            if(iterator2->start_subframe >= MAX_SUBFRAME)
-                iterator2->start_subframe -= MAX_SUBFRAME;
-            if(iterator2->end_subframe >= MAX_SUBFRAME)
-                iterator2->end_subframe -= MAX_SUBFRAME;
-            iterator2 = iterator2->next;
-        }
-        
-        if(available_resource_UL->singletone1_end_subframe >= MAX_SUBFRAME)
-            available_resource_UL->singletone1_end_subframe -= MAX_SUBFRAME;
-        if(available_resource_UL->singletone2_end_subframe >= MAX_SUBFRAME)
-            available_resource_UL->singletone2_end_subframe -= MAX_SUBFRAME;
-        if(available_resource_UL->singletone3_end_subframe >= MAX_SUBFRAME)
-            available_resource_UL->singletone3_end_subframe -= MAX_SUBFRAME;
-        if(available_resource_UL->sixtone_end_subframe >= MAX_SUBFRAME)
-            available_resource_UL->sixtone_end_subframe -= MAX_SUBFRAME;
-        if(available_resource_UL->threetone_end_subframe >= MAX_SUBFRAME)
-            available_resource_UL->threetone_end_subframe -= MAX_SUBFRAME;
-        //  DL result cross zero
-        iterator1 = schedule_result_list_DL;
-        while(iterator1 != (schedule_result_t *)0){
-            if(iterator1->output_subframe >= MAX_SUBFRAME)
-                iterator1->output_subframe -= MAX_SUBFRAME;
-            if(iterator1->end_subframe >= MAX_SUBFRAME)
-                iterator1->end_subframe -= MAX_SUBFRAME;
-            iterator1 = iterator1->next;
-        }
-        //  UL result cross zero
-        iterator1 = schedule_result_list_UL;
-        while(iterator1 != (schedule_result_t *)0){
-            if(iterator1->output_subframe >= MAX_SUBFRAME)
-                iterator1->output_subframe -= MAX_SUBFRAME;
-            if(iterator1->end_subframe >= MAX_SUBFRAME)
-                iterator1->end_subframe -= MAX_SUBFRAME;
-            iterator1 = iterator1->next;
-        }
-    }
-    
-    
     return ;
 }
 

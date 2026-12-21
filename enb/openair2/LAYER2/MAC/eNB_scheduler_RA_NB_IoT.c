@@ -837,7 +837,7 @@ void schedule_msg4_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe){
 
 void schedule_RA_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst){
     uint32_t schedule_subframe = mac_inst->current_subframe + 1;
-    schedule_subframe = schedule_subframe % (1024*1024*10); /* nextGeNBIot O23: H-SFN, SFN y subtrama; antes 2^20 (17,5 min) */
+    /* nextGeNBIot O23: sin recortar, como las listas de recursos; antes, modulo 2^20 (17,5 min) */
     
     //	this is the priority order in current stage.
 

@@ -63,6 +63,7 @@ docker/candidata/          recompila solo lo que cambia, para iterar rápido
 tools/radio-falsa/         radio falsa: huella de cada subtrama transmitida, tiempos, memoria y perfil
 tools/banco-subida.sh      curvas de bloques perdidos de los receptores de subida (se leen con banco_subida.py)
 tools/juez-srsran.sh       decodifica la bajada propia con srsRAN 4G, con R de 1 a 128
+tools/vuelta-hipertrama.sh  cruza la vuelta del H-SFN (2 h 55 min) y comprueba que emite lo mismo
 tools/tiempos.py           cuánto tarda el hilo de radio por subtrama y si crece la memoria
 tools/perfil.py            en qué funciones se va la CPU del hilo de radio
 tools/comparar_dl.py       compara dos capturas bit a bit (oráculo DL)

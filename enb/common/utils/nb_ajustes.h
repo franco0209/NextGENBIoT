@@ -36,6 +36,7 @@ typedef struct {
   int fake_msg1;       /* ... en esta subtrama */
   int fake_msg1b_def;  /* inyectar un segundo Msg1 ... */
   int fake_msg1b;      /* ... en esta subtrama */
+  int hsfn_inicial;    /* H-SFN al arrancar, para probar la vuelta de la hipertrama sin esperar 3 horas */
   int fake_msg3;       /* inyectar el Msg3 y dar por recibido el ACK del Msg4 */
 } nb_ajustes_t;
 

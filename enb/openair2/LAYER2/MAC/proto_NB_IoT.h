@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O21 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O21 y O23 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -100,6 +100,7 @@ void eNB_scheduler_computing_flag_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, uint32_t
 //Calvin temp define self-tools
 int init_debug(eNB_MAC_INST_NB_IoT *inst);
 void maintain_available_resource(eNB_MAC_INST_NB_IoT *mac_inst);
+void nb_mac_desplazar(eNB_MAC_INST_NB_IoT *mac_inst, int32_t delta); /* nextGeNBIot O23 */
 void extend_available_resource_DL(eNB_MAC_INST_NB_IoT *mac_inst, int max_subframe);
 available_resource_DL_t *check_sibs_resource(eNB_MAC_INST_NB_IoT *mac_inst, int check_start_subframe, int check_end_subframe, int num_subframe, int *residual_subframe, int *out_last_subframe, int *out_first_subframe);
 uint32_t calculate_DLSF(eNB_MAC_INST_NB_IoT *mac_inst, int abs_start_subframe, int abs_end_subframe);

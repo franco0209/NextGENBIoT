@@ -116,7 +116,7 @@ static void nb_ajustes_leer(config_t *cfg)
   static const char *const claves[] = { "modo_operacion", "crs_lte", "sib_rel13_5", "tx_escala", "tx_adelanto_4",
     "ul_receptor", "ul_msg3_1807", "ul_cfo_hz", "ul_turbo2", "uss_g8", "cp_ciot", "msg3_mcs", "depuracion", "pruebas", NULL };
   static const char *const claves_dep[] = { "volcado_ul", "volcado_ul_max", NULL };
-  static const char *const claves_pru[] = { "msg1_falso", "msg1b_falso", "msg3_falso", NULL };
+  static const char *const claves_pru[] = { "msg1_falso", "msg1b_falso", "hsfn_inicial", "msg3_falso", NULL };
   nb_ajustes_t *a = &nb_ajustes_vigentes;
   config_setting_t *g = config_lookup(cfg, NB_AJUSTES_SECCION), *sub, *m;
   const char *texto;
@@ -169,8 +169,9 @@ static void nb_ajustes_leer(config_t *cfg)
   }
   if ((sub = config_setting_get_member(g, "pruebas")) != NULL) {
     nb_aj_claves(sub, "pruebas", claves_pru);
-    a->fake_msg1_def = nb_aj_int(sub, "msg1_falso", &a->fake_msg1, 0, 1048575) || a->fake_msg1_def;
-    a->fake_msg1b_def = nb_aj_int(sub, "msg1b_falso", &a->fake_msg1b, 0, 1048575) || a->fake_msg1b_def;
+    a->fake_msg1_def = nb_aj_int(sub, "msg1_falso", &a->fake_msg1, 0, 1024*1024*10 - 1) || a->fake_msg1_def;
+    a->fake_msg1b_def = nb_aj_int(sub, "msg1b_falso", &a->fake_msg1b, 0, 1024*1024*10 - 1) || a->fake_msg1b_def;
+    nb_aj_int(sub, "hsfn_inicial", &a->hsfn_inicial, 0, 1023);
     nb_aj_bool(sub, "msg3_falso", &a->fake_msg3);
   }
 }

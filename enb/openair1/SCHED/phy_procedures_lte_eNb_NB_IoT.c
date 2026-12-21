@@ -115,6 +115,7 @@ void nb_bajada_configurar(PHY_VARS_eNB *eNB)
   AssertFatal(fp->nb_antennas_tx == 1 && fp->mode1_flag == 1,
               "nextGeNBIot: la bajada NB-IoT solo admite una antena (nb_antennas_tx = %d, nb_antenna_ports = %d)\n",
               fp->nb_antennas_tx, fp->nb_antenna_ports_eNB);
+  eNB->proc.proc_rxtx[0].HFN = aj->hsfn_inicial;       /* 0, salvo en pruebas (O23) */
   const int crs = aj->opmode >= 2 ? 0 : aj->lte_crs;   /* la CRS de LTE solo tiene sentido in-band */
   const nb_dl_celda_t c = {
     .pci = fp->Nid_cell, .modo = aj->opmode, .amp = AMP, .n_rb = fp->N_RB_DL, .prb = NB_IOT_PRB_ANCLA,

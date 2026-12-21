@@ -81,7 +81,7 @@ Es la primera pieza de OAI sustituida entera por código propio. Está escrita d
 
 Para seguir:
 
-1. Corregir la vuelta de la hipertrama a las 2 h 55 min ([O23](correcciones.md), parte pendiente): primero medirla, y para eso hace falta poder arrancar el contador cerca del final. Después, O20 sin que cambie un RAR en curso. O16, O18, O21 y O22 ya están corregidos.
+1. Corregir [O20](correcciones.md) sin que cambie un RAR en curso. O16, O18 y O21–O23 ya están corregidos; la vuelta de la hipertrama se comprueba con `tools/vuelta-hipertrama.sh`.
 2. Muestrear a 1,92 MS/s en standalone (E6): rejilla de 128 con el PRB ancla en el centro, una nueva `nb_dl_colocar` y la subida al mismo ritmo.
 3. `NB_NUCLEO` ya está siempre definido: quitar las ramas `#else` del código heredado (`unifdef -DNB_NUCLEO`).
 4. **Disco:** en la PC original quedaban unos 115 MB libres el 20-12, y `candidata.sh` pide 2,5 GB. En la PC con WSL hay sitio.

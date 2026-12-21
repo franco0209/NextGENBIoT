@@ -60,12 +60,12 @@ int main(void) {
               " tx_adelanto_4 = false; ul_msg3_1807 = false; ul_cfo_hz = 1.5; ul_turbo2 = false;"
               " uss_g8 = false; cp_ciot = false; msg3_mcs = 4;"
               " depuracion = { volcado_ul = \"/iq/ul.iq\"; volcado_ul_max = 30000; };"
-              " pruebas = { msg1_falso = 15000; msg1b_falso = 20000; msg3_falso = true; }; };") == 0);
+              " pruebas = { msg1_falso = 15000; msg1b_falso = 10485759; hsfn_inicial = 1021; msg3_falso = true; }; };") == 0);
   assert(a->opmode == 0 && a->lte_crs == 1 && a->rel13_5 == 0 && a->tx_shift == 0 && a->tx_lead4 == 0);
   assert(a->ul_1807 == 0 && a->ul_cfo == 1.5 && a->turbo2 == 0 && strcmp(a->ul_dump, "/iq/ul.iq") == 0);
   assert(a->ul_dump_max == 30000);
   assert(a->uss_g8 == 0 && a->cp_ciot == 0 && a->msg3_mcs == 4);
-  assert(a->fake_msg1_def && a->fake_msg1 == 15000 && a->fake_msg1b_def && a->fake_msg1b == 20000 && a->fake_msg3);
+  assert(a->fake_msg1_def && a->fake_msg1 == 15000 && a->fake_msg1b_def && a->fake_msg1b == 10485759 && a->hsfn_inicial == 1021 && a->fake_msg3);
 
   /* Solo la prueba de acceso del oráculo DL: lo demás queda como en campo */
   assert(leer("NB_IoT_ajustes = { pruebas = { msg1_falso = 15000; msg3_falso = true; }; };") == 0);
@@ -90,6 +90,7 @@ int main(void) {
   assert(leer("NB_IoT_ajustes = { tx_escala = \"2\"; };") == 1 && strstr(motivo, "entero"));
   assert(leer("NB_IoT_ajustes = { modo_operacion = \"otro\"; };") == 1 && strstr(motivo, "inband, guardband o standalone"));
   assert(leer("NB_IoT_ajustes = ( 1, 2 );") == 1 && strstr(motivo, "grupo"));
+  assert(leer("NB_IoT_ajustes = { pruebas = { hsfn_inicial = 1024; }; };") == 1 && strstr(motivo, "fuera de rango"));
   /* Lo que E4c quitó ya no se acepta: una configuración vieja falla en vez de ignorarse */
   assert(leer("NB_IoT_ajustes = { fix16 = true; };") == 1 && strstr(motivo, "clave desconocida NB_IoT_ajustes.fix16"));
   assert(leer("NB_IoT_ajustes = { experimentos = { rar_todos = true; }; };") == 1 && strstr(motivo, "experimentos"));

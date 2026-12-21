@@ -28,6 +28,7 @@ El eNB valida la sección al arrancar. Una clave desconocida, un tipo equivocado
 | `depuracion.volcado_ul_max` | entero | `4000` | Máximo de subtramas grabadas | `OAI_NB_UL_DUMP_MAX` |
 | `pruebas.msg1_falso` | entero | apagado | Inyecta un Msg1 en esa subtrama (solo pruebas sin radio) | `OAI_NB_FAKE_MSG1` |
 | `pruebas.msg1b_falso` | entero | apagado | Segundo Msg1 | `OAI_NB_FAKE_MSG1B` |
+| `pruebas.hsfn_inicial` | entero 0–1023 | `0` | H-SFN al arrancar, para probar la vuelta de la hipertrama ([O23](correcciones.md)) sin esperar 2 h 55 min | — |
 | `pruebas.msg3_falso` | booleano | `false` | Inyecta el Msg3 y da por recibido el ACK del Msg4 | `OAI_NB_FAKE_MSG3` |
 
 **Ya no existen** (E4c): `OAI_NB_FIX16` y `OAI_NB_NOSUP` (sus arreglos están siempre activos, como en campo) y los experimentos `OAI_NB_NPDCCH_PERSF`, `OAI_NB_RAR_ALL`, `OAI_NB_RAR_R16`, `OAI_NB_RAR_REP`, `OAI_NB_RAR_ADJ` y `OAI_NB_RAR_LEAD`. El `.conf` rechaza las claves `fix16`, `supervisor` y `experimentos`.

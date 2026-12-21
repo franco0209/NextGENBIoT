@@ -53,6 +53,8 @@ for m in reposo acceso; do
 done
 python3 tools/tiempos.py "oraculo/dl/$NOMBRE-reposo" "oraculo/dl/$NOMBRE-acceso"
 if [[ ${DESDE_CERO:-0} == 1 ]]; then
+  # La vuelta de la hipertrama (2 h 55 min), arrancando cerca de ella
+  tools/vuelta-hipertrama.sh "$IMG" || estado=1
   # El controlador real del USRP y la libuhd real contra un X300 simulado: tiene que salir lo mismo que con la radio falsa
   RADIO=x300 SIN_RITMO=1 tools/e1-oraculo-dl.sh "$IMG" "oraculo/dl/$NOMBRE-x300" "$SEG" acceso > "oraculo/dl/$NOMBRE-x300.txt" 2>&1 || estado=1
   echo "== $NOMBRE con el controlador del USRP (X300 simulado) frente a $REF-acceso"

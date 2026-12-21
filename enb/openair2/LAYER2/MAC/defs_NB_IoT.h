@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9, O21 y O22 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O9 y O21-O23 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -43,8 +43,10 @@
 #include "config_NB_IoT.h"
 
 //  MAC definition
-#define MAX_FRAME 0xfff
-#define MAX_SUBFRAME 40960
+/* nextGeNBIot O23: el tiempo del MAC son subtramas desde H-SFN 0 y da la vuelta con la hipertrama 1024 (2 h 55 min). Las
+ * listas pueden guardar valores mayores; al dar la vuelta, nb_mac_desplazar() los baja todos a la vez. */
+#define MAX_SUBFRAME (1024*1024*10)
+#define MAX_FRAME (MAX_SUBFRAME/10 - 1)
 
 #define MAX(a, b) (((a)>(b))?(a):(b))
 

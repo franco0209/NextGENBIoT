@@ -32,6 +32,7 @@ nb_ajustes_t nb_ajustes_vigentes = {
   .fake_msg1 = 0,
   .fake_msg1b_def = 0,
   .fake_msg1b = 0,
+  .hsfn_inicial = 0,
   .fake_msg3 = 0,
 };
 
@@ -44,8 +45,8 @@ void nb_ajustes_registrar(void)
          (a->opmode >= 0 && a->opmode <= 3) ? modos[a->opmode] : "?", a->lte_crs, a->rel13_5, a->tx_shift,
          a->tx_lead4, a->ul_1807, a->ul_cfo, a->turbo2, a->uss_g8, a->cp_ciot,
          a->msg3_mcs, a->ul_receptor == 0 ? "heredado" : a->ul_receptor == 1 ? "nuevo" : "ambos", a->ul_dump ? a->ul_dump : "no");
-  if (a->fake_msg1_def || a->fake_msg1b_def || a->fake_msg3)
-    printf(" PRUEBA: msg1_falso=%d msg1b_falso=%d msg3_falso=%d",
-           a->fake_msg1_def ? a->fake_msg1 : -1, a->fake_msg1b_def ? a->fake_msg1b : -1, a->fake_msg3);
+  if (a->fake_msg1_def || a->fake_msg1b_def || a->hsfn_inicial || a->fake_msg3)
+    printf(" PRUEBA: msg1_falso=%d msg1b_falso=%d hsfn_inicial=%d msg3_falso=%d",
+           a->fake_msg1_def ? a->fake_msg1 : -1, a->fake_msg1b_def ? a->fake_msg1b : -1, a->hsfn_inicial, a->fake_msg3);
   printf("\n");
 }
