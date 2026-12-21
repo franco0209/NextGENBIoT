@@ -6,6 +6,9 @@ ejecutan a la vez; tarda alrededor de un minuto.
 Diferencia admitida: O17 (docs/correcciones.md). OAI no codificaba el SIB1 cuando su primera trama no es la 0 ni la 1
 (4 repeticiones con PCI mod 4 != 0, 8 repeticiones con PCI impar): en esas celdas, y en la siguiente del mismo proceso,
 la huella del SIB1 tiene que cambiar. La del resto, nunca.
+
+Las órdenes evitan lo que OAI hacía mal con R > 4 (O16 y O18), que se comprueba en nb/pruebas/transmisor.cpp. Para volver
+a grabar las huellas hay que usar un árbol con la máquina de estados de OAI (4da5b9e es el último), nunca el actual.
 """
 from pathlib import Path
 import argparse
@@ -69,7 +72,7 @@ lineas.sort(key=lambda l: tuple(int(x) for x in l.split()[1:6]))
 if args.grabar:
     huellas.write_text("# Bajada por subtrama según las órdenes del MAC (planificador.c): PCI, modo, CRS, rel13_5,\n"
                        "# schedulingInfoSIB1, huella de las subtramas de SIB1 y del resto. Grabadas con la máquina de\n"
-                       "# estados de OAI (SIB_NB_IoT.c hasta ac09077).\n" + "\n".join(lineas) + "\n", encoding="utf-8")
+                       "# estados de OAI (SIB_NB_IoT.c, árbol 4da5b9e), sin las órdenes de O16 y O18.\n" + "\n".join(lineas) + "\n", encoding="utf-8")
     print(f"Grabadas {len(lineas)} huellas en {huellas.name}")
     sys.exit(0)
 esperadas = {tuple(l.split()[1:6]): l.split()[6:] for l in huellas.read_text(encoding="utf-8").splitlines()

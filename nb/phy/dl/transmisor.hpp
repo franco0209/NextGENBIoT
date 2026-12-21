@@ -5,8 +5,9 @@
 //  - O17: el SIB1 se codifica en la primera trama de cada repetición; OAI solo lo hacía si esa trama era la 0 o la 1.
 //  - Un SIB2/3, RAR, bloque de datos o MIB sin contenido no se codifica; OAI leía el puntero nulo y se caía.
 //  - Una DCI con R = 0 no se manda; OAI la repetía para siempre (O19). El MAC no las pide.
-// Reproduce, en cambio, O16 (NPDCCH con R > 4), O18 (NPDSCH con R > 4 y más de una subtrama) y O20 (una DCI de RAR
-// nueva cambia el RNTI del RAR en curso), que el oráculo no ve.
+//  - O16: el NPDCCH con R > 4 se aleatoriza siempre desde los bits codificados; OAI, sobre lo ya aleatorizado.
+//  - O18: el NPDSCH con R > 4 y más de una subtrama se manda entero; OAI lo cortaba tras las 4 primeras.
+// Reproduce, en cambio, O20 (una DCI de RAR nueva cambia el RNTI del RAR en curso), que el oráculo no ve.
 // Los punteros de las órdenes se leen al codificar, como en OAI: el MAC puede cambiar el contenido mientras tanto.
 #pragma once
 #include <array>
@@ -131,7 +132,7 @@ class transmisor {
     int bits = 0;
     uint32_t rep = 0, contador = 0;
     bool activo = false;
-    std::array<uint8_t, 320> e{};
+    std::array<uint8_t, 320> e{}, s{};   // codificados y aleatorizados
   };
   struct canal_npdsch {
     uint16_t rnti = 0;
@@ -176,24 +177,20 @@ class transmisor {
     return true;
   }
 
-  // NPDCCH: agregación 2 (el PRB entero), R subtramas
+  // NPDCCH: agregación 2 (el PRB entero), R subtramas. La aleatorización se reinicia cada 4 (TS 36.211 10.2.5)
   void enviar_npdcch(nb_dl_prb_t &g, int sf) {
     auto &x = npdcch_;
     if (!x.activo) return;
-    if (x.contador == x.rep) {
+    if (x.contador == x.rep)
       bajada::codificar_dci({x.pdu, size_t((x.bits + 7) / 8)}, x.bits, x.rnti, {x.e.data(), size_t(G_)});
-      bajada::aleatorizar(x.e.data(), x.e.data(), G_, senales_.cinit_npdcch(sf));
-    }
-    // O16: como OAI, cada 4 repeticiones se aleatoriza encima de lo ya aleatorizado
-    if (x.contador % 4 == 0 && x.contador != x.rep)
-      bajada::aleatorizar(x.e.data(), x.e.data(), G_, senales_.cinit_npdcch(sf));
-    senales_.mapear(g, x.e.data(), l_inicio_, 0, 12);
+    if ((x.rep - x.contador) % 4 == 0)
+      bajada::aleatorizar(x.e.data(), x.s.data(), G_, senales_.cinit_npdcch(sf));
+    senales_.mapear(g, x.s.data(), l_inicio_, 0, 12);
     if (--x.contador == 0) x.activo = false;
   }
 
   // NPDSCH: cada subtrama del bloque se repite min(R, 4) veces seguidas; con R > 4 el ciclo vuelve a empezar, con
-  // aleatorización nueva, hasta completar R. O18: como OAI, con R > 4 y más de una subtrama se para tras las
-  // 4 primeras.
+  // aleatorización nueva, hasta completar R (TS 36.211 10.2.3).
   void enviar_npdsch(nb_dl_prb_t &g, canal_npdsch &x, int trama, int sf) {
     const int n = x.nsf * G_;
     if (x.contador_sf == 0 && x.puntero == 0) {
@@ -209,11 +206,10 @@ class transmisor {
       if (x.contador_sf == 4) {
         x.puntero++;
         x.contador_sf = 0;
-        if (uint32_t(x.nsf) == x.puntero && x.contador > 4) {
-          x.contador -= 4;
+        if (uint32_t(x.nsf) == x.puntero) {
           x.puntero = 0;
-        } else {
-          x.activo = false;
+          if (x.contador > 4) x.contador -= 4;
+          else x.activo = false;
         }
       }
     } else if (x.contador_sf == x.rep) {

@@ -5,7 +5,8 @@
  *
  * Argumentos: PCI modo crs rel13_5. Para cada schedulingInfoSIB1 (0..11) simula 160 tramas con órdenes al azar y
  * escribe en la salida estándar original una línea:  huella PCI modo crs rel13_5 info SIB1 resto
- * con la huella de las subtramas de SIB1 (TS 36.213 16.4.1.3) y la del resto. */
+ * con la huella de las subtramas de SIB1 (TS 36.213 16.4.1.3) y la del resto.
+ * No pide lo que OAI hacía mal (O16 y O18, docs/correcciones.md): eso lo comprueba nb/pruebas/transmisor.cpp. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -169,6 +170,7 @@ int __wrap_main(int argc, char **argv)
           d->harq_ack_resource = azar() % 16;
           /* Rmax 16 para el RAR y los datos con rnti_type 0, 4 para los demás: R = 0 no lo manda el MAC (O19) */
           d->dci_subframe_repetition_number = azar() % (d->rnti_type == 2 ? 3 : 4);
+          if (d->rnti_type != 2) d->dci_subframe_repetition_number %= 2;   /* R = 2 o 4: OAI fallaba con más (O16) */
           generate_eNB_dlsch_params_NB_IoT(eNB, &proc, &pdu);
           if (traza) fprintf(traza, "ev %d dci clase=%d rnti=%d tipo=%d rep=%d\n", k, clase, d->rnti, d->rnti_type, d->dci_subframe_repetition_number);
           if (pendientes < 64) {   /* el NPDSCH llega unas subtramas después, como lo programa el MAC */
@@ -183,6 +185,8 @@ int __wrap_main(int argc, char **argv)
             r->length = TBS[azar() % NTBS];
             r->repetition_number = azar() % 7;   /* 1..64 */
             r->number_of_subframes_for_resource_assignment = 1 + azar() % 10;
+            /* Con varias subtramas, R <= 4: OAI cortaba el bloque con más (O18). Con una, hasta 64 */
+            if (r->number_of_subframes_for_resource_assignment > 1) r->repetition_number %= 3;
             p->sdu = bloques[bloque++ % 16];
             for (int i = 0; i < 96; i++) p->sdu[i] = (uint8_t)azar();
             if (p->rar) p->sdu[0] = (uint8_t)(azar() & 0x7F);   /* cabecera MAC del RAR sin más subcabeceras */

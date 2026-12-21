@@ -60,7 +60,11 @@
 
 ### Bajada propia (`nb/phy/dl`): hecha, empezar por aquí
 
-**Falta la construcción desde cero** (`DESDE_CERO=1 tools/candidata.sh`), que exige la regla del ciclo de trabajo: no había disco. Lo verificado es una candidata incremental sobre `compilacion:22.04` (`nextgenbiot/candidata:dl` y `nextgenbiot/ejecucion:dl`). El `docker/e3a/Dockerfile` modificado, con la prueba `bajada.py` y el error si g++ < 10, aún no se ha ejecutado.
+**Construcción desde cero hecha (20-12-2026)** con el árbol `30f1e06`, en otra PC (WSL 2, Ubuntu 22.04). Pasan todas las pruebas de `docker/e3a/Dockerfile`, el planificador en las 1152 celdas y la subida limpia. La bajada de la imagen liviana es idéntica a O8 en reposo (46 174 bloques), acceso (48 066) y X300 simulado (31 402). Las capturas O8 se regrabaron allí con el árbol `64c9ec7`, dos veces e iguales.
+
+- **Pendiente de aclarar:** con RX OVERFLOW el eNB se recupera siempre y la bajada es idéntica, pero 2 de 4 pasadas tuvieron envíos tardíos (140 y 17). Sin desbordes, 0 en una pasada. Puede ser la virtualización [Inferencia]; por eso `verificar-imagen.sh` terminó con error y la subida se comprobó aparte.
+- En esa PC hacen falta 45 s, no 14, para grabar la referencia de acceso.
+- La corrección de O16 y O18 es posterior: se comprobó con una candidata incremental, no desde cero.
 
 Es la primera pieza de OAI sustituida entera por código propio. Está escrita desde TS 36.211 y 36.212, en C++20 (`nb/phy/dl/bajada.hpp`, con interfaz en C en `nb_dl.h`), e incluye NPSS, NSSS, NRS, la CRS de LTE en el PRB ancla, NPBCH, la codificación y aleatorización de NPDCCH y NPDSCH, la colocación en QPSK y el giro por símbolo. La codificación convolucional con cola circular está en `nb/comun/convolucional.hpp`.
 
@@ -70,17 +74,17 @@ Es la primera pieza de OAI sustituida entera por código propio. Está escrita d
 - Fuera de OAI: 13 archivos (3,4 MB, de ellos 3,3 MB de tablas de NSSS) y un búfer de 2 MiB que solo servía a la bajada heredada. Los archivos .c, .h y .cpp de `enb/` (sin pruebas) pasan de 667 a 654 [Medido].
 - **También decide qué va en cada subtrama** (`nb/phy/dl/transmisor.hpp`, 20-12-2026): SIB1, SIB2/3, NPDCCH y los dos NPDSCH (RAR y datos), con sus repeticiones y aleatorizaciones. La frontera con OAI está en nFAPI: `handle_nfapi_dlsch_pdu_NB_IoT` y las funciones que empaquetan DCI convierten cada orden del MAC en una llamada a `nb_dl_*`, y `NB_IoT_TX_procedure` queda en una llamada por subtrama. La celda se configura al iniciar el PHY.
   - Comprobado con `tests/narrowcast/planificador.py`, que conduce el eNB por esas mismas funciones con órdenes al azar: en las 1152 celdas, la bajada de todas las subtramas y el espaciado que el RAR deja para el Msg3 coinciden con la máquina de estados de OAI, cuyas huellas se grabaron antes del cambio. Solo difiere el SIB1 de las celdas afectadas por [O17](correcciones.md), que estaba mal.
-  - Reproduce tres defectos de OAI que el oráculo no ve (O16, O18 y O20) y deja de caerse con un SIB2/3 o un MIB nulos.
+  - Reproduce un defecto de OAI que el oráculo no ve (O20), corrige O16 y O18 (R > 4) y deja de caerse con un SIB2/3 o un MIB nulos.
   - En el eNB, `tools/verificar-imagen.sh` sigue dando idéntico a O8: 27 263 bloques en reposo, 27 260 en acceso, 27 260 con el X300 simulado y 8263 con dos RX OVERFLOW, de los que se recupera. La subida limpia pasa con el binario nuevo. CPU media por subtrama: 61 µs en reposo y 68 µs en acceso, máximo 392 µs; memoria, 321 y 323 MB. Registro en `oraculo/dl-maquina-estados.log`. Se compiló en memoria (`tools/candidata-memoria.sh` sobre `candidata:dl2`) porque no había disco.
 - **La cadena de 16.04 ya no compila el árbol actual.** `enb/CMakeLists.txt` exige g++ ≥ 10. `docker/e2` y `docker/referencia` solo sirven para la referencia congelada de 8bb4c94.
 - Solo una antena: el eNB se detiene con un mensaje si `nb_antennas_tx` o `nb_antenna_ports` valen más de 1.
 
 Para seguir:
 
-1. Corregir O16 y O18 con un acceso con R > 4 en el oráculo y `npdsch_ue` de srsRAN, y O20 sin que cambie un RAR en curso.
+1. Decodificar con `npdsch_ue` de srsRAN u otro receptor ajeno un NPDCCH y un NPDSCH con R > 4 (O16 y O18, corregidos el 20-12-2026 con una prueba propia). Corregir O20 sin que cambie un RAR en curso.
 2. Muestrear a 1,92 MS/s en standalone (E6): rejilla de 128 con el PRB ancla en el centro, una nueva `nb_dl_colocar` y la subida al mismo ritmo.
 3. `NB_NUCLEO` ya está siempre definido: quitar las ramas `#else` del código heredado (`unifdef -DNB_NUCLEO`).
-4. **Disco:** al terminar el 20-12 quedaban unos 115 MB libres en `/`, y `candidata.sh` pide 2,5 GB. Hay que liberar sitio antes de la construcción desde cero, por ejemplo borrando las candidatas viejas (`compilacion:e7`, `compilacion:memoria`, `ejecucion:e7`, `ejecucion:memoria` y `ejecucion:phy`).
+4. **Disco:** en la PC original quedaban unos 115 MB libres el 20-12, y `candidata.sh` pide 2,5 GB. En la PC con WSL hay sitio.
 5. **Mientras no haya disco**, `tools/candidata-memoria.sh BASE SALIDA NOMBRE` compila con `/opt/oai` en memoria, ejecuta todas las pruebas y hace una imagen de ejecución de unos 10 MB. Como BASE sirve `nextgenbiot/candidata:dl2`, la última configurada con el `CMakeLists.txt` actual. La regresión se ejecuta desde una carpeta en `/tmp` con enlaces a `tools`, `tests`, `config`, `nb` y las capturas `o8-22-*`. El banco de subida ejecuta el `lte-softmodem` de la imagen de herramientas: para probar el binario nuevo hace falta una con él (como `candidata:dl3h`).
 6. `lte-enb.c` conserva la ruta de dos hilos (`proc_rxtx[1]`). Si se usa, dos hilos llamarían a la vez a `nb_dl_subtrama`, igual que antes a la máquina de estados de OAI. El campo usa un hilo.
 7. Quitar de las estructuras de OAI los campos que solo usaba su máquina de estados (contadores, `flag_free_sf`). Se dejaron para no recompilar todo.

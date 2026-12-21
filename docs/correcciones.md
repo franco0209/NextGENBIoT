@@ -117,13 +117,17 @@ La regresión conjunta O13/O14 con el binario montado en el contenedor dio coinc
 
 ## O16 — NPDCCH con más de 4 repeticiones: aleatorización sobre lo ya aleatorizado
 
-**Estado: encontrado, sin corregir (20-12-2026).** Base: [Leído].
+**Estado: corregido (20-12-2026) y comprobado con una prueba propia escrita desde la norma. Falta que lo decodifique un UE. No cambia el acceso con la configuración de campo (R ≤ 4).** Base: [Medido] con `nb/pruebas/transmisor.cpp`.
 
 TS 36.211 10.2.5.4 vuelve a iniciar la secuencia cada 4 subtramas del NPDCCH y la aplica a los bits codificados. OAI la aplica encima de los bits ya aleatorizados, en el mismo búfer. Desde la quinta repetición, el UE recibe e ⊕ c₁ ⊕ c₂ en vez de e ⊕ c₂, y si las dos subtramas coinciden, e sin aleatorizar. El oráculo no lo ve: el acceso simulado usa R ≤ 4.
 
 El MAC siempre pide el hueco 0 del NPDCCH (`ncce_index = 0`, `output_handler_NB_IoT.c`). Por eso la máquina de estados nueva tiene un solo hueco: una DCI nueva sustituye a la que se esté repitiendo, como pasaba en OAI. El caso de dos DCI sumadas que describía antes esta sección no puede darse.
 
-La bajada nueva reproduce el defecto (`nb/phy/dl/transmisor.hpp`), porque la regla es no cambiar lo que se emite sin una comprobación. Para corregirlo hace falta el oráculo con R > 4 y que lo decodifique un UE (`npdsch_ue` de srsRAN o el SIM7000G).
+**Qué se cambió.** `transmisor.hpp` guarda aparte los bits codificados y los aleatoriza de nuevo cada 4 subtramas.
+
+**Cómo se comprueba.** `nb/pruebas/transmisor.cpp` manda un NPDCCH con cada R de 1 a 2048 en tres celdas y compara todas las subtramas con las que pide la norma. Antes del cambio fallaban los 27 envíos con R > 4 (11 424 de 13 365 subtramas); ahora, ninguno. Los de R ≤ 4 ya pasaban.
+
+**Pendiente.** La prueba y el código comparten la misma lectura de la norma. Falta un decodificador ajeno (`npdsch_ue` de srsRAN o el SIM7000G) con R > 4.
 
 De paso: `dlsch_scrambling_Gen_NB_IoT` escribía hasta 32 bits más allá de `s_e` cuando el bloque ocupaba 10 subtramas de 320 bits (standalone). En la bajada nueva eso no ocurre.
 
@@ -139,9 +143,17 @@ De paso: `dlsch_scrambling_Gen_NB_IoT` escribía hasta 32 bits más allá de `s_
 
 ## O18 — NPDSCH con R > 4 y más de una subtrama: se corta tras 4 subtramas
 
-**Estado: encontrado, sin corregir (20-12-2026).** Base: [Leído].
+**Estado: corregido (20-12-2026) y comprobado con una prueba propia escrita desde la norma. Falta que lo decodifique un UE. No cambia el acceso con la configuración de campo (R ≤ 4).** Base: [Medido] con `nb/pruebas/transmisor.cpp`.
 
-Con R > 4, `generate_NDLSCH_NB_IoT` debía pasar a la siguiente subtrama del bloque tras cada 4 repeticiones y volver a empezar al terminar el bloque. Pero la rama que termina la transmisión cubre también el caso de que aún queden subtramas, así que con N_SF > 1 todo acaba tras las 4 primeras. El MAC tiene reservadas N_SF · R subtramas que se quedan vacías, y el UE no puede decodificar. La máquina de estados nueva lo reproduce. El oráculo y el acceso simulado usan R ≤ 4. Se corrige con una comprobación del orden de TS 36.211 10.2.3 y un acceso con R > 4.
+Con R > 4, `generate_NDLSCH_NB_IoT` debía pasar a la siguiente subtrama del bloque tras cada 4 repeticiones y volver a empezar al terminar el bloque. Pero la rama que termina la transmisión cubre también el caso de que aún queden subtramas, así que con N_SF > 1 todo acaba tras las 4 primeras. El MAC tiene reservadas N_SF · R subtramas que se quedan vacías, y el UE no puede decodificar.
+
+**Qué se cambió.** Tras cada 4 repeticiones se pasa a la siguiente subtrama del bloque. Al acabar el bloque se empieza otra vuelta, con aleatorización nueva, hasta sumar R.
+
+**Cómo se comprueba.** La misma prueba de O16, con R de 1 a 2048, bloques de 1 a 10 subtramas y los dos NPDSCH. Antes fallaban los 153 envíos con R > 4 y más de una subtrama (289 740 subtramas); ahora, ninguno de los 264.
+
+`planificador.py` ya no pide los casos de O16 y O18, que en OAI estaban mal. Sus huellas se volvieron a grabar con la máquina de estados de OAI (árbol `4da5b9e`), y el código corregido coincide en las 1152 celdas. El oráculo DL sigue idéntico bit a bit a O8: 123 720 bloques en reposo y 87 786 en acceso.
+
+**Pendiente.** Lo mismo que en O16: un decodificador ajeno con R > 4.
 
 ## O19 — DCI con R = 0: el NPDCCH se repite para siempre
 
