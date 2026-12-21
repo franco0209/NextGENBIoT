@@ -118,14 +118,14 @@ void nb_bajada_configurar(PHY_VARS_eNB *eNB)
   eNB->proc.proc_rxtx[0].HFN = aj->hsfn_inicial;       /* 0, salvo en pruebas (O23) */
   const int crs = aj->opmode >= 2 ? 0 : aj->lte_crs;   /* la CRS de LTE solo tiene sentido in-band */
   const nb_dl_celda_t c = {
-    .pci = fp->Nid_cell, .modo = aj->opmode, .amp = AMP, .n_rb = fp->N_RB_DL, .prb = NB_IOT_PRB_ANCLA,
-    .fft = fp->ofdm_symbol_size, .cp0 = fp->nb_prefix_samples0, .cp = fp->nb_prefix_samples, .escala = aj->tx_shift,
+    .pci = fp->Nid_cell, .modo = aj->opmode, .amp = AMP, .n_rb = fp->N_RB_DL, .prb = fp->N_RB_DL == 6 ? 5 : NB_IOT_PRB_ANCLA,
+    .fft = fp->ofdm_symbol_size, .cp0 = fp->nb_prefix_samples0, .cp = fp->nb_prefix_samples, .escala = aj->tx_shift - (fp->N_RB_DL == 6), /* IFFT de 128: doble amplitud */
     .rel13_5 = aj->rel13_5, .crs_lte = crs,
   };
   AssertFatal(nb_dl_configurar(&c) == 0, "nextGeNBIot: celda NB-IoT no válida (PCI %d, %d PRB, PRB ancla %d, modo %d)\n",
               c.pci, c.n_rb, c.prb, c.modo);
   LOG_I(PHY, "NB-IoT runtime options: rel13_5=%u lte_crs=%u opmode=%u tx_shift=%d\n", aj->rel13_5, crs, aj->opmode,
-        aj->tx_shift);
+        c.escala);
 }
 
 void NB_IoT_TX_procedure(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc) 

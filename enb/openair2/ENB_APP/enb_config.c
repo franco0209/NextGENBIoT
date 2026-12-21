@@ -1030,6 +1030,13 @@ const Enb_properties_array_t *enb_config_init(char* lib_config_file_name_pP)
               }
 
               enb_properties.properties[enb_properties_index]->N_RB_DL[j]= N_RB_DL;
+              if (N_RB_DL == 6) {
+                const nb_ajustes_t *aj = nb_ajustes();
+                AssertFatal(aj->opmode == 3, "1,92 MS/s requiere modo_operacion standalone\n");
+                AssertFatal(aj->ul_receptor == 1, "1,92 MS/s requiere ul_receptor nuevo (heredado y ambos no admitidos)\n");
+                AssertFatal(aj->ul_1807, "1,92 MS/s requiere ul_msg3_1807 = true para el receptor nuevo\n");
+                AssertFatal(aj->tx_shift >= 1, "1,92 MS/s requiere tx_escala >= 1 para compensar la IFFT de 128\n");
+              }
 
               if ((N_RB_DL!=6) && (N_RB_DL!=15) && (N_RB_DL!=25) && (N_RB_DL!=50) && (N_RB_DL!=75) && (N_RB_DL!=100)) {
                 AssertFatal (0,

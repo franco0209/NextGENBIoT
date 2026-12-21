@@ -14,7 +14,9 @@
 #   escala y las marcas de tiempo correctas, salen idénticas. X300_DESBORDES="12,20.5" provoca RX OVERFLOW. Añade radio.txt (frecuencias, ganancias, fallos).
 # SIN_RITMO=1: la radio falsa no espera al reloj (SEG sigue siendo tiempo de reloj: salen más subtramas).
 # HSFN=N, MSG1=SUBTRAMA: H-SFN inicial y subtrama absoluta del Msg1 falso (tools/vuelta-hipertrama.sh).
-# PERFIL=1: además, en qué funciones se va la CPU del hilo de radio (python3 tools/perfil.py <captura>).
+# PERFIL=1: con radio falsa, funciones que consumen CPU (python3 tools/perfil.py <captura>).
+# Con RADIO=x300 y SIN_RITMO=0, buscar [PERFIL] en enb.log para envíos tardíos o separados
+# por más de 2 ms. Tiempos en µs salvo mono (segundos del reloj simulado). Retraso negativo = margen.
 # También graba tiempos.txt (cuánto tarda el hilo de radio por subtrama): python3 tools/tiempos.py <captura>.
 #
 # La radio falsa se compila al momento desde tools/radio-falsa con las cabeceras de la propia imagen.
@@ -29,8 +31,13 @@ case "$MODO" in
   acceso) ACCESO=(-e OAI_NB_FAKE_MSG1=15000 -e OAI_NB_FAKE_MSG3=1); (( SEG >= 25 || ${SIN_RITMO:-0} == 1 )) || { echo "acceso necesita >= 25 s" >&2; exit 64; } ;;
   *) echo "modo desconocido: $MODO" >&2; exit 64 ;;
 esac
-TASA=7680000                      # 25 PRB: OAI muestrea a 7,68 MS/s
-DESDE=$((TASA * 10))              # ventana de IQ crudas: del segundo 10 al 11
+# PRB=6 prueba el ancla de 457,5 kHz manteniendo la portadora en 931,800 MHz.
+case ${PRB:-25} in
+  25) PRB=25; TASA=7680000; CENTRO=929992500 ;;
+  6) TASA=1920000; CENTRO=931342500 ;;
+  *) echo "PRB debe ser 6 o 25" >&2; exit 64 ;;
+esac
+DESDE=$((TASA * ${IQ_DESDE_S:-10}))  # un segundo de IQ, usar 15 para RAR y Msg4
 MUESTRAS=$TASA
 mkdir -p "$SALIDA"
 SALIDA=$(cd "$SALIDA" && pwd)
@@ -38,7 +45,7 @@ SALIDA=$(cd "$SALIDA" && pwd)
 # Configuración de campo (fix21): banda 8, 25 PRB, ganancia 0, PLMN 999/70. Sin red: el S1 Setup lo contesta
 # tools/mme-minimo/mme_minimo.py dentro del mismo contenedor (sin él, el eNB no arranca la capa física).
 sed -e 's/@BAND@/8/' -e 's/@UL_OFFSET@/-45000000/' -e 's/@TX_GAIN@/0/' -e 's/@MCC@/999/' -e 's/@MNC@/70/' \
-    -e 's/@N_RB_DL@/25/' -e 's/@MME_IP@/127.0.0.2/' -e 's#@ENB_IP@#127.0.0.1#g' \
+    -e "s/@N_RB_DL@/$PRB/" -e "s/929992500L/${CENTRO}L/" -e 's/@MME_IP@/127.0.0.2/' -e 's#@ENB_IP@#127.0.0.1#g' \
     config/enb.fix21.conf.tmpl > "$SALIDA/enb.conf"
 # Modo acceso: la referencia (8bb4c94) lee los ganchos de las variables OAI_NB_FAKE_*; desde E4b se leen de
 # la sección NB_IoT_ajustes del .conf. Se pasan las dos cosas: cada versión ignora la que no conoce.

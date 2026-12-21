@@ -50,7 +50,7 @@ Solo trata un tono a 15 kHz, que es lo que programa el MAC. Para lo demás, el e
 
 ## A 1,92 MS/s [Medido]
 
-El receptor acepta también 1920 muestras por subtrama, con la portadora a 457,5 kHz del centro (`nb_ul_muestreo`, [por qué](muestreo-1920.md)). El eNB lo elige según su rejilla, pero aún no se puede usar entero a ese ritmo: falta el NPRACH.
+El receptor acepta también 1920 muestras por subtrama, con la portadora a 457,5 kHz del centro (`nb_ul_muestreo`, [por qué](muestreo-1920.md)). El eNB lo elige según su rejilla. A ese ritmo rechaza `ul_receptor = "heredado"` y `"ambos"`. El banco de subida arranca siempre el eNB a 25 PRB: a 1,92 están probados el receptor y el NPRACH por separado, no la subida a través del eNB entero.
 
 - **A 7,68 MS/s no cambia nada:** 1500 transmisiones simuladas dan los mismos resultados bit a bit que antes, SNR y desfase incluidos.
 - **A 1,92 pierde lo mismo.** `tests/subida-ritmos.txt` pasa cada bloque por los dos ritmos: la misma señal con ruido, filtrada y diezmada como lo haría la radio. En nueve casos se perdieron 7943 bloques a 7,68 y 7940 a 1,92, de 28 800. Falsas alarmas con solo ruido: 4 y 5 de 6000 en ACK, ninguna en 1500 Msg3.

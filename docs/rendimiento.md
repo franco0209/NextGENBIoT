@@ -1,6 +1,198 @@
 # Tiempo real: cuánto tarda el hilo de radio y qué se ha acelerado
 
+## Estabilidad del X300 simulado en WSL2 (21-12-2026)
+
+Con la candidata `ul192`, la radio a 7,68 MS/s y dos cortes de recepción a los 6,5 y 9 s,
+pasó una ejecución completa de `tools/verificar-imagen.sh`. Al repetir en serie el caso
+`desborde` de 22 s con el simulador que registra el retraso, hubo 2, 0 y 21 fallos.
+En las tres pruebas se recuperó la recepción dos veces y las huellas comparadas
+coincidieron bit a bit. El simulador registra solo los primeros 20 fallos por ejecución.
+
+En la tercera prueba hubo retrasos antes del primer corte y unos 618 ms después de
+volver las muestras del segundo. En esta última ráfaga el retraso bajó de 15 448 a
+1051 µs en 17 intervalos de 1 ms.
+
+Con `RADIO=x300 SIN_RITMO=0 PERFIL=1` se alternaron dos controles sin cortes y
+dos ejecuciones con cortes de 26 s cada una. Las cuatro pasaron. En un control de
+120 s **sin cortes** hubo 20 envíos tardíos y los 106 357 bloques comparados
+coincidieron. Durante cinco intervalos consecutivos el retraso creció de 1137 a
+10 587 µs. El hilo acumuló 16 312 µs de CPU en 16 661 µs de reloj, sin cambios
+de contexto registrados ni esperas en nanosleep. El fallo se reproduce sin
+RX OVERFLOW. La contabilidad del invitado no distingue con certeza entre trabajo
+del hilo y pausas de la CPU virtual.
+
+Las líneas `[PERFIL]` de `enb.log` cubren los intervalos entre envíos consecutivos
+del mismo hilo si superan 2 ms o si el envío llega tarde. En µs, `rx` incluye
+`nanosleep`, `pedido` suma las esperas solicitadas y `tx` mide el procesamiento
+simulado del bloque anterior, incluida su huella. El resto del intervalo incluye
+el controlador, el eNB y la propia instrumentación. Un retraso negativo indica
+el margen que quedaba. Los tiempos corresponden a la radio simulada a 7,68 MS/s.
+
+### Qué retrasa los envíos
+
+* **Escritura de huellas.** En el envío 17 026 medimos 14 173 µs entre envíos,
+  14 090 µs en la transmisión simulada anterior, 190 µs de CPU y un cambio
+  voluntario de contexto. La línea 17 025 seguía a 20 480 bytes escritos desde
+  el último vaciado, justo en el límite de un búfer de 4096 bytes. Es un indicio
+  de bloqueo en la escritura. Para comprobar el mecanismo se introdujo en dos
+  copias de prueba una espera de 14 ms antes de escribir cada línea múltiplo
+  de 2000. En 25 s de reposo con cortes a 6,5 y 9 s hubo ocho esperas por copia.
+  Con escritura directa hubo 110 fallos y con la cola, cero. Ambas recuperaron
+  los dos cortes y coincidieron bit a bit con la referencia.
+* **Ejecución irregular en WSL2.** En dos ejecuciones sin cortes, alrededor del
+  segundo 36 del reloj simulado, otro proceso de WSL2 en otra CPU virtual tardó
+  hasta 592 y 714 µs en hacer 25 000 iteraciones aritméticas que normalmente
+  tardaban menos de 100 µs. En el segundo caso un intervalo del eNB de 5303 µs
+  consumió 698 605 instrucciones de usuario frente a una mediana de 679 182.
+  Medimos con perf_event_open en una copia de diagnóstico, descartando los
+  primeros 100 envíos por el coste de abrir los contadores. La ralentización
+  afecta también a trabajo ajeno al eNB. Estas medidas no identifican el
+  componente del anfitrión o del invitado responsable.
+* **Espera de recepción.** Con la cola y sin inyección de fallos, en 65 s hubo
+  12 envíos tardíos cerca del segundo 36 y otros 29 después de una espera de
+  27 149 µs para una petición de 38 µs. El intervalo duró 27 375 µs con 289 µs
+  de CPU. Los 51 323 bloques comparados fueron idénticos.
+
+Con reloj real, el simulador guarda hasta 8192 huellas en una cola y un hilo
+separado las escribe en orden. Si se llena, la prueba registra un fallo. Al
+cerrar se vacía la cola antes de publicar el resultado. En modo acelerado se
+mantiene la escritura directa. No se ha cambiado el plazo de transmisión.
+
 Un solo hilo lee la radio, procesa la subida, planifica, modula la bajada y transmite. Tiene **1 ms por subtrama**. Si se pasa, la siguiente lectura llega tarde y las muestras se acumulan. El envío sale con 4 subtramas de adelanto, así que un retraso de más de unos 3 ms llega tarde al USRP.
+
+### Qué viene de fix21 y qué se reproduce sin radio (21-12-2026)
+
+Se recompiló el eNB importado en `2f1dc0c` (Narrowcast `8bb4c94`, fix21)
+con el CMake y el generador S1AP para Python 3 de E3b, sin `nb_ajustes`.
+Se usaron el controlador de `ul192`, UHD 4.10, X300 simulado a ritmo real,
+CPU 12–15, reposo y sin cortes. No se probó OAI sin los parches de Narrowcast
+ni el USRP físico. El detector por correlación de fix21 lo añadió Narrowcast.
+
+En copias de diagnóstico se contaron las instrucciones de usuario entre
+envíos. Se excluyeron los 100 primeros envíos por la apertura de los contadores.
+Una ráfaga es una serie de envíos tardíos consecutivos. En esta configuración
+la ventana NPRACH empieza en la subtrama 8 y se procesa cinco subtramas después,
+de modo que afecta al envío 14 y luego cada 320 envíos (numeración desde 1).
+
+| eNB | Envíos tardíos tras el arranque | Ráfagas | Ráfagas que empiezan en NPRACH |
+|---|---:|---:|---:|
+| fix21, 78 s | 177 | 13 | 10 |
+| Actual, 78 s | 12 | 2 | 0 |
+| fix21 con solo el detector de `c950c96`, 55 s | 176 | 4 | 0 |
+| fix21, 55 s | 45 | 14 | 12 |
+
+En las dos pruebas de 55 s, la mediana de instrucciones por intervalo
+con NPRACH pasó de 14 144 274 a 2 746 309 al sustituir solo
+`nprach_NB_IoT.c`. La mediana entre envíos bajó de 2613 a 1240 µs.
+Las 143 ventanas medidas con el detector optimizado llegaron a tiempo
+y coincidieron los 40 768 bloques comunes de la comparación desde la
+muestra 38 400 000. Las cuatro ráfagas restantes incluyen una espera de
+73 995 µs para una petición de 35 µs. Por eso contar solo bloques tardíos
+confunde el número de incidentes con la duración de cada uno.
+
+En dos pruebas adicionales de 69 s del eNB actual se midió la escritura
+de cada registro de `trace_nb`. Ninguna superó 200 µs. Tras los primeros
+100 envíos hubo tres ráfagas con el archivo en el sistema de archivos
+del contenedor y dos con `/tmp` en tmpfs. En la primera prueba se pidieron
+41 µs de espera en recepción y transcurrieron 6873 µs en una sola espera.
+Los 55 368 bloques comunes coincidieron. Estas pruebas no identifican
+el origen de todas las pausas ni demuestran una tasa de fallos en campo.
+
+### Control del reloj sin eNB
+
+`tools/radio-falsa/plazos.c` pide al reloj monotónico una activación cada
+milisegundo y mide la demora antes de procesar nada. El margen de 2993,49 µs
+corresponde a la configuración de 7,68 MS/s y adelanto de 4 subtramas, menos
+la recepción del bloque y 50 muestras de avance. Devuelve 0 si cumple todos
+los plazos, 1 si pierde alguno y 2 ante un error. No usa UHD ni simula la
+carga de trabajo. Una pasada limpia no garantiza que el eNB cumpla el plazo.
+
+```sh
+gcc -std=c11 -Wall -Wextra -Werror -O2 tools/radio-falsa/plazos.c -o /tmp/plazos
+taskset -c 12-15 /tmp/plazos 65
+docker run --rm --network none --cpuset-cpus 12-15 --cap-add SYS_NICE \
+  -v /tmp/plazos:/plazos:ro --entrypoint chrt nextgenbiot/ejecucion:ul192 -f 99 /plazos 65
+```
+
+Resultados en WSL2, una ejecución de cada variante sin eNB en marcha:
+
+| Control en CPU 12–15 | Plazos | Tardíos | Ráfagas | Demora máxima |
+|---|---:|---:|---:|---:|
+| Proceso normal de WSL2 | 65 000 | 0 | 0 | 866 µs |
+| Contenedor de ejecución, FIFO 99 | 65 000 | 657 | 5 | 220 799 µs |
+
+Se verificaron la afinidad efectiva y la clase FIFO 99 con el proceso en
+marcha. Una pausa larga puede consumir muchos plazos consecutivos. El control
+solo necesita el reloj de Linux para perderlos. Las pruebas fueron sucesivas
+y cambiaron tanto el contenedor como la política de planificación. No permiten
+atribuir las pausas a Docker, FIFO, WSL2 ni Windows por separado.
+
+Para separar esos factores se ejecutaron los cuatro controles a la vez
+en cuatro rondas de 32 s sin eNB. Cada proceso se fijó a una CPU lógica
+distinta de 12 a 15 y se rotó una posición por ronda. La copia de diagnóstico
+guardó en memoria el intervalo del primer despertar tardío de cada ráfaga.
+
+| Entorno | Política | Tardíos de 128 000 | Ráfagas | Demora máxima |
+|---|---|---:|---:|---:|
+| WSL2 | Normal | 2 | 1 | 4219 µs |
+| WSL2 | FIFO 99 | 0 | 0 | 1114 µs |
+| Docker en WSL2 | Normal | 2 | 2 | 3712 µs |
+| Docker en WSL2 | FIFO 99 | 0 | 0 | 748 µs |
+
+Las tres ráfagas ocurrieron en rondas distintas. Basta un proceso de WSL2
+fuera del contenedor para observar una demora superior al margen. Los ceros
+de FIFO 99 en estas rondas no garantizan el plazo en otras ejecuciones.
+
+### Cruce con el eNB en reposo
+
+En 125 s de ejecución de `ul192` sin cortes, con X300 simulado a ritmo real,
+CPU 12–15 y perfil activo, hubo 8 envíos tardíos de 116 333. El primero
+(221 µs de retraso) quedó fuera del perfil de intervalos. Otros cinco fueron
+consecutivos cerca de 17,958 s y dos cerca de 36,471 s, con un envío puntual
+entre ambos. No hubo más hasta el final. Los 111 337 bloques comunes con
+O8 desde la muestra 38 400 000 coincidieron bit a bit.
+
+Se registró el desfase del reloj simulado con CLOCK_MONOTONIC al ajustar
+la hora de la radio. Tres procesos normales de WSL2 en CPU 2, 6 y 10
+midieron despertares durante 145 s. El intervalo de 7,737 ms que inició
+la ráfaga de cinco envíos se solapó unos 0,96 ms con un despertar tardío
+en CPU 2. Ninguno de los dos retrasos cerca de 36,471 s coincidió con un
+despertar fuera de margen en esos controles. No se demuestra una pausa
+global ni una causa común para todos los retrasos.
+
+Conviene conservar la detección de envíos tardíos y repetir en Linux nativo
+con la configuración de campo antes de modificar la planificación del eNB.
+La igualdad de las muestras no garantiza su entrega a tiempo al USRP.
+
+### Envíos tardíos antes y después de 1,92 MS/s
+
+Con la imagen construida desde cero que integra 1,92 MS/s, `verificar-imagen.sh`
+terminó con error en `desborde` a 7,68 MS/s: 2 envíos tardíos (337 y 1055 µs),
+antes del primer corte. La bajada fue idéntica y se recuperaron los dos cortes.
+La imagen anterior no tuvo ninguno en una pasada. Para saber si era una
+regresión se ejecutó el mismo caso con cuatro eNB a la vez, dos por imagen y cada
+uno en cuatro CPU propias, en dos rondas con las CPU intercambiadas y `PERFIL=1`.
+
+| Imagen | Pasadas | Con envíos tardíos | Ráfagas | Envíos tardíos |
+|---|---:|---:|---:|---:|
+| Con 1,92 MS/s | 4 | 1 | 1 | 1 |
+| Anterior | 4 | 1 | 1 | 3 |
+
+Las ocho bajadas fueron idénticas a O8 y todas se recuperaron de los dos cortes.
+Ningún envío tardío siguió a una ventana NPRACH, que es lo que cambió. Un
+intervalo de más de 2 ms sí: el de la primera ventana tras arrancar, con la imagen
+nueva (2420 µs, con 1409 µs de margen). Esa primera ventana cuesta más que las
+siguientes con las dos imágenes: 1005 y 1033 µs de CPU con la nueva y 998 y
+1047 µs con la anterior, en modo acelerado. Cuatro de los intervalos largos tuvieron más de 1,5 ms fuera de la recepción y el envío
+simulados, tres con la imagen nueva y uno con la anterior.
+
+El trabajo por subtrama no lo explica. En modo acelerado, también emparejadas,
+la CPU media fue de 90 y 82 µs con la nueva y de 88 y 82 µs con la anterior, y
+el máximo de unas 99 000 subtramas de cada una, 1012 y 1002 µs. En la subtrama del NPRACH la
+mediana fue de 365 y 335 µs frente a 324 y 323 µs. La CPU de `[PERFIL]` no
+distingue trabajo de pausas: en un intervalo marcó 3138 µs con el hilo dormido
+3233 de 3372 µs. **No se ve una regresión, pero con cuatro pasadas no se
+descarta una diferencia pequeña.** Queda repetirlo en Linux nativo.
 
 ## Cómo se mide
 

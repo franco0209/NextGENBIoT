@@ -43,22 +43,22 @@ static double ruido_gauss(void) { cursor = (cursor + 1) & (RESERVA - 1); return 
 static int16_t sat(double x) { return (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : lrint(x)); }
 
 /* Ruido gaussiano y, si n0 >= 0, un preámbulo de formato 0 (4 grupos, CP 2048/4, símbolos de 2048 muestras a 7,68 MHz) */
-static void generar(double ruido, double amplitud, int n0, int sc_offset, int inicio, double cfo, int retardo)
+static void generar(int tti, double ruido, double amplitud, int n0, int sc_offset, int inicio, double cfo, int retardo)
 {
   int16_t *iq = (int16_t *)trama;
   int i, g;
   cursor = azar() & (RESERVA - 1);
-  for (i = 0; i < 2 * TOTAL; i++) iq[i] = sat(ruido * ruido_gauss());
+  for (i = 0; i < 20 * tti; i++) iq[i] = sat(ruido * ruido_gauss());
   if (n0 < 0) return;
   const int base = (n0 / 12) * 12, a0 = n0 % 12, a1 = a0 ^ 1, a2 = a1 < 6 ? a1 + 6 : a1 - 6, a3 = a2 ^ 1;
   const int salto[4] = { a0, a1, a2, a3 };
   const double fase = 2 * M_PI * uniforme();
   for (g = 0; g < 4; g++) {
     const int sc = (sc_offset + base + salto[g]) % 48;
-    const double f = 1807.5e3 + (sc - 24 + 0.5) * 3750 + cfo;
-    for (i = 0; i < 336 * 32; i++) {
-      const long t = retardo + (long)g * 336 * 32 + i, n = (inicio + t) % TOTAL;
-      const double ph = fase + 2 * M_PI * f * t / 7.68e6;
+    const double f = (tti == 1920 ? 457.5e3 : 1807.5e3) + (sc - 24 + 0.5) * 3750 + cfo;
+    for (i = 0; i < (336 * tti / 240); i++) {
+      const long t = retardo + (long)g * (336 * tti / 240) + i, n = (inicio + t) % (10 * tti);
+      const double ph = fase + 2 * M_PI * f * t / (tti * 1000.0);
       iq[2 * n]     = sat(iq[2 * n] + amplitud * cos(ph));
       iq[2 * n + 1] = sat(iq[2 * n + 1] + amplitud * sin(ph));
     }
@@ -71,6 +71,29 @@ static double mediana(double *v, int n) { qsort(v, n, sizeof *v, cmp); return v[
 
 #define CASOS 480
 static double t_ref[CASOS], t_act[CASOS];
+
+static void probar_tasas(void)
+{
+  int32_t *antena[1] = { trama }, **celda[1] = { antena };
+  PHY_VARS_eNB eNB = { { 0 }, { celda } };
+  nbiot_nprach_period_ms = 40;
+  nbiot_nprach_num_sc = 48;
+  nbiot_nprach_sc_offset = 0;
+  for (int caso = 0; caso < 480; caso++) {
+    const int ini = caso % 10, fin = (ini + 5) % 10240;
+    const int n0 = caso < 240 ? caso % 48 : -1;
+    nbiot_nprach_start_ms = ini;
+    for (int tti = 1920; tti <= 7680; tti *= 4) {
+      uint16_t r = 0, p = 99, a = 99;
+      eNB.frame_parms.samples_per_tti = tti;
+      generar(tti, 40, 20, n0, 0, ini * tti, (caso % 5 - 2) * 90, (caso % 100) * (tti / 1920));
+      int d = process_nprach_NB_IoT(&eNB, fin / 10, fin % 10, &r, &p, &a);
+      assert(d == (n0 >= 0));
+      if (d) assert(p == n0 && r == 1 && a == 0);
+    }
+  }
+  puts("NPRACH a 1,92 y 7,68 MS/s: por tasa 240 aciertos y 0 falsas alarmas en 240 ventanas de ruido");
+}
 
 static void probar_nprach(void)
 {
@@ -89,7 +112,7 @@ static void probar_nprach(void)
     uint32_t d1, d2;
     nbiot_nprach_period_ms = 40; nbiot_nprach_start_ms = ini % 40;
     nbiot_nprach_num_sc = num_sc; nbiot_nprach_sc_offset = offset;
-    generar(ruidos[tipo], amplitudes[tipo], n0, offset, (ini % 10) * 7680, (uniforme() - .5) * 400, azar() % 400);
+    generar(7680, ruidos[tipo], amplitudes[tipo], n0, offset, (ini % 10) * 7680, (uniforme() - .5) * 400, azar() % 400);
     if (caso == 1) memset(trama, 0, sizeof trama);
     t0 = ahora();
     d1 = ref_process_nprach(&eNB, fin / 10, fin % 10, r1, p1, a1);
@@ -184,6 +207,7 @@ int main(void)
 #ifndef SOLO_REDEMOD
   probar_rotaciones();
   probar_nprach();
+  probar_tasas();
   probar_escala();
 #endif
   probar_redemod();

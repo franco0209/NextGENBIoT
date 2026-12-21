@@ -19,6 +19,30 @@ CABECERAS = os.path.join(RAIZ, "enb", "targets", "ARCH", "COMMON")
 
 sys.path.insert(0, os.path.join(RAIZ, "tools"))
 from verificar_subida import verificar
+from comparar_tasas import comparar
+
+
+class ComparacionTasas(unittest.TestCase):
+    def test_tono_y_errores(self):
+        import numpy as np
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ref, nueva = Path(tmp) / "25", Path(tmp) / "6"
+            for ruta, fft, tono in ((ref, 512, 115), (nueva, 128, 25)):
+                ruta.mkdir()
+                n = 15 * fft
+                (ruta / "iq.idx").write_text(f"0 {n}\n")
+                x = 1000 * np.exp(2j * np.pi * tono * np.arange(n) / fft)
+                iq = np.rint(np.column_stack((x.real, x.imag))).astype("<i2")
+                iq.tofile(ruta / "iq.raw")
+            self.assertTrue(comparar(ref, nueva))
+            for error in (2 * iq, -iq):
+                error.tofile(nueva / "iq.raw")
+                self.assertFalse(comparar(ref, nueva))
+            (nueva / "iq.idx").write_text("1920 1920\n")
+            with self.assertRaises(ValueError):
+                comparar(ref, nueva)
 
 
 class PruebaSubida(unittest.TestCase):

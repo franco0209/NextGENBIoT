@@ -38,7 +38,7 @@
 | **E6a** | Tiempo real y memoria: medir el hilo de radio y quitar lo que lo bloquea, sin cambiar ni un bit de lo que calcula | DL bit a bit y, para la subida, `tests/narrowcast/exactitud.py` (mismas salidas que la versión de campo) | **Hecho** (20-12-2026): a frecuencia alta, la CPU por subtrama no pasa de 0,5 ms (antes, 1,4–1,8 ms en cada ventana NPRACH) y la media baja de 134 a 74 µs ([rendimiento](rendimiento.md)). Corregida una **fuga de 14 GB por hora** y varias lecturas sin inicializar ([O9–O11](correcciones.md)). **Falta el campo** |
 | **E6b** | Receptor NPUSCH nuevo en C++20 y módem simulado para medirlo | Menos bloques perdidos que el heredado en todos los canales simulados | **Hecho** (20-12-2026): entre 4 y 12 dB mejor, combina retransmisiones ([subida](subida.md)). Opción `ul_receptor` para volver al anterior. **Falta el campo** |
 | **E6c** | Que el eNB siga tras un RX OVERFLOW, causa de 9 de las 23 caídas del 16-12 | X300 simulado con desbordamientos; bajada idéntica | **Hecho** (20-12-2026): hueco de 50 ms en la subida y la bajada no se corta ([radio](radio.md)). **Falta el campo** |
-| **E6** | Mejoras de radio. Primero, muestreo a **1,92 MS/s** en standalone: 4 veces menos tráfico con el X300, contra la causa número 1 de fallos (RX OVERFLOW). Después, robustez del NPUSCH (con el oráculo UL), avance temporal y RNTI dinámico | UL, pila y **campo** | Pendiente |
+| **E6** | Mejoras de radio. Primero, muestreo a **1,92 MS/s** en standalone: 4 veces menos tráfico con el X300, contra la causa número 1 de fallos (RX OVERFLOW). Después, robustez del NPUSCH (con el oráculo UL), avance temporal y RNTI dinámico | UL, pila y **campo** | **1,92 MS/s hecho en simulación** (21-12-2026), con 7,68 por defecto ([detalle](muestreo-1920.md)). **Falta el campo.** Lo demás, pendiente |
 | **E7** | Perfil `4g-nbiot-x310` para Lain5G con las imágenes del eNB y del fork de Open5GS (misma base v2.7.5 `7dfd9a3`) | Pila y campo | Pendiente |
 | **E8** | Reescritura por módulos en C++ moderno, de uno en uno, solo donde exista un oráculo: generadores DL, lector de configuración, capa de radio | El oráculo del módulo | **Bajada hecha** (20-12-2026): `nb/phy/dl`, idéntica bit a bit a OAI en todas las celdas salvo O15, y al oráculo en reposo, acceso y X300 simulado ([abajo](#bajada-propia-nbphydl-hecha-empezar-por-aquí)). Faltan el lector de configuración y la capa de radio |
 
@@ -82,7 +82,7 @@ Es la primera pieza de OAI sustituida entera por código propio. Está escrita d
 Para seguir:
 
 1. Sesión de campo: O16–O23 están corregidos y comprobados solo sin radio. Conviene probar la versión nueva con el SIM7000G más de 18 minutos y conectar un módem pasado ese tiempo (O23).
-2. Muestrear a 1,92 MS/s en standalone (E6). [Estudio hecho](muestreo-1920.md): la bajada ya sale bien a ese ritmo y el receptor de subida lo admite; faltan el NPRACH y el controlador.
+2. Probar en campo los 1,92 MS/s en standalone (E6), después de la sesión a 7,68. [Integrado y comprobado sin radio](muestreo-1920.md) sobre una construcción desde cero (21-12-2026). Antes conviene una prueba simulada con señal de subida a través del eNB entero: el banco de subida solo lo arranca a 25 PRB.
 3. **Disco:** en la PC original quedaban unos 115 MB libres el 20-12, y `candidata.sh` pide 2,5 GB. En la PC con WSL hay sitio.
 4. **Mientras no haya disco**, `tools/candidata-memoria.sh BASE SALIDA NOMBRE` compila con `/opt/oai` en memoria, ejecuta todas las pruebas y hace una imagen de ejecución de unos 10 MB. Como BASE sirve `nextgenbiot/candidata:dl2`, la última configurada con el `CMakeLists.txt` actual. La regresión se ejecuta desde una carpeta en `/tmp` con enlaces a `tools`, `tests`, `config`, `nb` y las capturas `o8-22-*`. El banco de subida ejecuta el `lte-softmodem` de la imagen de herramientas: para probar el binario nuevo hace falta una con él (como `candidata:dl3h`).
 5. `lte-enb.c` conserva la ruta de dos hilos (`proc_rxtx[1]`). Si se usa, dos hilos llamarían a la vez a `nb_dl_subtrama`, igual que antes a la máquina de estados de OAI. El campo usa un hilo.
@@ -112,17 +112,17 @@ Para seguir:
 3. Pasar asn1c y los paquetes de `docker/e3a/Dockerfile` a una imagen propia: hoy se descargan en cada construcción desde cero.
 4. El RRC de LTE que queda (seguridad, reconfiguración) comparte funciones con CP-CIoT: sale con el RRC nuevo, no a trozos.
 
-Después: 1,92 MS/s y MAC/RRC/S1AP nuevos (la bajada nueva ya está, arriba).
+Después: MAC/RRC/S1AP nuevos (la bajada nueva y 1,92 MS/s ya están, arriba).
 
 ### Lo anterior
 
 - Hecho y verificado sin radio: E0, E1, E2, E3 (imagen liviana con UHD 4.10), E4, E6a, E6b y E6c.
 - Ciclo de trabajo: `tools/candidata.sh NOMBRE` (rápido) y `DESDE_CERO=1 tools/candidata.sh NOMBRE` antes de dar algo por bueno.
-- **Qué puede seguir sin el laboratorio:** 1,92 MS/s (primer punto de E6) en la radio falsa; pasar valgrind a más escenarios; continuar retirando código LTE y de UE sin uso. Ya se retiraron el codificador DLSCH y el decodificador ULSCH de LTE. El acceso simulado ocupa 326 MiB ([mediciones](rendimiento.md)).
+- **Qué puede seguir sin el laboratorio:** el banco de subida con el eNB a 1,92 MS/s; pasar valgrind a más escenarios; continuar retirando código LTE y de UE sin uso. Ya se retiraron el codificador DLSCH y el decodificador ULSCH de LTE. El acceso simulado ocupa 326 MiB ([mediciones](rendimiento.md)).
 - **Qué necesita el laboratorio:**
   - Una sesión de campo con la versión actual: valida O8 (el relleno del SIB1 cambia), el controlador con UHD 4.10, la subida nueva (`ul_receptor = "ambos"`) y E6c.
 - **Del laboratorio no se puede traer nada** (20-12-2026): ni la imagen de campo ni las grabaciones del 16-12. El oráculo UL tiene que ser sintético: un generador de NPRACH y NPUSCH escrito desde la especificación, con canal simulado (ruido, desfase de frecuencia, retardo). Se da por bueno si lo decodifica el receptor actual, que ya descifró al SIM7000G real.
-- **Siguiente:** 1,92 MS/s, ahora que la bajada es propia ([arriba](#bajada-propia-nbphydl-hecha-empezar-por-aquí)).
+- **Siguiente:** la sesión de campo ([arriba](#bajada-propia-nbphydl-hecha-empezar-por-aquí)): primero a 7,68 MS/s y después a 1,92.
 - **La arquitectura sigue siendo la de OAI.** Medido con callgrind en un acceso completo simulado: se ejecutan 140 de los 460 archivos .c propios que se enlazan y cerca del 10 % del código máquina. De `openair3/NAS` (69 000 líneas) no se ejecuta ni una función. El acceso simulado no lleva tráfico NAS ni datos, así que parte de RLC, PDCP y S1AP sí hace falta aunque no aparezca.
 - Corregidos los límites del planificador de acceso y el tratamiento de direcciones SCTP ([O13 y O14](correcciones.md)). Siguen pendientes cuatro avisos de alineación en el despacho de mensajes ITTI de SCTP.
 - Revisión de tipos en `rrc_eNB.c` (revisados el 20-12-2026):

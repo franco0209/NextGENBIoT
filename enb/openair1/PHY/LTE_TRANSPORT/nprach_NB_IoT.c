@@ -64,37 +64,40 @@ static double nprach_taps[NPRACH_TAPS];
 static double nprach_mix_re[1024 + NPRACH_DEC], nprach_mix_im[1024 + NPRACH_DEC];
 static double nprach_rot_re[128], nprach_rot_im[128];
 
-static void nprach_tablas(void)
+static void nprach_tablas(int reducido)
 {
-  static int ready = 0;
+  static int anterior = -1;
+  const int taps = 8 * (reducido ? 8 : NPRACH_DEC) + 1;
+  const double tasa = reducido ? 1.92e6 : 7.68e6;
+  /* 457,5 kHz = 244/1024 de 1,92 MHz. El periodo real es 256 muestras. */
+  const int paso = reducido ? 244 : 241;
   double sum = 0;
   int i;
 
-  if (ready) return;
+  if (anterior == reducido) return;
 
-  for (i = 0; i < NPRACH_TAPS; i++) {               /* windowed sinc, 110 kHz */
-    const double x = i - (NPRACH_TAPS - 1) / 2, w = 0.54 - 0.46 * cos(2 * M_PI * i / (NPRACH_TAPS - 1));
-    const double f = 2 * 110e3 / 7.68e6;
+  for (i = 0; i < taps; i++) {               /* windowed sinc, 110 kHz */
+    const double x = i - (taps - 1) / 2, w = 0.54 - 0.46 * cos(2 * M_PI * i / (taps - 1));
+    const double f = 2 * 110e3 / tasa;
     nprach_taps[i] = w * (x == 0 ? f : sin(M_PI * f * x) / (M_PI * x));
     sum += nprach_taps[i];
   }
 
-  for (i = 0; i < NPRACH_TAPS; i++) nprach_taps[i] /= sum;
+  for (i = 0; i < taps; i++) nprach_taps[i] /= sum;
 
   for (i = 0; i < 1024 + NPRACH_DEC; i++) {
-    const int m = (i * 241) % 1024;
+    const int m = (i * paso) % 1024;
     nprach_mix_re[i] = cos(2 * M_PI * m / 1024);
     nprach_mix_im[i] = -sin(2 * M_PI * m / 1024);
   }
 
   for (i = 0; i < 128; i++) { nprach_rot_re[i] = cos(2 * M_PI * i / 128); nprach_rot_im[i] = -sin(2 * M_PI * i / 128); }
 
-  ready = 1;
+  anterior = reducido;
 }
 
-/* Portadora NB-IoT de subida a 240 kHz: y[k] centrada en la muestra inicio + 32 k. rx es circular, de total muestras;
- * total es múltiplo de 1024, así que la fase de la mezcla no salta al dar la vuelta. */
-static void nprach_diezmar(const int16_t *rx, int total, long inicio, double *y_re, double *y_im)
+/* El búfer circular abarca un número entero de periodos de mezcla a ambas tasas. */
+static inline __attribute__((always_inline)) void nprach_filtrar(int dec, const int16_t *rx, int total, long inicio, double *y_re, double *y_im)
 {
   static double f_re[NPRACH_DEC][NPRACH_FILAS] __attribute__((aligned(32)));
   static double f_im[NPRACH_DEC][NPRACH_FILAS] __attribute__((aligned(32)));
@@ -102,19 +105,19 @@ static void nprach_diezmar(const int16_t *rx, int total, long inicio, double *y_
   int k0, k, i, r, v;
 
   for (k0 = 0; k0 < NPRACH_LEN; k0 += NPRACH_BLOQUE) {
-    long n = (inicio + (long)k0 * NPRACH_DEC - (NPRACH_TAPS - 1) / 2 + total) % total;
+    long n = (inicio + (long)k0 * dec - 4 * dec + total) % total;
 
-    for (k = 0; k < NPRACH_FILAS; k++) {            /* 32 muestras seguidas, mezcladas a banda base */
+    for (k = 0; k < NPRACH_FILAS; k++) {            /* dec muestras seguidas, mezcladas a banda base */
       const double *mix_re = &nprach_mix_re[n % 1024], *mix_im = &nprach_mix_im[n % 1024];
       int16_t iq[2 * NPRACH_DEC];
 
-      for (r = 0; r < NPRACH_DEC; r++) {
+      for (r = 0; r < dec; r++) {
         iq[2 * r]     = rx[2 * n];
         iq[2 * r + 1] = rx[2 * n + 1];
         if (++n == total) n = 0;
       }
 
-      for (r = 0; r < NPRACH_DEC; r += 4) {
+      for (r = 0; r < dec; r += 4) {
         double re[4] __attribute__((aligned(32))), im[4] __attribute__((aligned(32)));
         const __m256i ab = _mm256_permutevar8x32_epi32(
                              _mm256_cvtepi16_epi32(_mm_loadu_si128((const __m128i *)&iq[2 * r])), separar);
@@ -128,14 +131,14 @@ static void nprach_diezmar(const int16_t *rx, int total, long inicio, double *y_
       }
     }
 
-    for (k = 0; k < NPRACH_BLOQUE; k += 16) {       /* 16 salidas a la vez; cada una suma sus 257 términos en orden */
+    for (k = 0; k < NPRACH_BLOQUE; k += 16) {       /* 16 salidas a la vez; cada una suma sus términos en orden */
       __m256d re[4], im[4];
 
       for (v = 0; v < 4; v++) re[v] = im[v] = _mm256_setzero_pd();
 
-      for (i = 0; i < NPRACH_TAPS; i++) {
+      for (i = 0; i < (8 * dec + 1); i++) {
         const __m256d t = _mm256_broadcast_sd(&nprach_taps[i]);
-        const double *pr = &f_re[i % NPRACH_DEC][k + i / NPRACH_DEC], *pi = &f_im[i % NPRACH_DEC][k + i / NPRACH_DEC];
+        const double *pr = &f_re[i % dec][k + i / dec], *pi = &f_im[i % dec][k + i / dec];
         re[0] = _mm256_add_pd(re[0], _mm256_mul_pd(t, _mm256_loadu_pd(pr)));
         re[1] = _mm256_add_pd(re[1], _mm256_mul_pd(t, _mm256_loadu_pd(pr + 4)));
         re[2] = _mm256_add_pd(re[2], _mm256_mul_pd(t, _mm256_loadu_pd(pr + 8)));
@@ -152,6 +155,14 @@ static void nprach_diezmar(const int16_t *rx, int total, long inicio, double *y_
       }
     }
   }
+}
+
+static void nprach_diezmar(const int16_t *rx, int total, long inicio, double *yr, double *yi)
+{
+  /* Ambas tasas conservan ocho periodos de salida de filtro y 240 kHz de salida.
+   * Las llamadas con factor constante evitan divisiones en el bucle de AVX. */
+  if (total == 19200) nprach_filtrar(8, rx, total, inicio, yr, yi);
+  else nprach_filtrar(NPRACH_DEC, rx, total, inicio, yr, yi);
 }
 
 /* Energía de cada grupo del preámbulo en las 48 subportadoras de 3,75 kHz */
@@ -247,10 +258,10 @@ uint32_t process_nprach_NB_IoT(PHY_VARS_eNB *eNB, int frame, uint8_t subframe, u
   const int start = (frame * 10 + subframe + 10240 - 5) % 10240;      /* the preamble lasts 5.6 ms */
   int n0;
 
-  if (tti != 7680 || start % nbiot_nprach_period_ms != nbiot_nprach_start_ms % nbiot_nprach_period_ms)
+  if ((tti != 7680 && tti != 1920) || start % nbiot_nprach_period_ms != nbiot_nprach_start_ms % nbiot_nprach_period_ms)
     return 0;
 
-  nprach_tablas();
+  nprach_tablas(tti == 1920);
   nprach_diezmar((const int16_t *)&eNB->common_vars.rxdata[0][0][0], 10 * tti, (long)(start % 10) * tti, y_re, y_im);
   nprach_energias(y_re, y_im, p);
   n0 = nprach_decidir(p, nbiot_nprach_sc_offset, nbiot_nprach_num_sc, &best, &median);

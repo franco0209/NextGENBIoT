@@ -570,7 +570,7 @@ extern "C" {
                 break;
             case 1920000:
                 //openair0_cfg[0].samples_per_packet    = 2048;
-                openair0_cfg[0].tx_sample_advance     = 50;
+                openair0_cfg[0].tx_sample_advance     = 13;  // 50 / 4, redondeado
                 openair0_cfg[0].tx_bw                 = 1.25e6;
                 openair0_cfg[0].rx_bw                 = 1.25e6;
                 break;
@@ -695,7 +695,7 @@ extern "C" {
 	int max=s->usrp->get_rx_stream(stream_args_rx)->get_max_num_samps();
         samples/=10000;
 	LOG_I(PHY,"RF board max packet size %u, size for 100µs jitter %d \n", max, samples);
-	if ( samples < max )
+	if (openair0_cfg[0].sample_rate != 1920000 && samples < max)
 	  stream_args_rx.args["spp"] = str(boost::format("%d") % samples );
 	LOG_I(PHY,"rx_max_num_samps %zu\n",
 	      s->usrp->get_rx_stream(stream_args_rx)->get_max_num_samps());
@@ -759,6 +759,8 @@ extern "C" {
             s->tx_forward_nsamps = 90;
         if(is_equal(s->sample_rate, (double)7.68e6))
             s->tx_forward_nsamps = 50;
+        if(is_equal(s->sample_rate, (double)1.92e6))
+            s->tx_forward_nsamps = openair0_cfg[0].tx_sample_advance;
         return 0;
     }
 }

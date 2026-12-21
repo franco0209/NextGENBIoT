@@ -1,5 +1,7 @@
 # Configuración NB-IoT del eNB
 
+Para 6 PRB, consultar [configuración y compensación de potencia a 1,92 MS/s](muestreo-1920.md#configuración). La plantilla sigue en 25 PRB por defecto al generarla con el oráculo.
+
 Desde E4, los ajustes que el fork activaba con variables `OAI_NB_*` se leen del `.conf` del eNB, en una sección opcional `NB_IoT_ajustes`. **Sin esa sección, el eNB usa la configuración probada al aire el 16-12-2026** con el SIM7000G ([referencia](referencia-campo.md)), con una excepción: el receptor de subida es el nuevo, aún sin validar en campo. `ul_receptor = "heredado"` vuelve al de entonces. Las variables de entorno ya no se leen.
 
 El eNB valida la sección al arrancar. Una clave desconocida, un tipo equivocado o un valor fuera de rango lo detienen con un mensaje: así una errata no pasa desapercibida. También escribe una línea con los ajustes vigentes:
@@ -18,7 +20,7 @@ El eNB valida la sección al arrancar. Una clave desconocida, un tipo equivocado
 | `tx_escala` | entero 0–5 | `2` | Escala digital antes de la IFFT, +6 dB por paso | `OAI_NB_TX_SHIFT` |
 | `tx_adelanto_4` | booleano | `true` | Adelanto de transmisión de 4 subtramas (FDD, un hilo) | `OAI_NB_TX4` |
 | `ul_receptor` | texto | `"nuevo"` | Receptor NPUSCH: `"nuevo"` ([subida](subida.md)), `"heredado"` (el de campo del 16-12) o `"ambos"` (ejecuta los dos, entrega el bloque que consiga cualquiera y lleva la cuenta en el registro) | — |
-| `ul_msg3_1807` | booleano | `true` | Redemodular el Msg3 a +1807,5 kHz (25 PRB) | `OAI_NB_UL_1807` |
+| `ul_msg3_1807` | booleano | `true` | Mezcla a +1807,5 kHz (25 PRB) o +457,5 kHz (6 PRB, obligatorio) | `OAI_NB_UL_1807` |
 | `ul_cfo_hz` | número | `0` | Corrección de frecuencia de subida, en Hz | `OAI_NB_UL_CFO` |
 | `ul_turbo2` | booleano | `true` | Segundo decodificador turbo para bloques cortos | `OAI_NB_TURBO2` |
 | `uss_g8` | booleano | `true` | Espacio de búsqueda USS con G = 8 | `OAI_NB_USS_G8` |

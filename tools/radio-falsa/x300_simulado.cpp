@@ -26,12 +26,42 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <thread>
+#include <chrono>
 #include <vector>
 #include <time.h>
+#include <sys/resource.h>
 
 namespace {
 
-constexpr int AVANCE_TX = 50;       /* tx_sample_advance del controlador a 7,68 MS/s */
+// PERFIL=1: intervalos entre envíos del mismo hilo, en microsegundos.
+struct perfil_tx {
+  bool activo = getenv("NB_CAPTURA_PERFIL") && !strcmp(getenv("NB_CAPTURA_PERFIL"), "1");
+  double anterior = 0, dormido = 0, pedido = 0;
+  double rx = 0, tx = 0;
+  int64_t cpu = 0;
+  rusage uso{};
+  void medir(double ahora, double retraso, int64_t muestra) {
+    timespec t{};
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+    const int64_t total = int64_t(t.tv_sec) * 1000000 + t.tv_nsec / 1000;
+    rusage u{};
+    getrusage(RUSAGE_THREAD, &u);
+    if (anterior && (ahora - anterior > .002 || retraso > 0))
+      fprintf(stderr, "[PERFIL] mono=%.6f muestra=%" PRId64 " intervalo=%.0f cpu=%" PRId64
+              " nanosleep=%.0f pedido=%.0f voluntarios=%ld involuntarios=%ld retraso=%.0f rx=%.0f tx=%.0f\n",
+              ahora, muestra, (ahora-anterior)*1e6, total-cpu, dormido*1e6, pedido*1e6,
+              u.ru_nvcsw-uso.ru_nvcsw, u.ru_nivcsw-uso.ru_nivcsw, retraso*1e6, rx*1e6, tx*1e6);
+    anterior = ahora;
+    cpu = total;
+    uso = u;
+    dormido = pedido = 0;
+    rx = tx = 0;
+  }
+};
+thread_local perfil_tx perfil;
+
+
 constexpr int PAQUETE = 364;        /* sc16 en una trama de 1500 bytes */
 
 int64_t env(const char *n, int64_t d) { const char *v = getenv(n); return v && *v ? strtoll(v, nullptr, 10) : d; }
@@ -62,6 +92,53 @@ struct estado {
 };
 estado E;
 
+// Un único productor (send) y un consumidor. Con reloj real, ni fprintf ni
+// fflush deben bloquear al hilo de radio cuando el disco tarda en responder.
+struct huella_tx {
+  int64_t muestra;
+  size_t n;
+  uint64_t hash;
+  void escribir() const {
+    fprintf(E.huellas, "%" PRId64 " %zu %016" PRIx64 "\n", muestra, n, hash);
+  }
+};
+struct cola_huellas {
+  static constexpr size_t capacidad = 8192;
+  huella_tx datos[capacidad]{};
+  std::atomic<size_t> entrada{0}, salida{0};
+  std::atomic<bool> fin{false};
+  std::thread escritor;
+  void guardar(huella_tx h) {
+    const size_t i = entrada.load(std::memory_order_relaxed);
+    if (i - salida.load(std::memory_order_acquire) >= capacidad) {
+      E.fallo("cola de huellas llena", h.muestra, capacidad);
+      return;
+    }
+    datos[i % capacidad] = h;
+    entrada.store(i + 1, std::memory_order_release);
+  }
+  void escribir() {
+    size_t i = 0;
+    for (;;) {
+      const bool terminar = fin.load();
+      const size_t limite = entrada.load(std::memory_order_acquire);
+      while (i != limite) {
+        datos[i % capacidad].escribir();
+        if ((++i & 1023) == 0) fflush(E.huellas);
+      }
+      salida.store(i, std::memory_order_release);
+      if (terminar) return;
+      std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+  }
+} cola;
+
+struct tramo_simulado {
+  double &acumulado;
+  double inicio;
+  ~tramo_simulado() { if (perfil.activo) acumulado += E.ahora() - inicio; }
+};
+
 struct rx_sim : uhd::rx_streamer {
   int64_t siguiente = -1;
   std::vector<int64_t> cortes;       // marcas en las que se desborda
@@ -72,6 +149,7 @@ struct rx_sim : uhd::rx_streamer {
   size_t get_num_channels() const override { return 1; }
   size_t get_max_num_samps() const override { return spp; }
   size_t recv(const buffs_type &b, size_t n, uhd::rx_metadata_t &md, double timeout, bool) override {
+    tramo_simulado tramo{perfil.rx, perfil.activo ? E.ahora() : 0};
     md.reset();
     if (aviso_guardado) { aviso_guardado = false; md.error_code = uhd::rx_metadata_t::ERROR_CODE_TIMEOUT; return 0; }
     if (siguiente < 0) { md.error_code = uhd::rx_metadata_t::ERROR_CODE_TIMEOUT; return 0; }
@@ -97,7 +175,15 @@ struct rx_sim : uhd::rx_streamer {
           if (!hechas) md.error_code = uhd::rx_metadata_t::ERROR_CODE_TIMEOUT; else aviso_guardado = true;
           break;
         }
-        if (espera > 0) { timespec t{time_t(espera), long((espera - time_t(espera)) * 1e9)}; nanosleep(&t, nullptr); }
+        if (espera > 0) {
+          timespec t{time_t(espera), long((espera - time_t(espera)) * 1e9)};
+          const double inicio_espera = perfil.activo ? E.ahora() : 0;
+          nanosleep(&t, nullptr);
+          if (perfil.activo) {
+            perfil.dormido += E.ahora() - inicio_espera;
+            perfil.pedido += espera;
+          }
+        }
       }
       for (size_t i = 0; i < 2 * k; i++) { rng = rng * 1664525u + 1013904223u; *p++ = int16_t((rng >> 28) & 3) - 1; }
       siguiente += k;
@@ -133,12 +219,24 @@ struct tx_sim : uhd::tx_streamer {
     const int64_t t = md.time_spec.to_ticks(E.tasa);
     if (esperada >= 0 && t != esperada) E.fallo("hueco o solape entre bloques transmitidos", t, esperada);
     esperada = t + n;
-    if (E.ritmo && md.time_spec.get_real_secs() < E.ahora()) E.fallo("transmisión tardía", t, 0);
+    if (E.ritmo) {
+      const double ahora = E.ahora();
+      const double retraso = ahora - md.time_spec.get_real_secs();
+      if (perfil.activo) perfil.medir(ahora, retraso, t);
+      if (retraso > 0)
+        E.fallo("transmisión tardía (muestra, retraso en us)", t, int64_t(retraso * 1e6 + 0.5));
+    }
+    tramo_simulado tramo{perfil.tx, perfil.activo ? E.ahora() : 0};
     const int16_t *p = static_cast<const int16_t *>(b[0]);
     for (size_t i = 0; i < 2 * n; i++) { original[i] = int16_t(p[i] >> 4); if (p[i] & 15) E.sin_escalar++; }
     if (E.huellas) {
-      fprintf(E.huellas, "%" PRId64 " %zu %016" PRIx64 "\n", t - E.primera.load() + AVANCE_TX, n, fnv1a64(original, 4 * n));
-      if ((++E.bloques & 1023) == 0) fflush(E.huellas);
+      const huella_tx h{t - E.primera.load() + (E.tasa == 1920000 ? 13 : 50), n, fnv1a64(original, 4 * n)};
+      const long numero = ++E.bloques;
+      if (E.ritmo) cola.guardar(h);
+      else {
+        h.escribir();
+        if ((numero & 1023) == 0) fflush(E.huellas);
+      }
     }
     return n;
   }
@@ -189,6 +287,12 @@ struct x300_sim : usrp_base {
 
 struct cierre {
   ~cierre() {
+    if (cola.escritor.joinable()) {
+      cola.fin.store(true);
+      cola.escritor.join();
+    }
+    if (E.huellas && (fflush(E.huellas) || ferror(E.huellas)))
+      E.fallo("error al escribir huellas", 0, 0);
     fprintf(stderr, "[X300 SIM] %ld bloques transmitidos, %ld fallos, %ld valores sin escalar por 16\n", E.bloques.load(), E.fallos.load(), E.sin_escalar.load());
     if (E.radio) { fprintf(E.radio, "fallos = %ld\nsin_escalar = %ld\n", E.fallos.load(), E.sin_escalar.load()); fclose(E.radio); }
     if (E.huellas) fclose(E.huellas);
@@ -210,6 +314,8 @@ uhd::usrp::multi_usrp::sptr uhd::usrp::multi_usrp::make(const device_addr_t &arg
     E.radio = fopen((std::string(dir) + "/radio.txt").c_str(), "w");
   }
   E.ritmo = env("NB_CAPTURA_SIN_RITMO", 0) == 0;
+  if (E.ritmo && E.huellas && !cola.escritor.joinable())
+    cola.escritor = std::thread(&cola_huellas::escribir, &cola);
   clock_gettime(CLOCK_MONOTONIC, &E.t0);
   if (E.radio) fprintf(E.radio, "argumentos = %s\n", args.to_string().c_str());
   fprintf(stderr, "[X300 SIM] X300 simulado con UHD real; %s\n", args.to_string().c_str());
