@@ -81,7 +81,7 @@ Es la primera pieza de OAI sustituida entera por código propio. Está escrita d
 
 Para seguir:
 
-1. Decodificar con `npdsch_ue` de srsRAN u otro receptor ajeno un NPDCCH y un NPDSCH con R > 4 (O16 y O18, corregidos el 20-12-2026 con una prueba propia). Corregir O20 sin que cambie un RAR en curso.
+1. Corregir [O21](correcciones.md) (NPDCCH fuera del primer candidato), que puede afectar a los datos con la configuración de campo, y O20 sin que cambie un RAR en curso. O16 y O18 ya están corregidos y decodificados con srsRAN (`tools/juez-srsran.sh`).
 2. Muestrear a 1,92 MS/s en standalone (E6): rejilla de 128 con el PRB ancla en el centro, una nueva `nb_dl_colocar` y la subida al mismo ritmo.
 3. `NB_NUCLEO` ya está siempre definido: quitar las ramas `#else` del código heredado (`unifdef -DNB_NUCLEO`).
 4. **Disco:** en la PC original quedaban unos 115 MB libres el 20-12, y `candidata.sh` pide 2,5 GB. En la PC con WSL hay sitio.

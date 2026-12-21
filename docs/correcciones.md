@@ -117,7 +117,7 @@ La regresión conjunta O13/O14 con el binario montado en el contenedor dio coinc
 
 ## O16 — NPDCCH con más de 4 repeticiones: aleatorización sobre lo ya aleatorizado
 
-**Estado: corregido (20-12-2026) y comprobado con una prueba propia escrita desde la norma. Falta que lo decodifique un UE. No cambia el acceso con la configuración de campo (R ≤ 4).** Base: [Medido] con `nb/pruebas/transmisor.cpp`.
+**Estado: corregido (20-12-2026), comprobado con una prueba escrita desde la norma y decodificado con srsRAN. Falta un módulo real. No cambia el acceso con la configuración de campo (R ≤ 4).** Base: [Medido] con `nb/pruebas/transmisor.cpp`.
 
 TS 36.211 10.2.5.4 vuelve a iniciar la secuencia cada 4 subtramas del NPDCCH y la aplica a los bits codificados. OAI la aplica encima de los bits ya aleatorizados, en el mismo búfer. Desde la quinta repetición, el UE recibe e ⊕ c₁ ⊕ c₂ en vez de e ⊕ c₂, y si las dos subtramas coinciden, e sin aleatorizar. El oráculo no lo ve: el acceso simulado usa R ≤ 4.
 
@@ -127,7 +127,16 @@ El MAC siempre pide el hueco 0 del NPDCCH (`ncce_index = 0`, `output_handler_NB_
 
 **Cómo se comprueba.** `nb/pruebas/transmisor.cpp` manda un NPDCCH con cada R de 1 a 2048 en tres celdas y compara todas las subtramas con las que pide la norma. Antes del cambio fallaban los 27 envíos con R > 4 (11 424 de 13 365 subtramas); ahora, ninguno. Los de R ≤ 4 ya pasaban.
 
-**Pendiente.** La prueba y el código comparten la misma lectura de la norma. Falta un decodificador ajeno (`npdsch_ue` de srsRAN o el SIM7000G) con R > 4.
+**Receptor ajeno [Medido].** `tools/juez-srsran.sh` decodifica con srsRAN 4G cada copia por separado, con R de 1 a 128 y PCI 0, 251 y 503, en standalone:
+
+| | Antes (`30f1e06`) | Ahora |
+|---|---:|---:|
+| NPDCCH: envíos que no se decodifican | 15 de 24 | 0 |
+| NPDSCH: envíos que no se decodifican | 105 de 192 | 0 |
+
+Como control, con la aleatorización de otra vuelta no se decodifica ninguno de 1164 bloques. El momento del reinicio lo fija el juez según TS 36.211 (10.2.3.1 y 10.2.5.2, leídos en V13.2.0 y V14.2.0): el receptor de UE de srsRAN promedia vueltas con aleatorizaciones distintas y no sirve con R > 4 [Leído].
+
+**Pendiente.** Un módulo real con R > 4. Tampoco se han implementado las pausas de transmisión (`dl-Gap`), que solo existen si la celda las configura.
 
 De paso: `dlsch_scrambling_Gen_NB_IoT` escribía hasta 32 bits más allá de `s_e` cuando el bloque ocupaba 10 subtramas de 320 bits (standalone). En la bajada nueva eso no ocurre.
 
@@ -143,7 +152,7 @@ De paso: `dlsch_scrambling_Gen_NB_IoT` escribía hasta 32 bits más allá de `s_
 
 ## O18 — NPDSCH con R > 4 y más de una subtrama: se corta tras 4 subtramas
 
-**Estado: corregido (20-12-2026) y comprobado con una prueba propia escrita desde la norma. Falta que lo decodifique un UE. No cambia el acceso con la configuración de campo (R ≤ 4).** Base: [Medido] con `nb/pruebas/transmisor.cpp`.
+**Estado: corregido (20-12-2026), comprobado con una prueba escrita desde la norma y decodificado con srsRAN. Falta un módulo real. No cambia el acceso con la configuración de campo (R ≤ 4).** Base: [Medido] con `nb/pruebas/transmisor.cpp`.
 
 Con R > 4, `generate_NDLSCH_NB_IoT` debía pasar a la siguiente subtrama del bloque tras cada 4 repeticiones y volver a empezar al terminar el bloque. Pero la rama que termina la transmisión cubre también el caso de que aún queden subtramas, así que con N_SF > 1 todo acaba tras las 4 primeras. El MAC tiene reservadas N_SF · R subtramas que se quedan vacías, y el UE no puede decodificar.
 
@@ -153,7 +162,9 @@ Con R > 4, `generate_NDLSCH_NB_IoT` debía pasar a la siguiente subtrama del blo
 
 `planificador.py` ya no pide los casos de O16 y O18, que en OAI estaban mal. Sus huellas se volvieron a grabar con la máquina de estados de OAI (árbol `4da5b9e`), y el código corregido coincide en las 1152 celdas. El oráculo DL sigue idéntico bit a bit a O8: 123 720 bloques en reposo y 87 786 en acceso.
 
-**Pendiente.** Lo mismo que en O16: un decodificador ajeno con R > 4.
+srsRAN también lo decodifica (tabla de O16).
+
+**Pendiente.** Un módulo real con R > 4.
 
 ## O19 — DCI con R = 0: el NPDCCH se repite para siempre
 
@@ -168,3 +179,17 @@ Con R > 4, `generate_NDLSCH_NB_IoT` debía pasar a la siguiente subtrama del blo
 `generate_eNB_dlsch_params_NB_IoT` escribe el RNTI de cada DCI de RAR en la estructura del RAR, aunque haya otro en curso. Las aleatorizaciones siguientes de ese RAR, cada 4 repeticiones, usan el RNTI nuevo, así que el UE del primer RAR deja de poder decodificarlo. La bajada nueva lo reproduce con `nb_dl_npdsch_rnti` para seguir idéntica a OAI.
 
 **Otros dos defectos de la máquina de estados de OAI, corregidos de paso:** un SIB2/3 sin contenido que llegaba antes de su primera subtrama, o un MIB nulo en una trama múltiplo de 64, hacían que la capa física leyera un puntero nulo y el eNB se cayera. El propio código del MAC avisa de que puede mandar el SIB2/3 sin contenido. Ahora no se codifica lo que no hay.
+
+## O21 — NPDCCH en un candidato que no es el primero: aleatorización con otra subtrama de inicio
+
+**Estado: encontrado, sin corregir (20-12-2026).** Base: [Leído].
+
+TS 36.211 10.2.5.2 inicia la aleatorización del NPDCCH al principio del espacio de búsqueda (k0) y después cada 4 subtramas de NPDCCH. OAI, y la bajada nueva, la inician donde empieza la DCI. Coincide si la DCI ocupa el primer candidato o si empieza a un múltiplo de 4 subtramas de k0.
+
+- **Datos de cada UE (USS).** Con cobertura normal el MAC usa R = 1 (`dci_rep[0]`) y Rmax = 4, y prueba los 4 candidatos en orden (`schedule_DL_NB_IoT` y `schedule_UL_NB_IoT`). Si el primero está ocupado, por ejemplo por un SIB o por otro UE, la DCI sale en el segundo, el tercero o el cuarto con el c_init de su propia subtrama. Según la norma, el UE no puede leerla.
+- **Acceso.** RAR y Msg4 solo usan el primer candidato. La DCI que pide repetir el Msg3 prueba 8.
+- No se ha medido cuántas veces ocurre en campo.
+
+Para corregirlo, el MAC tiene que decirle a la capa física cuántas subtramas de NPDCCH hay entre k0 y la DCI, y con qué subtrama empezó el grupo de 4. Hace falta una prueba con candidatos distintos del primero.
+
+**Relacionado, también [Leído]:** la DCI N0 que pide repetir el Msg3 lleva DCIRep = 1. Con el Rmax de acceso de campo (16) eso significa R = 4, pero el MAC reserva Rmax/8 = 2 subtramas y la capa física la manda con R = 2, porque supone Rmax = 4 en toda DCI N0. Conviene revisarlo a la vez.
