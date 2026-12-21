@@ -15,11 +15,7 @@ nb_ajustes_t nb_ajustes_vigentes = {
   .rel13_5 = 1,
   .tx_shift = 2,
   .tx_lead4 = 1,
-#ifdef NB_NUCLEO
   .ul_receptor = 1,       /* docs/subida.md; sin validar en campo: ul_receptor = "heredado" vuelve al de fix21 */
-#else
-  .ul_receptor = 0,       /* compilado sin el nucleo nuevo (cadena de 16.04) */
-#endif
   .ul_1807 = 1,
   .ul_cfo = 0.0,
   .turbo2 = 1,

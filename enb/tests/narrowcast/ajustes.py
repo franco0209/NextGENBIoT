@@ -103,6 +103,6 @@ with tempfile.TemporaryDirectory() as tmp:
     c = Path(tmp) / "ajustes.c"
     exe = Path(tmp) / "ajustes"
     c.write_text(prueba, encoding="utf8")
-    subprocess.check_call(["gcc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", "-DNB_NUCLEO", "-I", str(root / "common/utils"),
+    subprocess.check_call(["gcc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", "-I", str(root / "common/utils"),
                            str(c), str(root / "common/utils/nb_ajustes.c"), "-lconfig", "-o", str(exe)])
     subprocess.check_call([str(exe)])

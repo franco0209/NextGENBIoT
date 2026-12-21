@@ -83,11 +83,10 @@ Para seguir:
 
 1. Sesión de campo: O16–O23 están corregidos y comprobados solo sin radio. Conviene probar la versión nueva con el SIM7000G más de 18 minutos y conectar un módem pasado ese tiempo (O23).
 2. Muestrear a 1,92 MS/s en standalone (E6): rejilla de 128 con el PRB ancla en el centro, una nueva `nb_dl_colocar` y la subida al mismo ritmo.
-3. `NB_NUCLEO` ya está siempre definido: quitar las ramas `#else` del código heredado (`unifdef -DNB_NUCLEO`).
-4. **Disco:** en la PC original quedaban unos 115 MB libres el 20-12, y `candidata.sh` pide 2,5 GB. En la PC con WSL hay sitio.
-5. **Mientras no haya disco**, `tools/candidata-memoria.sh BASE SALIDA NOMBRE` compila con `/opt/oai` en memoria, ejecuta todas las pruebas y hace una imagen de ejecución de unos 10 MB. Como BASE sirve `nextgenbiot/candidata:dl2`, la última configurada con el `CMakeLists.txt` actual. La regresión se ejecuta desde una carpeta en `/tmp` con enlaces a `tools`, `tests`, `config`, `nb` y las capturas `o8-22-*`. El banco de subida ejecuta el `lte-softmodem` de la imagen de herramientas: para probar el binario nuevo hace falta una con él (como `candidata:dl3h`).
-6. `lte-enb.c` conserva la ruta de dos hilos (`proc_rxtx[1]`). Si se usa, dos hilos llamarían a la vez a `nb_dl_subtrama`, igual que antes a la máquina de estados de OAI. El campo usa un hilo.
-7. Quitar de las estructuras de OAI los campos que solo usaba su máquina de estados (contadores, `flag_free_sf`). Se dejaron para no recompilar todo.
+3. **Disco:** en la PC original quedaban unos 115 MB libres el 20-12, y `candidata.sh` pide 2,5 GB. En la PC con WSL hay sitio.
+4. **Mientras no haya disco**, `tools/candidata-memoria.sh BASE SALIDA NOMBRE` compila con `/opt/oai` en memoria, ejecuta todas las pruebas y hace una imagen de ejecución de unos 10 MB. Como BASE sirve `nextgenbiot/candidata:dl2`, la última configurada con el `CMakeLists.txt` actual. La regresión se ejecuta desde una carpeta en `/tmp` con enlaces a `tools`, `tests`, `config`, `nb` y las capturas `o8-22-*`. El banco de subida ejecuta el `lte-softmodem` de la imagen de herramientas: para probar el binario nuevo hace falta una con él (como `candidata:dl3h`).
+5. `lte-enb.c` conserva la ruta de dos hilos (`proc_rxtx[1]`). Si se usa, dos hilos llamarían a la vez a `nb_dl_subtrama`, igual que antes a la máquina de estados de OAI. El campo usa un hilo.
+6. Quitar de las estructuras de OAI los campos que solo usaba su máquina de estados (contadores, `flag_free_sf`). Se dejaron para no recompilar todo.
 
 ### Retirada de OAI: en curso
 

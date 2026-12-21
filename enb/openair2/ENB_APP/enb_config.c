@@ -141,10 +141,8 @@ static void nb_ajustes_leer(config_t *cfg)
     texto = config_setting_get_string(m);
     AssertFatal(texto != NULL, "%s: ul_receptor debe ser un texto\n", nb_aj_archivo);
     if (strcmp(texto, "heredado") == 0) a->ul_receptor = 0;
-#ifdef NB_NUCLEO
     else if (strcmp(texto, "nuevo") == 0) a->ul_receptor = 1;
     else if (strcmp(texto, "ambos") == 0) a->ul_receptor = 2;
-#endif
     else AssertFatal(0, "%s: ul_receptor = \"%s\": use nuevo, heredado o ambos\n", nb_aj_archivo, texto);
   }
   nb_aj_bool(g, "ul_msg3_1807", &a->ul_1807);

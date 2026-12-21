@@ -19,9 +19,7 @@ int heredado_listo(void)
   /* el receptor se salta las 12 subtramas de cada ventana NPRACH: se lleva la ventana fuera de las que usa el banco */
   nbiot_nprach_period_ms = 10240;
   nbiot_nprach_start_ms = 10228;
-#ifdef NB_NUCLEO
   nb_ajustes_vigentes.ul_receptor = 0;   /* aquí se mide el heredado */
-#endif
   return e && e->ulsch_NB_IoT[0] && e->pusch_vars[0] && e->common_vars.rxdata[0][0] && e->UL_INFO.RX_NPUSCH.rx_pdu_list;
 }
 
