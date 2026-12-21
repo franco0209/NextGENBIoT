@@ -165,7 +165,7 @@ static void probar_escala(void)
 
 static void probar_rotaciones(void)
 {
-  /* Huella por valor de las 24 tablas de e16a82a, incluidos los ceros finales. */
+  /* Huella por valor de las 24 tablas de c0fcf9e, incluidos los ceros finales. */
   uint64_t h = UINT64_C(14695981039346656037);
   for (int tono = 0; tono < 12; tono++) {
     for (int i = 0; i < 120; i++) {

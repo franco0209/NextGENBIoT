@@ -54,7 +54,7 @@ Esta comparación es necesaria porque el oráculo DL no ve la subida: la radio f
 
 ## Integración de la poda (20-12-2026)
 
-Se recompiló `9624c62` con la cadena local de 22.04, CMake limpio y ccache. La imagen `nextgenbiot/ejecucion:e7` reutiliza las capas de ejecución locales y sustituye el binario y el controlador. Queda por repetir la construcción completa de dependencias con el Dockerfile de E3a.
+Se recompiló `e1ae022` con la cadena local de 22.04, CMake limpio y ccache. La imagen `nextgenbiot/ejecucion:e7` reutiliza las capas de ejecución locales y sustituye el binario y el controlador. Queda por repetir la construcción completa de dependencias con el Dockerfile de E3a.
 
 En la regresión en serie, los 27 263 bloques comunes en reposo y los 27 260 de acceso coincidieron con O8. También coincidieron los 27 260 de acceso por UHD y la bajada con dos cortes de 50,4 ms en el X300 simulado. Ambos receptores recuperaron los 170 bloques limpios. El RSS final fue de 1006 MiB en reposo y 1008 MiB en acceso. En acceso se midieron 66,4 µs de CPU media y 484 µs de CPU máxima, pero 2 de 62 876 subtramas superaron 1 ms de reloj, con un máximo de 15,33 ms. Falta medir con CPU aislada y radio física.
 
@@ -70,7 +70,7 @@ La prueba `enb/tests/narrowcast/memoria.py` enlaza los objetos reales con una en
 
 ## Transporte LTE en el arranque de la PHY
 
-El perfil de reservas del binario de `163ed45` mostró 136 procesos HARQ de subida LTE y 280 de bajada LTE. El eNB NB-IoT utiliza sus propios canales. Se retiraron del arranque los constructores LTE `new_eNB_ulsch` y `new_eNB_dlsch`, incluidos los de SI, acceso y MCH. Se conservaron todos los contextos de subida NB-IoT. Además, cada entrada de `pusch_vars` reserva una estructura en lugar de un vector completo por entrada.
+El perfil de reservas del binario de `860f894` mostró 136 procesos HARQ de subida LTE y 280 de bajada LTE. El eNB NB-IoT utiliza sus propios canales. Se retiraron del arranque los constructores LTE `new_eNB_ulsch` y `new_eNB_dlsch`, incluidos los de SI, acceso y MCH. Se conservaron todos los contextos de subida NB-IoT. Además, cada entrada de `pusch_vars` reserva una estructura en lugar de un vector completo por entrada.
 
 | Radio falsa sin ritmo | RSS anterior | RSS actual | CPU media | CPU máxima | Subtramas > 1 ms de reloj |
 |---|---:|---:|---:|---:|---:|
@@ -83,9 +83,9 @@ Con el binario recompilado sobre `nextgenbiot/compilacion:memoria` y empaquetado
 
 ### Retirada de los códecs de transporte LTE (20-12-2026)
 
-Se eliminaron las referencias por puntero al codificador DLSCH y al decodificador ULSCH de LTE y se retiraron ambos archivos del eNB. Con `size -A lte-softmodem`, la sección `.text` pasó de 2 404 226 bytes en `e16a82a` a 2 379 042 bytes (−25 184, un 1,05 %). La compilación limpia produjo 151 avisos.
+Se eliminaron las referencias por puntero al codificador DLSCH y al decodificador ULSCH de LTE y se retiraron ambos archivos del eNB. Con `size -A lte-softmodem`, la sección `.text` pasó de 2 404 226 bytes en `c0fcf9e` a 2 379 042 bytes (−25 184, un 1,05 %). La compilación limpia produjo 151 avisos.
 
-La estimación del canal y la demodulación NPUSCH comparten dos tablas de solo lectura para los tonos de −6 a +5. La prueba `python3 enb/tests/narrowcast/exactitud.py` comprueba la huella de las 2 880 posiciones frente a `e16a82a`, incluidos los ocho ceros finales de cada fila.
+La estimación del canal y la demodulación NPUSCH comparten dos tablas de solo lectura para los tonos de −6 a +5. La prueba `python3 enb/tests/narrowcast/exactitud.py` comprueba la huella de las 2 880 posiciones frente a `c0fcf9e`, incluidos los ocho ceros finales de cada fila.
 
 Se compiló en tmpfs con `nextgenbiot/compilacion:memoria`. Por espacio en disco se montaron el ejecutable y, para X300, el controlador recién compilados sobre `nextgenbiot/ejecucion:phy`. La imagen almacenada sigue siendo la anterior.
 

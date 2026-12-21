@@ -1,6 +1,6 @@
 # Bajada por subtrama según las órdenes del MAC (planificador.c): PCI, modo, CRS, rel13_5,
 # schedulingInfoSIB1, huella de las subtramas de SIB1 y del resto. Grabadas con la máquina de
-# estados de OAI (SIB_NB_IoT.c hasta 7f52007).
+# estados de OAI (SIB_NB_IoT.c hasta ac09077).
 huella 0 0 0 0 0 993164a6f0be8aba 7d3f049e5bc14b04
 huella 0 0 0 0 1 02e64e6b8a4496fb 7a17d6d49b31ca31
 huella 0 0 0 0 2 9c0c235d0d41b922 abd32b28cff3f45e

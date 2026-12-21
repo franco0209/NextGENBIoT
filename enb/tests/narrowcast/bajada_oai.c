@@ -1,5 +1,5 @@
 /* nextGeNBIot: la bajada NB-IoT de OAI, tal como la llama NB_IoT_TX_procedure, para compararla con nb/phy/dl.
- * Se enlaza con los objetos del eNB (bajada.py). Solo compila en un árbol que aún tenga esa bajada (hasta 0a115ae):
+ * Se enlaza con los objetos del eNB (bajada.py). Solo compila en un árbol que aún tenga esa bajada (hasta e43af8e):
  * con ella se grabaron bajada_huellas.txt. Cada función deja en g el PRB ancla de la subtrama, antes del giro. */
 #include <stdint.h>
 #include <stdlib.h>

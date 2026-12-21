@@ -1,6 +1,6 @@
 """La bajada nueva (nb/phy/dl) frente a la de OAI, en todas las celdas (bajada.cpp).
 
-Desde el directorio de compilación de un árbol que aún tenga la bajada de OAI (hasta 0a115ae): compara bit a bit y
+Desde el directorio de compilación de un árbol que aún tenga la bajada de OAI (hasta e43af8e): compara bit a bit y
 comprueba las huellas de bajada_huellas.txt (--grabar las escribe). En cualquier otro caso, o con --sin-oai: solo el
 código nuevo, contra las huellas grabadas con OAI. Necesita g++ >= 10. Tarda unos segundos.
 """
@@ -28,7 +28,7 @@ parser.add_argument("--grabar", action="store_true", help="escribir bajada_huell
 parser.add_argument("--sin-oai", action="store_true")
 args = parser.parse_args()
 
-# La bajada de OAI salió del árbol después de grabar las huellas (bajada_oai.c solo compila con ella, hasta 0a115ae)
+# La bajada de OAI salió del árbol después de grabar las huellas (bajada_oai.c solo compila con ella, hasta e43af8e)
 fuente_tx = enb / "openair1/SCHED/phy_procedures_lte_eNb_NB_IoT.c"
 texto_tx = fuente_tx.read_text(encoding="latin1")
 con_oai = (not args.sin_oai and Path("CMakeFiles/lte-softmodem.dir/link.txt").exists()

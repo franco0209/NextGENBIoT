@@ -8,7 +8,7 @@ Ejecutar `python3 tests/narrowcast/run.py` con GCC y G++. El banco verifica los 
 
 ## Bajada propia
 
-`python3 tests/narrowcast/bajada.py` (nextGeNBIot, E8) necesita g++ 10 o posterior y tarda unos segundos. Barre todas las celdas posibles con `nb/phy/dl`: los 504 PCI, los seis anchos de banda, todos los PRB ancla, los cuatro modos de operación y bloques al azar. Compara las huellas con `bajada_huellas.txt`, que se grabaron al comparar bit a bit con las funciones de OAI enlazadas (`bajada_oai.c`, hasta `0a115ae`). Cada grupo tiene su propia semilla y se ejecutan en paralelo. Si falla, cambió lo que emite el eNB.
+`python3 tests/narrowcast/bajada.py` (nextGeNBIot, E8) necesita g++ 10 o posterior y tarda unos segundos. Barre todas las celdas posibles con `nb/phy/dl`: los 504 PCI, los seis anchos de banda, todos los PRB ancla, los cuatro modos de operación y bloques al azar. Compara las huellas con `bajada_huellas.txt`, que se grabaron al comparar bit a bit con las funciones de OAI enlazadas (`bajada_oai.c`, hasta `e43af8e`). Cada grupo tiene su propia semilla y se ejecutan en paralelo. Si falla, cambió lo que emite el eNB.
 
 ## Entrega anticipada de la subtrama preparada
 

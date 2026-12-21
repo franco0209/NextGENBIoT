@@ -69,7 +69,7 @@ lineas.sort(key=lambda l: tuple(int(x) for x in l.split()[1:6]))
 if args.grabar:
     huellas.write_text("# Bajada por subtrama según las órdenes del MAC (planificador.c): PCI, modo, CRS, rel13_5,\n"
                        "# schedulingInfoSIB1, huella de las subtramas de SIB1 y del resto. Grabadas con la máquina de\n"
-                       "# estados de OAI (SIB_NB_IoT.c hasta 7f52007).\n" + "\n".join(lineas) + "\n", encoding="utf-8")
+                       "# estados de OAI (SIB_NB_IoT.c hasta ac09077).\n" + "\n".join(lineas) + "\n", encoding="utf-8")
     print(f"Grabadas {len(lineas)} huellas en {huellas.name}")
     sys.exit(0)
 esperadas = {tuple(l.split()[1:6]): l.split()[6:] for l in huellas.read_text(encoding="utf-8").splitlines()
