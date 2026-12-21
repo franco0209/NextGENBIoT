@@ -1,6 +1,7 @@
 // nextGeNBIot: canal simulado para la subida. Ruido blanco, desfase de frecuencia, retardo, desvanecimiento plano
 // (Rayleigh con espectro de Jakes) y la cuantización a enteros de 16 bits del receptor.
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <complex>
@@ -58,5 +59,38 @@ class generador_canal {
   std::mt19937_64 g_;
   std::vector<float> reserva_;
 };
+
+// Lo que entregaría el receptor de radio a 1,92 MS/s con la misma señal: baja la portadora de 1807,5 a 457,5 kHz (45/256
+// del ritmo, un número entero de vueltas por subtrama), filtra y se queda con una muestra de cada cuatro, sin retardo.
+// iq empieza al comienzo de una subtrama.
+inline std::vector<int16_t> a_1920(const std::vector<int16_t> &iq) {
+  constexpr int M = 48;                                             // 97 coeficientes, corte a 960 kHz (Blackman)
+  static const auto h = [] {
+    std::array<double, 2 * M + 1> t{};
+    double s = 0;
+    for (int i = -M; i <= M; i++) {
+      const double x = std::numbers::pi * i / 4, v = std::numbers::pi * i / (M + 1);
+      s += t[size_t(i + M)] = (i ? std::sin(x) / x : 1) * (.42 + .5 * std::cos(v) + .08 * std::cos(2 * v));
+    }
+    for (auto &v : t) v /= s;
+    return t;
+  }();
+  static const auto giro = [] {
+    std::array<std::complex<double>, 256> t{};
+    for (int i = 0; i < 256; i++) t[size_t(i)] = std::polar(1.0, -2 * std::numbers::pi * i / 256);
+    return t;
+  }();
+  const int n = int(iq.size() / 2);
+  std::vector<int16_t> y(iq.size() / 4);
+  for (int k = 0; k < n / 4; k++) {
+    std::complex<double> s = 0;
+    for (int i = -M; i <= M; i++)
+      if (const int m = 4 * k + i; m >= 0 && m < n)
+        s += h[size_t(i + M)] * std::complex<double>(iq[2 * size_t(m)], iq[2 * size_t(m) + 1]) * giro[size_t(m * 45L & 255)];
+    y[2 * size_t(k)] = int16_t(std::lrint(std::clamp(s.real(), -32768., 32767.)));
+    y[2 * size_t(k) + 1] = int16_t(std::lrint(std::clamp(s.imag(), -32768., 32767.)));
+  }
+  return y;
+}
 
 }  // namespace nb::sim

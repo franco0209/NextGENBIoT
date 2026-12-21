@@ -46,7 +46,16 @@ Solo trata un tono a 15 kHz, que es lo que programa el MAC. Para lo demás, el e
   tools/banco-subida.sh escenarios.txt salida      # formato en nb/sim/banco_subida.cpp
   python3 tools/banco_subida.py salida
   ```
-- `nb/pruebas/subida.cpp` es una prueba de 2 segundos que se ejecuta en cada construcción.
+- `nb/pruebas/subida.cpp` es una prueba de unos 20 segundos, a los dos ritmos, que se ejecuta en cada construcción.
+
+## A 1,92 MS/s [Medido]
+
+El receptor acepta también 1920 muestras por subtrama, con la portadora a 457,5 kHz del centro (`nb_ul_muestreo`, [por qué](muestreo-1920.md)). El eNB lo elige según su rejilla, pero aún no se puede usar entero a ese ritmo: falta el NPRACH.
+
+- **A 7,68 MS/s no cambia nada:** 1500 transmisiones simuladas dan los mismos resultados bit a bit que antes, SNR y desfase incluidos.
+- **A 1,92 pierde lo mismo.** `tests/subida-ritmos.txt` pasa cada bloque por los dos ritmos: la misma señal con ruido, filtrada y diezmada como lo haría la radio. En nueve casos se perdieron 7943 bloques a 7,68 y 7940 a 1,92, de 28 800. Falsas alarmas con solo ruido: 4 y 5 de 6000 en ACK, ninguna en 1500 Msg3.
+- **Salvo con la señal muy floja en el convertidor.** Con ruido de 2 LSB a 7,68 quedan 1 LSB a 1,92, y el redondeo a enteros pesa más: 1148 bloques perdidos frente a 1007 de 3500, unos 0,3 dB. Con ruido de 50 LSB no se nota. No se sabe qué nivel hay en campo; si es bajo, se arregla con más ganancia.
+- La CPU por subtrama baja poco (de 10 a 9 µs en un Msg3), porque casi toda se va en decodificar.
 
 ## Qué hacer en campo
 

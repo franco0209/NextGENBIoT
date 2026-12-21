@@ -82,7 +82,7 @@ Es la primera pieza de OAI sustituida entera por código propio. Está escrita d
 Para seguir:
 
 1. Sesión de campo: O16–O23 están corregidos y comprobados solo sin radio. Conviene probar la versión nueva con el SIM7000G más de 18 minutos y conectar un módem pasado ese tiempo (O23).
-2. Muestrear a 1,92 MS/s en standalone (E6): rejilla de 128 con el PRB ancla en el centro, una nueva `nb_dl_colocar` y la subida al mismo ritmo.
+2. Muestrear a 1,92 MS/s en standalone (E6). [Estudio hecho](muestreo-1920.md): la bajada ya sale bien a ese ritmo y el receptor de subida lo admite; faltan el NPRACH y el controlador.
 3. **Disco:** en la PC original quedaban unos 115 MB libres el 20-12, y `candidata.sh` pide 2,5 GB. En la PC con WSL hay sitio.
 4. **Mientras no haya disco**, `tools/candidata-memoria.sh BASE SALIDA NOMBRE` compila con `/opt/oai` en memoria, ejecuta todas las pruebas y hace una imagen de ejecución de unos 10 MB. Como BASE sirve `nextgenbiot/candidata:dl2`, la última configurada con el `CMakeLists.txt` actual. La regresión se ejecuta desde una carpeta en `/tmp` con enlaces a `tools`, `tests`, `config`, `nb` y las capturas `o8-22-*`. El banco de subida ejecuta el `lte-softmodem` de la imagen de herramientas: para probar el binario nuevo hace falta una con él (como `candidata:dl3h`).
 5. `lte-enb.c` conserva la ruta de dos hilos (`proc_rxtx[1]`). Si se usa, dos hilos llamarían a la vez a `nb_dl_subtrama`, igual que antes a la máquina de estados de OAI. El campo usa un hilo.

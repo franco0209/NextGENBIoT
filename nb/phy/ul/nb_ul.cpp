@@ -10,6 +10,15 @@ int faltan = 0;
 std::vector<uint8_t> bits;
 }  // namespace
 
+int nb_ul_muestreo(int muestras) {
+  if (muestras != 7680 && muestras != 1920) return -1;
+  if (muestras != receptor.muestras()) {
+    receptor = nb::phy::receptor_npusch_nb(muestras);
+    faltan = 0;
+  }
+  return 0;
+}
+
 void nb_ul_empezar(const nb_ul_concesion_t *c) {
   actual = {};
   actual.formato = c->formato; actual.tono = c->tono; actual.qm = c->qm; actual.n_ru = c->n_ru; actual.rep = c->rep;

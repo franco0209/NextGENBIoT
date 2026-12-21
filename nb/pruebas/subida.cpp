@@ -1,4 +1,4 @@
-// nextGeNBIot: prueba del receptor NPUSCH con el UE simulado. No necesita el eNB; tarda unos segundos y se ejecuta en
+// nextGeNBIot: prueba del receptor NPUSCH con el UE simulado. No necesita el eNB; tarda unos 20 segundos y se ejecuta en
 // cada construcción:  g++ -std=c++20 -O3 -march=haswell -ffast-math nb/pruebas/subida.cpp nb/phy/ul/nb_ul.cpp
 // No sustituye al banco (tools/banco-subida.sh), que mide curvas y compara con el receptor heredado.
 #include <cstdio>
@@ -9,6 +9,7 @@
 
 namespace {
 nb::sim::generador_canal g(42);
+int muestras = 7680;   // 1920: la misma señal, tal como la entregaría la radio a 1,92 MS/s
 
 struct caso { int formato, qm, n_ru, rep, tbs, pci; double snr, cfo; int retardo, envios; };
 
@@ -29,11 +30,12 @@ int probar(const caso &k, int n, int &falsos) {
       p.trama = abs / 10; p.subtrama = abs % 10;
       nb::sim::canal ch;
       ch.snr_db = k.snr; ch.cfo = k.cfo; ch.retardo = k.retardo; ch.ruido = 50;
-      const auto iq = g.pasar(nb::sim::transmitir(p, tb), ch, size_t(p.subtramas()) * nb::sim::SUBTRAMA);
+      auto iq = g.pasar(nb::sim::transmitir(p, tb), ch, size_t(p.subtramas()) * nb::sim::SUBTRAMA);
+      if (muestras == 1920) iq = nb::sim::a_1920(iq);
       c.retransmision = e > 0;
       nb_ul_empezar(&c);
       for (int s = 0; s < p.subtramas(); s++)
-        if (nb_ul_subtrama(&iq[size_t(s) * 2 * nb::sim::SUBTRAMA], (abs + s) / 10, (abs + s) % 10, &r)) break;
+        if (nb_ul_subtrama(&iq[size_t(s) * 2 * size_t(muestras)], (abs + s) / 10, (abs + s) % 10, &r)) break;
     }
     bool igual = r.recibido;
     if (k.formato == 2) igual = igual && r.ack == tb[0];
@@ -61,14 +63,17 @@ int main() {
     {"solo ruido, ACK", {2, 1, 1, 1, 0, 0, -200, 0, 0, 1}, 1500, 0, 8},
   };
   int malas = 0;
-  for (const auto &p : pruebas) {
+  for (const int m : {7680, 1920}) for (const auto &p : pruebas) {
+    muestras = m;
+    if (nb_ul_muestreo(m) != 0) return 1;
+    if (&p == pruebas) g = nb::sim::generador_canal(42);   // los mismos bloques a los dos ritmos
     int falsos = 0;
     const int bien = probar(p.k, p.n, falsos);
     const bool ruido = p.k.snr < -100;
     const int valor = ruido ? bien + falsos : bien;
     const bool ok = valor >= p.minimo && valor <= p.maximo && (ruido || falsos == 0);
-    if (!ok) { printf("  FALLA %s: %d de %d (se esperaba %d-%d), %d falsos\n", p.que, valor, p.n, p.minimo, p.maximo, falsos); malas++; }
+    if (!ok) { printf("  FALLA a %.2f MS/s %s: %d de %d (se esperaba %d-%d), %d falsos\n", m / 1000., p.que, valor, p.n, p.minimo, p.maximo, falsos); malas++; }
   }
-  printf(malas ? "subida: %d pruebas mal\n" : "subida PASS\n", malas);
+  printf(malas ? "subida: %d pruebas mal\n" : "subida PASS (7,68 y 1,92 MS/s)\n", malas);
   return malas != 0;
 }

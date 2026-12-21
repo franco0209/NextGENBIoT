@@ -1,6 +1,6 @@
 # Muestrear a 1,92 MS/s: estudio previo (E6)
 
-**Conclusión: es viable y la bajada ya está casi hecha.** El trabajo está en la subida y en el detector NPRACH, que hoy solo aceptan 7,68 MS/s. Base: [Medido] con un prototipo desechable sobre `64c2a76`, sin radio (21-12-2026). El código del proyecto no ha cambiado.
+**Conclusión: es viable y la bajada ya está casi hecha.** Queda el detector NPRACH, que solo acepta 7,68 MS/s, y el controlador; el receptor de subida ya admite los dos ritmos. Base: [Medido] con un prototipo desechable sobre `64c2a76`, sin radio (21-12-2026). El estudio no cambió el código; lo hecho después se marca abajo.
 
 Solo vale para standalone. In-band y banda de guarda necesitan la rejilla LTE completa.
 
@@ -36,7 +36,7 @@ Rejilla de 6 PRB, FFT de 128 y el ancla en el PRB 5. Solo cambiaron el PRB ancla
 | Pieza | Hoy | Trabajo |
 |---|---|---|
 | Bajada (`nb/phy/dl`) | Admite ya 128 y 6 PRB | Elegir el PRB ancla y compensar los 6 dB |
-| Subida nueva (`nb/phy/ul`) | 512 muestras y 1807,5 kHz fijos | Hacer variables el tamaño y la frecuencia. El banco también tiene que simular 1,92 MS/s |
+| Subida nueva (`nb/phy/ul`) | Admite los dos ritmos | **Hecho** (21-12-2026): [mismas pérdidas](subida.md#a-192-mss-medido) |
 | NPRACH | Con otro ritmo, `process_nprach_NB_IoT` devuelve 0 **sin avisar**: nadie podría entrar | Diezmar entre 4 en vez de 16, con un filtro nuevo, y comparar detección y falsas alarmas con las de 7,68 |
 | Receptor heredado | Exige 25 PRB | No se lleva a 1,92: el eNB debe rechazar `heredado` y `ambos` con un mensaje |
 | Controlador del USRP | Límite de 100 µs. `tx_forward_nsamps` queda sin valor a 1,92 (a 7,68 son 50 muestras, 6,5 µs) | Quitar el límite y poner 12 o 13 muestras |
@@ -44,7 +44,7 @@ Rejilla de 6 PRB, FFT de 128 y el ancla en el PRB 5. Solo cambiaron el PRB ancla
 
 ## Orden propuesto
 
-1. Subida nueva a los dos ritmos: a 7,68 los resultados no pueden cambiar, y a 1,92 las curvas del banco tienen que ser las mismas.
+1. ~~Subida nueva a los dos ritmos.~~ Hecho.
 2. NPRACH a 1,92.
 3. Opción de configuración, compensación de potencia, controlador y comparador de bajada en `tools/`.
 4. Campo. Los 7,68 MS/s siguen por defecto hasta que el SIM7000G entre a 1,92.

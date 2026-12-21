@@ -5,7 +5,7 @@
 // Entrada, $NB_CAPTURA_DIR/banco.txt, un escenario por línea:
 //   nombre formato msg3 mcs i_ru i_rep cfo_hz retardo doppler_hz ruido_lsb snr_min snr_max paso bloques max_tx [p_callado]
 //   p_callado: probabilidad de que el UE no oiga la concesión y no transmita (por defecto 0)
-// Salida, $NB_CAPTURA_DIR/banco.csv: escenario,receptor,snr_db,bloques,fallos,falsos,tx_medias,us_por_subtrama,us_peor
+// Salida, $NB_CAPTURA_DIR/banco.csv: escenario,receptor (heredado, nuevo o nuevo-1920),snr_db,bloques,fallos,falsos,tx_medias,us_por_subtrama,us_peor
 //   us_peor = percentil 99 de la subtrama más lenta de cada transmisión (la que decodifica).
 // Con snr_min <= -90 no se transmite nada: «falsos» cuenta las falsas alarmas.
 //   fallos = bloques sin recibir (o ACK/NACK equivocado) tras max_tx transmisiones; falsos = CRC bueno y bits malos.
@@ -93,13 +93,17 @@ void ejecutar(const escenario &e, std::vector<std::unique_ptr<nb::receptor_npusc
         auto canal = e.canal;
         canal.snr_db = e.callado > 0 && g.uniforme(0, 1) < e.callado ? -200 : snr;
         const auto iq = g.pasar(nb::sim::transmitir(p, tb), canal, size_t(c.subtramas()) * nb::sim::SUBTRAMA);
+        std::vector<int16_t> iq1920;
         for (size_t r = 0; r < rx.size(); r++) {
           if (hecho[r]) continue;
+          const size_t muestras = size_t(rx[r]->muestras());
+          if (muestras == 1920 && iq1920.empty()) iq1920 = nb::sim::a_1920(iq);
+          const auto &x = muestras == 1920 ? iq1920 : iq;
           rx[r]->empezar(c);
           double peor = 0;
           for (int s = 0; s < c.subtramas(); s++) {
             const auto t0 = std::chrono::steady_clock::now();
-            rx[r]->subtrama(&iq[size_t(s) * 2 * nb::sim::SUBTRAMA], ((abs + s) / 10) % 1024, (abs + s) % 10);
+            rx[r]->subtrama(&x[size_t(s) * 2 * muestras], ((abs + s) / 10) % 1024, (abs + s) % 10);
             const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
             n[r].us += us;
             peor = std::max(peor, us);
@@ -138,6 +142,7 @@ extern "C" int device_init(openair0_device *, openair0_config_t *) {
   rx.push_back(std::make_unique<heredado>());
 #ifdef NB_RECEPTOR_NUEVO
   rx.push_back(std::make_unique<nb::phy::receptor_npusch_nb>());
+  rx.push_back(std::make_unique<nb::phy::receptor_npusch_nb>(1920));   // la misma señal, diezmada como en la radio
 #endif
   for (std::string l; std::getline(f, l);) {
     if (l.empty() || l[0] == '#') continue;

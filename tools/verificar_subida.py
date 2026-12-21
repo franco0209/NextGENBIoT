@@ -1,4 +1,4 @@
-"""Valida el banco de señal limpia para los dos receptores NPUSCH."""
+"""Valida el banco de señal limpia para los receptores NPUSCH, el nuevo a los dos ritmos."""
 import csv
 import sys
 
@@ -9,7 +9,7 @@ def verificar(escenarios, resultados):
         campos = linea.split("#", 1)[0].split()
         if not campos:
             continue
-        for receptor in ("heredado", "nuevo"):
+        for receptor in ("heredado", "nuevo", "nuevo-1920"):
             pendientes[campos[0], receptor] = int(campos[13])
     if not pendientes:
         raise ValueError("Banco vacío")

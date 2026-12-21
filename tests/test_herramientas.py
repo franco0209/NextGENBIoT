@@ -27,8 +27,9 @@ class PruebaSubida(unittest.TestCase):
         cabecera = "escenario,receptor,bloques,fallos,falsos\n"
         viejo = "msg3,heredado,40,0,0\n"
         nuevo = "msg3,nuevo,40,0,0\n"
-        verificar([escenario], io.StringIO(cabecera + viejo + nuevo))
-        for fila in ("", viejo, nuevo + nuevo, "msg3,nuevo,39,0,0",
+        otro = "msg3,nuevo-1920,40,0,0\n"
+        verificar([escenario], io.StringIO(cabecera + viejo + nuevo + otro))
+        for fila in ("", viejo, nuevo + nuevo, nuevo, "msg3,nuevo,39,0,0",
                      "msg3,nuevo,40,1,0", "msg3,nuevo,40,0,1"):
             with self.subTest(fila=fila), self.assertRaises(ValueError):
                 verificar([escenario], io.StringIO(cabecera + viejo + fila))

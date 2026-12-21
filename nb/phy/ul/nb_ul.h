@@ -24,8 +24,11 @@ typedef struct {
   float snr_db, cfo_hz;
 } nb_ul_resultado_t;
 
+/* Muestras I/Q por subtrama: 7680 (por defecto; portadora a +1807,5 kHz) o 1920 (1,92 MS/s; a +457,5 kHz). Devuelve 0, o
+ * -1 si no vale. Si cambia, se olvida la recepción en curso */
+int nb_ul_muestreo(int muestras);
 void nb_ul_empezar(const nb_ul_concesion_t *c);
-/* 7680 muestras I/Q de la subtrama. Devuelve 1 cuando hay resultado: bloque recibido o última subtrama */
+/* Las muestras I/Q de la subtrama (nb_ul_muestreo). Devuelve 1 cuando hay resultado: bloque recibido o última subtrama */
 int nb_ul_subtrama(const int16_t *iq, int trama, int sf, nb_ul_resultado_t *r);
 
 #ifdef __cplusplus

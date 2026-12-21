@@ -25,19 +25,23 @@ class demodulador_tono {
   demodulador_tono() {
     for (int i = 0; i < 1024; i++) { c_[i] = float(std::cos(2 * std::numbers::pi * i / 1024)); s_[i] = float(std::sin(2 * std::numbers::pi * i / 1024)); }
   }
-  // iq: 7680 muestras. La portadora NB-IoT está a 241/1024 de la frecuencia de muestreo (1807,5 kHz) y es continua;
-  // el tono, a (2 tono - 11)/1024, empieza en cada símbolo tras su prefijo.
+  // iq: 15 N muestras, con N = 512 (7,68 MS/s) o 128 (1,92). La portadora NB-IoT es continua y está a 241/1024 del ritmo
+  // de muestreo (1807,5 kHz) o a 244/1024 (457,5 kHz); el tono, a (2 tono - 11)/2N, empieza en cada símbolo tras su
+  // prefijo.
+  template <int N>
   void subtrama(const int16_t *iq, int sf, int tono, std::complex<float> *y) const {
-    const int dt = 2 * tono - 11, p0 = (sf & 1) * 512;      // 7680 · 241/1024 = 1807,5: media vuelta por subtrama
+    static_assert(N == 512 || N == 128);
+    constexpr int PORT = N == 512 ? 241 : 244;
+    const int dt = (2 * tono - 11) * (512 / N), p0 = (sf & 1) * 512;      // en los dos, media vuelta por subtrama
     int n = 0;
     for (int l = 0; l < 14; l++) {
-      n += l % 7 ? 36 : 40;
+      n += (l % 7 ? 36 : 40) * N / 512;
       alignas(32) float w[16];                    // fase de las 8 primeras muestras; avanza de 8 en 8
-      for (int i = 0; i < 8; i++) { const int p = (p0 + (n + i) * 241 + i * dt) & 1023; w[i] = c_[p]; w[8 + i] = s_[p]; }
-      const int p8 = (8 * (241 + dt)) & 1023;
+      for (int i = 0; i < 8; i++) { const int p = (p0 + (n + i) * PORT + i * dt) & 1023; w[i] = c_[p]; w[8 + i] = s_[p]; }
+      const int p8 = (8 * (PORT + dt)) & 1023;
       const __m256 gr = _mm256_set1_ps(c_[p8]), gi = _mm256_set1_ps(s_[p8]);
       __m256 cr = _mm256_load_ps(w), ci = _mm256_load_ps(w + 8), ar = _mm256_setzero_ps(), ai = ar;
-      for (int m = 0; m < 512; m += 8) {
+      for (int m = 0; m < N; m += 8) {
         const __m256i v = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(&iq[2 * (n + m)]));
         const __m256 re = _mm256_cvtepi32_ps(_mm256_srai_epi32(_mm256_slli_epi32(v, 16), 16)), im = _mm256_cvtepi32_ps(_mm256_srai_epi32(v, 16));
         ar = _mm256_add_ps(ar, _mm256_add_ps(_mm256_mul_ps(re, cr), _mm256_mul_ps(im, ci)));       // x · e^{-jθ}
@@ -46,8 +50,9 @@ class demodulador_tono {
         ci = _mm256_add_ps(_mm256_mul_ps(cr, gi), _mm256_mul_ps(ci, gr));
         cr = t;
       }
-      y[l] = {sumar(ar) / 22.627417f, sumar(ai) / 22.627417f};                                      // 1/√512
-      n += 512;
+      constexpr float RAIZ = N == 512 ? 22.627417f : 11.313708f;                                    // √N
+      y[l] = {sumar(ar) / RAIZ, sumar(ai) / RAIZ};
+      n += N;
     }
   }
 
@@ -63,7 +68,9 @@ class receptor_npusch_nb : public receptor_npusch {
   using cf = std::complex<float>;
 
  public:
-  std::string nombre() const override { return "nuevo"; }
+  explicit receptor_npusch_nb(int muestras = 7680) : muestras_(muestras) {}
+  std::string nombre() const override { return muestras_ == 1920 ? "nuevo-1920" : "nuevo"; }
+  int muestras() const override { return muestras_; }
 
   void empezar(const concesion &c) override {
     const bool sigue = !c.nuevo && c.formato == 1 && c.tbs == c_.tbs && c.rnti == c_.rnti && !recibido_ && !suma_.empty();
@@ -79,7 +86,7 @@ class receptor_npusch_nb : public receptor_npusch {
     // giro conocido de cada símbolo (10.1.5): e^{jφ}, con período de 28 símbolos (φ̂ avanza π cada subtrama)
     double fi = 0;
     for (int l = 0; l < 28; l++) {
-      if (l) fi += 2 * std::numbers::pi * (2 * c.tono - 11) / 1024. * (512 + (l % 7 ? 36 : 40));
+      if (l) fi += 2 * std::numbers::pi * (2 * c.tono - 11) / 1024. * (512 + (l % 7 ? 36 : 40));   // igual a 1,92 MS/s
       giro_[l] = std::polar(1.f, float(-std::fmod(fi + (l % 2) * std::numbers::pi / (c.qm == 1 ? 2 : 4), 2 * std::numbers::pi)));
     }
   }
@@ -88,7 +95,8 @@ class receptor_npusch_nb : public receptor_npusch {
     const int nsf = int(y_.size() / 14), i = n_ % nsf, rep = n_ / nsf;
     if (rep >= c_.rep || recibido_) return;
     if (i == 0) { trama_ = trama; sf_ = sf; }
-    demod_.subtrama(iq, sf, c_.tono, &y_[size_t(i) * 14]);
+    if (muestras_ == 1920) demod_.subtrama<128>(iq, sf, c_.tono, &y_[size_t(i) * 14]);
+    else demod_.subtrama<512>(iq, sf, c_.tono, &y_[size_t(i) * 14]);
     for (int l = 0; l < 14; l++) y_[size_t(i) * 14 + l] *= giro_[(n_ * 14 + l) % 28];
     n_++;
     if (n_ % nsf == 0) procesar(rep);
@@ -304,6 +312,7 @@ class receptor_npusch_nb : public receptor_npusch {
     return r;
   }
 
+  int muestras_;
   concesion c_;
   demodulador_tono demod_;
   decodificador_turbo turbo_;

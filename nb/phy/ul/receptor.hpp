@@ -20,7 +20,9 @@ struct receptor_npusch {
   virtual ~receptor_npusch() = default;
   virtual std::string nombre() const = 0;
   virtual void empezar(const concesion &c) = 0;
-  // 7680 muestras I/Q de la subtrama (trama, subtrama)
+  // Muestras I/Q por subtrama: 7680 (7,68 MS/s) o 1920 (1,92)
+  virtual int muestras() const { return 7680; }
+  // muestras() muestras I/Q de la subtrama (trama, subtrama)
   virtual void subtrama(const int16_t *iq, int trama, int sf) = 0;
   // true si hay un bloque con CRC correcto; bits = bloque sin CRC (formato 1) o {ack} (formato 2)
   virtual bool resultado(std::vector<uint8_t> &bits) = 0;

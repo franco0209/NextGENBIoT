@@ -1042,11 +1042,11 @@ static void nb_ul_redemod(const int16_t *rx, int16_t *rxF, int frame, int subfra
 /* nextGeNBIot E6b: receptor NPUSCH nuevo (nb/phy/ul, docs/subida.md). Entrega al MAC lo mismo que el heredado. */
 static struct { int activo, fin, ndi, tbs, veces, ok_nuevo, ok_heredado; nb_ul_resultado_t r; } nb_rx = { .ndi = -1 };
 
-/* 1 si el receptor nuevo puede con esta concesion: un tono, 15 kHz, 25 PRB y portadora a +1807,5 kHz */
+/* 1 si el receptor nuevo puede con esta concesion: un tono, 15 kHz, 7,68 o 1,92 MS/s y portadora a +1807,5 o +457,5 kHz */
 static int nb_ul_vale(const LTE_DL_FRAME_PARMS *fp, const NB_IoT_eNB_NULSCH_t *u)
 {
   const NB_IoT_UL_eNB_HARQ_t *h = u->harq_process;
-  return nb_ajustes()->ul_receptor && nb_ajustes()->ul_1807 && fp->samples_per_tti == 7680 && h->subcarrier_spacing == 1
+  return nb_ajustes()->ul_receptor && nb_ajustes()->ul_1807 && (fp->samples_per_tti == 7680 || fp->samples_per_tti == 1920) && h->subcarrier_spacing == 1
          && (u->npusch_format == 1 || h->subcarrier_indication < 12);
 }
 
@@ -1078,11 +1078,12 @@ static int nb_ul_recibir(PHY_VARS_eNB *eNB, NB_IoT_eNB_NULSCH_t *u, int frame, i
       c.qm = 1;
       nb_rx.veces = 1;
     }
+    nb_ul_muestreo((int)eNB->frame_parms.samples_per_tti);
     nb_ul_empezar(&c);
     nb_rx.activo = 1;
   }
   if (!nb_rx.activo) return 0;
-  if (!nb_ul_subtrama((const int16_t *)&eNB->common_vars.rxdata[0][0][subframe * 7680], frame, subframe, &nb_rx.r)) return 0;
+  if (!nb_ul_subtrama((const int16_t *)&eNB->common_vars.rxdata[0][0][subframe * (int)eNB->frame_parms.samples_per_tti], frame, subframe, &nb_rx.r)) return 0;
   nb_rx.activo = 0;
   return 1;
 }
