@@ -6,7 +6,8 @@
  * Argumentos: PCI modo crs rel13_5. Para cada schedulingInfoSIB1 (0..11) simula 160 tramas con órdenes al azar y
  * escribe en la salida estándar original una línea:  huella PCI modo crs rel13_5 info SIB1 resto
  * con la huella de las subtramas de SIB1 (TS 36.213 16.4.1.3) y la del resto.
- * No pide lo que OAI hacía mal (O16 y O18, docs/correcciones.md): eso lo comprueba nb/pruebas/transmisor.cpp. */
+ * No pide lo que OAI hacía mal (docs/correcciones.md): O16 y O18 los comprueba nb/pruebas/transmisor.cpp; O20, este mismo
+ * programa con un quinto argumento cualquiera. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -68,9 +69,67 @@ static void caida(int s)
 
 typedef struct { int cuando, rar; nfapi_dl_config_request_pdu_t pdu; uint8_t *sdu; } pendiente_t;
 
+/* O20: una DCI de RAR para otro UE no puede cambiar el RAR del primero, ni si ya se está mandando (caso 0) ni si aún no
+ * ha empezado (caso 1, en el que además OAI lo trataba como datos y se caía). Se compara, desde que acaba la segunda DCI,
+ * con lo que se emite sin ella. */
+static int prueba_o20(PHY_VARS_eNB *eNB, eNB_rxtx_proc_t *proc, const int32_t *antena, int n, FILE *salida)
+{
+  enum { K = 400 };
+  static uint64_t h[2][K];
+  static uint8_t rar[96] = {0x45, 0, 0x08};   /* sin más subcabeceras; espaciado del Msg3 = 1 */
+  int mal = 0;
+  for (int i = 3; i < 96; i++) rar[i] = (uint8_t)azar();
+  for (int caso = 0; caso < 2; caso++) {
+    const int k_rar = caso == 0 ? 20 : 40, k_otra = caso == 0 ? 60 : 20;
+    int espaciado[2] = {0, 0}, distintas = 0, vacias = 0;
+    for (int vez = -1; vez < 2; vez++) {   /* -1: de calentamiento; 0: sin la otra DCI; 1: con ella */
+      eNB->ulsch_NB_IoT[0]->harq_process->subcarrier_spacing = 7;
+      for (int k = 0; k < K; k++) {
+        en_info = caso;
+        en_k = k;
+        proc->frame_tx = proc->frame_rx = 100 + k / 10;
+        proc->subframe_tx = proc->subframe_rx = k % 10;
+        nfapi_dl_config_request_pdu_t pdu;
+        memset(&pdu, 0, sizeof pdu);
+        if (k == 5 || (k == k_otra && vez == 1)) {
+          pdu.pdu_type = NFAPI_DL_CONFIG_NPDCCH_PDU_TYPE;
+          pdu.npdcch_pdu.npdcch_pdu_rel13.rnti_type = 1;
+          pdu.npdcch_pdu.npdcch_pdu_rel13.rnti = k == 5 ? 10 : 20;
+          generate_eNB_dlsch_params_NB_IoT(eNB, proc, &pdu);
+        }
+        if (k == k_rar) {
+          pdu.pdu_type = NFAPI_DL_CONFIG_NDLSCH_PDU_TYPE;
+          nfapi_dl_config_ndlsch_pdu_rel13_t *r = &pdu.ndlsch_pdu.ndlsch_pdu_rel13;
+          r->rnti_type = 1;
+          r->rnti = 10;
+          r->length = 256;
+          r->repetition_number = 6;   /* R = 64 */
+          r->number_of_subframes_for_resource_assignment = 1;
+          handle_nfapi_dlsch_pdu_NB_IoT(eNB, proc, &pdu, rar);
+        }
+        phy_procedures_eNB_TX(eNB, proc, no_relay, NULL, 0, 0);
+        if (vez < 0) continue;
+        h[vez][k] = 1469598103934665603ull;
+        sumar(&h[vez][k], &antena[(k % 10) * 14 * n], 14 * n * sizeof(int32_t));
+      }
+      if (vez >= 0) espaciado[vez] = eNB->ulsch_NB_IoT[0]->harq_process->subcarrier_spacing;
+    }
+    const int desde = (k_otra > k_rar ? k_otra : k_rar) + (caso == 0 ? 10 : 0);
+    for (int k = desde; k < K; k++) distintas += h[0][k] != h[1][k];
+    /* que haya RAR que comparar: con él, la subtrama no es igual que 200 después */
+    for (int k = desde; k < desde + 20; k++) vacias += k % 10 && k % 10 != 5 && h[0][k] == h[0][k + 200];
+    const int bien = !distintas && !vacias && espaciado[0] == 1 && espaciado[1] == 1;
+    fprintf(salida, "o20 caso %d: %d subtramas distintas, %d sin RAR, espaciado %d %d: %s\n", caso, distintas, vacias,
+            espaciado[0], espaciado[1], bien ? "bien" : "MAL");
+    fflush(salida);
+    mal |= !bien;
+  }
+  return mal;
+}
+
 int __wrap_main(int argc, char **argv)
 {
-  if (argc != 5) return 2;
+  if (argc != 5 && argc != 6) return 2;
   const int pci = atoi(argv[1]), modo = atoi(argv[2]), crs = atoi(argv[3]), rel = atoi(argv[4]);
   signal(SIGSEGV, caida);
   FILE *salida = fdopen(dup(1), "w");
@@ -114,12 +173,19 @@ int __wrap_main(int argc, char **argv)
   memset(&proc, 0, sizeof proc);
   eNB->npbch.pdu = mib;
 
+  if (argc == 6) {
+    estado_azar = 0x9E3779B97F4A7C15ull;
+    return prueba_o20(eNB, &proc, antenas[0], n, salida);
+  }
+
+  int rar_hasta = -1;   /* hasta cuándo puede haber un RAR pendiente o en curso */
   for (int info = 0; info < 12; info++) {
     estado_azar = 0x9E3779B97F4A7C15ull ^ ((uint64_t)pci << 32) ^ ((uint64_t)modo << 24) ^ ((uint64_t)crs << 20) ^
                   ((uint64_t)rel << 16) ^ (uint64_t)info;
     for (int i = 0; i < 8; i++) azar();
     uint64_t h_sib1 = 1469598103934665603ull, h_resto = h_sib1;
     ultimo_sib23 = -1000;
+    rar_hasta -= 1600;
     for (size_t i = 0; i < sizeof sib1; i++) sib1[i] = (uint8_t)azar();
     nfapi_dl_config_request_pdu_t pdu;
     memset(&pdu, 0, sizeof pdu);
@@ -154,14 +220,15 @@ int __wrap_main(int argc, char **argv)
         if (!nulo) ultimo_sib23 = k;
       }
       if (azar() % 40 == 0) {   /* una DCI: RAR, datos o subida */
-        const int clase = azar() % 3;
+        int clase = azar() % 3;
+        if (clase == 0 && k <= rar_hasta) clase = 2;   /* otra DCI de RAR con uno a medias: OAI lo estropeaba (O20) */
         if (clase < 2) {
           memset(&pdu, 0, sizeof pdu);
           pdu.pdu_type = NFAPI_DL_CONFIG_NPDCCH_PDU_TYPE;
           nfapi_dl_config_npdcch_pdu_rel13_t *d = &pdu.npdcch_pdu.npdcch_pdu_rel13;
           d->dci_format = 0;
           d->rnti_type = clase == 0 ? 1 : (azar() % 2 ? 0 : 2);
-          d->rnti = clase == 0 ? 1 + azar() % 60 : 0x100 + azar() % 100;
+          d->rnti = clase == 0 ? 1 + azar() % 60 : 0x101 + azar() % 100;
           d->scheduling_delay = azar() % 8;
           d->resource_assignment = azar() % 8;
           d->mcs = azar() % 13;
@@ -187,6 +254,8 @@ int __wrap_main(int argc, char **argv)
             r->number_of_subframes_for_resource_assignment = 1 + azar() % 10;
             /* Con varias subtramas, R <= 4: OAI cortaba el bloque con más (O18). Con una, hasta 64 */
             if (r->number_of_subframes_for_resource_assignment > 1) r->repetition_number %= 3;
+            if (p->rar)
+              rar_hasta = p->cuando + 20 + 3 * (1 << r->repetition_number) * r->number_of_subframes_for_resource_assignment;
             p->sdu = bloques[bloque++ % 16];
             for (int i = 0; i < 96; i++) p->sdu[i] = (uint8_t)azar();
             if (p->rar) p->sdu[0] = (uint8_t)(azar() & 0x7F);   /* cabecera MAC del RAR sin más subcabeceras */
@@ -212,9 +281,8 @@ int __wrap_main(int argc, char **argv)
       for (int i = 0; i < pendientes;) {
         pendiente_t *p = &cola[i];
         if (p->cuando != k) { i++; continue; }
-        const int es_rar = p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.rnti == eNB->ndlsch_RAR->rnti;
-        if (es_rar || eNB->ndlsch[0]) handle_nfapi_dlsch_pdu_NB_IoT(eNB, &proc, &p->pdu, p->sdu);
-        if (traza) fprintf(traza, "ev %d npdsch rar=%d es_rar=%d rnti=%d rep=%d nsf=%d tbs=%d\n", k, p->rar, es_rar, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.rnti, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.repetition_number, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.number_of_subframes_for_resource_assignment, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.length);
+        if (p->rar || eNB->ndlsch[0]) handle_nfapi_dlsch_pdu_NB_IoT(eNB, &proc, &p->pdu, p->sdu);
+        if (traza) fprintf(traza, "ev %d npdsch rar=%d rnti=%d rep=%d nsf=%d tbs=%d\n", k, p->rar, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.rnti, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.repetition_number, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.number_of_subframes_for_resource_assignment, p->pdu.ndlsch_pdu.ndlsch_pdu_rel13.length);
         cola[i] = cola[--pendientes];
       }
       phy_procedures_eNB_TX(eNB, &proc, no_relay, NULL, 0, 0);

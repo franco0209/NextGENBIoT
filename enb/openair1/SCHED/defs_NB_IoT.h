@@ -36,6 +36,9 @@ void generate_eNB_dlsch_params_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t * proc,n
 /* nextGeNBIot: configura la bajada (nb/phy/dl) con la celda del eNB; al iniciar el PHY */
 void nb_bajada_configurar(PHY_VARS_eNB *eNB);
 
+/* nextGeNBIot O20: RA-RNTI = 1 + SFN/4 (TS 36.321 5.1.4), de 1 a 256; el MAC da los C-RNTI a partir de 0x101 */
+#define NB_ES_RA_RNTI(rnti) ((rnti) >= 1 && (rnti) <= 256)
+
 int8_t find_ue_NB_IoT(uint16_t rnti, PHY_VARS_eNB *eNB);
 
 NB_IoT_DL_FRAME_PARMS *get_NB_IoT_frame_parms(module_id_t Mod_id, uint8_t CC_id);

@@ -185,11 +185,9 @@ void handle_nfapi_dlsch_pdu_NB_IoT(PHY_VARS_eNB *eNB,
   //ue specific data or RAR (we already have received the DCI for this)
   else if(rel13->rnti != 65535 && rel13->rnti_type == 1)
   {
-  	  //printf("rel13->rnti: %d, eNB->ndlsch_RAR->rnti: %d\n",rel13->rnti,eNB->ndlsch_RAR->rnti);
-  	  //eNB->ndlsch_RAR->rnti = rel13->rnti;
-	  //check if the PDU is for RAR
- 	  //if(eNB->ndlsch_RAR != NULL && eNB->ndlsch_RAR->ndlsch_type == RAR) //rnti for the RAR should have been set priviously by the DCI
-	  if(eNB->ndlsch_RAR != NULL && rel13->rnti == eNB->ndlsch_RAR->rnti) //rnti for the RAR should have been set priviously by the DCI
+	  /* nextGeNBIot O20: es un RAR si su RNTI es un RA-RNTI, no si coincide con el de la ultima DCI de RAR: entre una DCI
+	   * y su RAR puede ir la DCI de otro */
+	  if(eNB->ndlsch_RAR != NULL && NB_ES_RA_RNTI(rel13->rnti))
 	  {
 		  
 		  eNB->ndlsch_RAR->active 					= 1;
@@ -222,6 +220,10 @@ void handle_nfapi_dlsch_pdu_NB_IoT(PHY_VARS_eNB *eNB,
 	  	  //AssertFatal(UE_id==-1,"no existing ue specific dlsch_context\n");
 
 	  	  ndlsch           = eNB->ndlsch[(uint8_t)UE_id];
+		  if (ndlsch == NULL) { /* nextGeNBIot O20: antes se leia el puntero nulo */
+		    LOG_E(PHY,"NPDSCH de datos sin DCI previa (RNTI %x): se ignora\n", rel13->rnti);
+		    return;
+		  }
 	  	  ndlsch_harq      = eNB->ndlsch[(uint8_t)UE_id]->harq_process;
 	  	  AssertFatal(ndlsch_harq!=NULL,"dlsch_harq for ue specific is null\n");
 

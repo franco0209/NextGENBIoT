@@ -53,6 +53,9 @@ for m in reposo acceso; do
 done
 python3 tools/tiempos.py "oraculo/dl/$NOMBRE-reposo" "oraculo/dl/$NOMBRE-acceso"
 if [[ ${DESDE_CERO:-0} == 1 ]]; then
+  # Qué emite la bajada según las órdenes del MAC, contra las huellas de OAI, y O20 (hace falta la imagen de compilación)
+  docker run --rm --network none --cap-add SYS_NICE --cap-add IPC_LOCK --ulimit memlock=-1:-1 --entrypoint bash \
+    "$HERRAMIENTAS" -c 'cd /opt/oai/cmake_targets/lte_build_oai/build && python3 /opt/oai/tests/narrowcast/planificador.py' || estado=1
   # La vuelta de la hipertrama (2 h 55 min), arrancando cerca de ella
   tools/vuelta-hipertrama.sh "$IMG" || estado=1
   # El controlador real del USRP y la libuhd real contra un X300 simulado: tiene que salir lo mismo que con la radio falsa

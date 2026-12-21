@@ -6,6 +6,7 @@
 #   tools/vuelta-hipertrama.sh IMAGEN [SEGUNDOS]
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export HERRAMIENTAS=${HERRAMIENTAS:-nextgenbiot/compilacion:22.04}   # con compilador, para la radio falsa
 IMG=${1:?imagen}; SEG=${2:-30}; SAL=oraculo/dl/vuelta; VUELTA=$((3 * 10240))
 rm -rf "$SAL"; mkdir -p "$SAL"
 pids=()
@@ -40,7 +41,9 @@ for caso in ("antes", "justo"):
     paridad = {s // 10 % 2 for s in dif if s < vuelta and s % 10 == 4}
     sib1 = [s for s in dif if s % 10 == 4 and s // 10 % 2 in paridad]
     otras = sorted(set(dif) - set(sib1))
-    r1, r2 = (open(f"{sal}/{caso}-{h}/enb.log", errors="replace").read() for h in (1021, 509))
+    # El aviso final de la captura puede caer en mitad de una línea del registro: se quita
+    r1, r2 = (re.sub(r"\[CAPTURA\] \d+ bloques transmitidos registrados\n", "", open(f"{sal}/{caso}-{h}/enb.log", errors="replace").read())
+              for h in (1021, 509))
     # Cuándo escucha el eNB cada NPUSCH (trama y subtrama), en los dos: la radio falsa no trae señal, pero sí el momento
     u1, u2 = (re.findall(r"NPUSCH-P fr (\d+) sf (\d+)", r) for r in (r1, r2))
     n = min(len(u1), len(u2)) - 1

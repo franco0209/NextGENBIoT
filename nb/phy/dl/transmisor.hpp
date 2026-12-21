@@ -8,7 +8,7 @@
 //  - O16: el NPDCCH con R > 4 se aleatoriza siempre desde los bits codificados; OAI, sobre lo ya aleatorizado.
 //  - O18: el NPDSCH con R > 4 y más de una subtrama se manda entero; OAI lo cortaba tras las 4 primeras.
 //  - O21: la aleatorización del NPDCCH se cuenta desde el inicio del espacio de búsqueda; OAI, desde la propia DCI.
-// Reproduce, en cambio, O20 (una DCI de RAR nueva cambia el RNTI del RAR en curso), que el oráculo no ve.
+//  - O20: cada NPDSCH conserva el RNTI con el que se pidió; en OAI, una DCI de RAR nueva cambiaba el del RAR en curso.
 // Los punteros de las órdenes se leen al codificar, como en OAI: el MAC puede cambiar el contenido mientras tanto.
 #pragma once
 #include <array>
@@ -79,7 +79,6 @@ class transmisor {
     x.activo = true;
   }
   void cancelar(int canal) { npdsch_[size_t(canal)] = {}; }
-  void rnti(int canal, uint16_t r) { npdsch_[size_t(canal)].rnti = r; }
 
   // Arma la subtrama y la coloca en la rejilla LTE. Devuelve NB_DL_HECHO_RAR si el RAR se ha procesado en ella.
   int subtrama(int trama, int sf, const uint8_t *mib, int32_t *lte) {

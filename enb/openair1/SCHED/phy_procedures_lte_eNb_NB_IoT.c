@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9, O21 y O22 (docs/correcciones.md) y bajada en nb/phy/dl (nb_dl.h), máquina de
+/* Modificado para nextGeNBIot (2026-12): O9 y O20-O22 (docs/correcciones.md) y bajada en nb/phy/dl (nb_dl.h), máquina de
  * estados incluida. */
 /* Modified for Narrowcast-NB (2026-12): in-band phase rotation of the NB-IoT
  * downlink (TS 36.211 10.2.8). */
@@ -213,8 +213,7 @@ void generate_eNB_dlsch_params_NB_IoT(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t * proc,n
           ndlsch               =  eNB->ndlsch_RAR;
           ndlsch->ndlsch_type  =  RAR;
 
-          ndlsch->rnti         =  dl_config_pdu->npdcch_pdu.npdcch_pdu_rel13.rnti;
-          nb_dl_npdsch_rnti(NB_DL_RAR, ndlsch->rnti);   /* como en OAI, también para el RAR en curso (O20) */
+          /* nextGeNBIot O20: el RNTI llega con el propio RAR; aqui cambiaba el del RAR que aun se estuviera mandando */
 
           npdcch               =  eNB->npdcch_DCI;
            

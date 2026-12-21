@@ -48,9 +48,6 @@ void nb_dl_dci(uint16_t rnti, const uint8_t *pdu, int bits, int repeticiones, in
 /* NPDSCH: nsf subtramas por bloque y repeticiones; empieza en la próxima subtrama libre */
 void nb_dl_npdsch(int canal, uint16_t rnti, const uint8_t *pdu, int tbs, int nsf, int repeticiones);
 void nb_dl_npdsch_cancelar(int canal);
-/* Cambia el RNTI con el que se aleatoriza el NPDSCH en curso. Como en OAI: una DCI de RAR nueva cambia el del RAR que
- * aún se está mandando (O20) */
-void nb_dl_npdsch_rnti(int canal, uint16_t rnti);
 /* Arma la subtrama sf de la trama con lo que toque (NPSS, NSSS, NPBCH con el MIB que haya, SIB, NPDCCH, NPDSCH, NRS y
  * CRS de LTE) y la coloca en la rejilla LTE de esa subtrama. Devuelve NB_DL_HECHO_RAR si el RAR estaba en curso y
  * le tocaba la subtrama, o -1 sin configurar */

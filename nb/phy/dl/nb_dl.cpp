@@ -19,9 +19,6 @@ void nb_dl_npdsch(int canal, uint16_t rnti, const uint8_t *pdu, int tbs, int nsf
 void nb_dl_npdsch_cancelar(int canal) {
   if (canal == NB_DL_RAR || canal == NB_DL_DATOS) tx.cancelar(canal);
 }
-void nb_dl_npdsch_rnti(int canal, uint16_t rnti) {
-  if (canal == NB_DL_RAR || canal == NB_DL_DATOS) tx.rnti(canal, rnti);
-}
 int nb_dl_subtrama(int trama, int sf, const uint8_t *mib, int32_t *lte) {
   return tx.configurada() ? tx.subtrama(trama, sf, mib, lte) : -1;
 }

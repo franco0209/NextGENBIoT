@@ -172,11 +172,20 @@ srsRAN también lo decodifica (tabla de O16).
 
 `DCIrep_to_real_rep` da R = 0 para combinaciones que no existen, por ejemplo DCIRep = 3 con Rmax = 4. En OAI el contador, sin signo, daba la vuelta y el NPDCCH se mandaba en cada subtrama libre hasta la siguiente DCI. La bajada nueva no manda una DCI con R = 0.
 
-## O20 — Una DCI de RAR nueva cambia el RNTI del RAR que aún se está mandando
+## O20 — Una DCI de RAR nueva estropea el RAR anterior o tumba el eNB
 
-**Estado: encontrado, reproducido en la bajada nueva (20-12-2026).** Base: [Medido] con `tests/narrowcast/planificador.py`.
+**Estado: corregido (20-12-2026).** Base: [Medido] sin radio, con `tests/narrowcast/planificador.py`.
 
-`generate_eNB_dlsch_params_NB_IoT` escribe el RNTI de cada DCI de RAR en la estructura del RAR, aunque haya otro en curso. Las aleatorizaciones siguientes de ese RAR, cada 4 repeticiones, usan el RNTI nuevo, así que el UE del primer RAR deja de poder decodificarlo. La bajada nueva lo reproduce con `nb_dl_npdsch_rnti` para seguir idéntica a OAI.
+`generate_eNB_dlsch_params_NB_IoT` escribía el RNTI de cada DCI de RAR en la única estructura del RAR. Si había otro RAR a medias, pasaba una de estas dos cosas:
+
+- **El RAR anterior ya se estaba mandando.** Sus aleatorizaciones siguientes, una por vuelta de min(R, 4) repeticiones, usaban el RNTI nuevo, y el primer UE dejaba de poder decodificarlo.
+- **El RAR anterior aún no había empezado.** Al llegar, su RNTI no coincidía con el de la última DCI y se trataba como datos de un UE. Si todavía no se había mandado ningún dato, se leía un puntero nulo y el eNB se caía.
+
+**Con la configuración actual no puede pasar, [Leído].** El planificador solo usa el primer candidato, así que pone una DCI de RAR por periodo de búsqueda, que es de 256 subtramas (Rmax 16, G 16), y el RAR sale como mucho unas 140 después de su DCI. Además, con cobertura normal lleva R = 1 y no se vuelve a aleatorizar. Importaría con más candidatos, un periodo más corto o más repeticiones.
+
+**Qué se cambió.** La capa física reconoce el RAR por su RNTI, que es un RA-RNTI (1 a 256; el MAC da los C-RNTI a partir de 0x101), y cada NPDSCH conserva el RNTI con el que se pidió. Unos datos sin DCI previa se ignoran con un error en el registro.
+
+**Comprobado.** La prueba manda la DCI de otro UE en los dos momentos y compara la señal con la que sale sin ella. Antes, 27 subtramas distintas en el primer caso y caída del eNB en el segundo; ahora, 0 y 0. Las huellas del planificador se volvieron a grabar con la máquina de estados de OAI sin esas órdenes, y las 1152 celdas coinciden. `DESDE_CERO=1 tools/candidata.sh` ejecuta ahora el planificador.
 
 **Otros dos defectos de la máquina de estados de OAI, corregidos de paso:** un SIB2/3 sin contenido que llegaba antes de su primera subtrama, o un MIB nulo en una trama múltiplo de 64, hacían que la capa física leyera un puntero nulo y el eNB se cayera. El propio código del MAC avisa de que puede mandar el SIB2/3 sin contenido. Ahora no se codifica lo que no hay.
 
