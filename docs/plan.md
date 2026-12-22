@@ -40,7 +40,7 @@
 | **E6c** | Que el eNB siga tras un RX OVERFLOW, causa de 9 de las 23 caídas del 16-12 | X300 simulado con desbordamientos; bajada idéntica | **Hecho** (20-12-2026): hueco de 50 ms en la subida y la bajada no se corta ([radio](radio.md)). **Falta el campo** |
 | **E6** | Mejoras de radio. Primero, muestreo a **1,92 MS/s** en standalone: 4 veces menos tráfico con el X300, contra la causa número 1 de fallos (RX OVERFLOW). Después, robustez del NPUSCH (con el oráculo UL), avance temporal y RNTI dinámico | UL, pila y **campo** | **1,92 MS/s hecho en simulación** (21-12-2026), con 7,68 por defecto ([detalle](muestreo-1920.md)). **Falta el campo.** Lo demás, pendiente |
 | **E7** | Perfil `4g-nbiot-x310` para Lain5G con las imágenes del eNB y del fork de Open5GS (misma base v2.7.5 `7dfd9a3`) | Pila y campo | Pendiente |
-| **E8** | Reescritura por capas en C++ moderno. **Es la prioridad desde el 22-12-2026** ([regla](#regla-de-trabajo-desde-el-22-12-2026)) | El oráculo de la capa: bajada bit a bit o batería del UE simulado, y los mismos bytes por radio y hacia el MME | **Bajada hecha** (20-12-2026): `nb/phy/dl`, idéntica bit a bit a OAI en todas las celdas salvo O15 ([abajo](#bajada-propia-nbphydl-hecha)). **Receptor NPUSCH hecho** (E6b). **RRC hecho** (22-12-2026): `nb/rrc` ([detalle](rrc.md)). Siguen, por orden: MAC, S1AP, lector de configuración y capa de radio. RLC y PDCP se quedan de momento |
+| **E8** | Reescritura por capas en C++ moderno. **Es la prioridad desde el 22-12-2026** ([regla](#regla-de-trabajo-desde-el-22-12-2026)) | El oráculo de la capa: bajada bit a bit o batería del UE simulado, y los mismos bytes por radio y hacia el MME | **Bajada hecha** (20-12-2026): `nb/phy/dl`, idéntica bit a bit a OAI en todas las celdas salvo O15 ([abajo](#bajada-propia-nbphydl-hecha)). **Receptor NPUSCH hecho** (E6b). **RRC hecho** (22-12-2026): `nb/rrc` ([detalle](rrc.md)). Siguen, por orden: MAC ([medidas y objetivos](mac.md)), S1AP, lector de configuración y capa de radio. RLC y PDCP se quedan de momento |
 
 ## Regla de trabajo desde el 22-12-2026
 
@@ -49,7 +49,7 @@ Lo que hace avanzar el proyecto es sustituir capas de OAI por código propio, no
 - **En las capas que se van a reescribir (MAC y S1AP)** solo se corrige lo que tumbe el eNB o impida la prueba de campo. Lo demás se anota como requisito de la capa nueva.
 - **No se poda por separado:** cada capa nueva borra la vieja.
 - **Los errores se evitan en el código nuevo:** tipos estrictos, entradas comprobadas en un solo sitio, avisos del compilador como errores y pruebas desde el principio.
-- **El avance se mide** en capas sustituidas y líneas de OAI borradas.
+- **El avance se mide en lo que se nota en campo:** tiempo de conexión, kbit/s de subida y de bajada, módems a la vez y sesiones que terminan bien. Las líneas borradas no son un resultado.
 
 ## Lo que no promete este plan
 

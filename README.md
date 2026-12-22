@@ -86,6 +86,7 @@ docs/configuracion.md      sección NB_IoT_ajustes del .conf (sustituye las vari
 docs/correcciones.md       correcciones propias (O8 a O44)
 docs/ue-simulado.md        UE simulado: qué recorre, casos y qué no prueba
 docs/rrc.md                RRC propio: qué hace, qué ya no existe y qué pide a las capas siguientes
+docs/mac.md                MAC propio: qué limita el actual, medidas de partida y orden de trabajo
 docs/subida.md             receptor NPUSCH nuevo: resultados, por qué y cómo se prueba
 docs/radio.md              controlador del USRP, UHD 4.10 y RX OVERFLOW
 docs/rendimiento.md        tiempo real: cómo se mide, qué se aceleró y qué no demuestra
