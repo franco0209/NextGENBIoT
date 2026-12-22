@@ -1,0 +1,26 @@
+--- constr_SEQUENCE.c.orig
++++ constr_SEQUENCE.c
+@@ -1149,8 +1149,10 @@
+ 		if(!epres) _ASN_DECODE_STARVED;
+ 
+ 		/* Get the extensions map */
+-		if(per_get_many_bits(pd, epres, 0, bmlength))
++		if(per_get_many_bits(pd, epres, 0, bmlength)) {
++			FREEMEM(epres);	/* nextGeNBIot O44 */
+ 			_ASN_DECODE_STARVED;
++		}
+ 
+ 		memset(&epmd, 0, sizeof(epmd));
+ 		epmd.buffer = epres;
+@@ -1362,8 +1364,10 @@
+ 		if(!epres) _ASN_DECODE_STARVED;
+ 
+ 		/* Get the extensions map */
+-		if(per_get_many_bits(pd, epres, 0, bmlength))
++		if(per_get_many_bits(pd, epres, 0, bmlength)) {
++			FREEMEM(epres);	/* nextGeNBIot O44 */
+ 			_ASN_DECODE_STARVED;
++		}
+ 
+ 		memset(&epmd, 0, sizeof(epmd));
+ 		epmd.buffer = epres;

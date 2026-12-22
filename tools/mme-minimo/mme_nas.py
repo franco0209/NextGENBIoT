@@ -50,6 +50,18 @@ def elementos(datos):
     return r
 
 
+CAUSAS = ("emergency", "highPriorityAccess", "mt-Access", "mo-Signalling", "mo-Data")
+
+
+def identidad(ie):
+    """Causa, S-TMSI (MMEC y M-TMSI) y GUMMEI (PLMN, MMEGI y MMEC) de un Initial UE Message."""
+    c = ie[134][0]
+    causa = "delay-TolerantAccess" if c == 0x80 else CAUSAS[c >> 4] if c >> 4 < len(CAUSAS) else "0x%02x" % c
+    s, g = ie.get(96), ie.get(75)
+    stmsi = "%02x%s" % ((s[0] << 8 | s[1]) >> 6 & 0xFF, s[2:6].hex()) if s else "no"
+    return "causa=%s s-tmsi=%s gummei=%s" % (causa, stmsi, g[1:].hex() if g else "no")
+
+
 def comprobar_id(registro, llega, esperado, mensaje):
     if llega != esperado:
         registro.write("%.3f ERROR %s con eNB-UE-S1AP-ID %s; el de esta conexion es %s\n"
@@ -153,6 +165,7 @@ def main():
                 ie = elementos(datos)
                 if datos[1] == INITIAL_UE:
                     enb_actual = ie[ID_ENB]
+                    registro.write("%.3f IDENTIDAD %s\n" % (time.time(), identidad(ie)))
                     registro.write("%.3f INITIAL_UE_NAS %s\n" % (time.time(), nas_de(ie[ID_NAS]).hex()))
                     enviar_de_ue(conn, (contexto_inicial if ics else bajada_nas)(ie[ID_ENB], nas_bajada))
                     registro.write("%.3f DOWNLINK_NAS %s enviado\n" % (time.time(), nas_bajada.hex()))

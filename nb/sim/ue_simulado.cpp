@@ -3,7 +3,8 @@
 // eNB recibe. Sin emitir nada. El eNB de una sola tarea escribe la subtrama n+4 antes de leer la n+1, así que el UE
 // siempre ha oído la bajada antes de tener que responder.
 //
-// Variables: NB_CAPTURA_DIR (registro ue.log), NB_UE_FALLO (mudo, nack, nackdl, sordodl, desfase, rlcmalo), NB_UE_RLC_MALO
+// Variables: NB_CAPTURA_DIR (registro ue.log), NB_UE_FALLO (mudo, nack, nackdl, sordodl, desfase, rlcmalo, rrcmalo,
+// rrcantes), NB_UE_CAUSA, NB_UE_STMSI y NB_UE_GUMMEI (identidad y causa: ver opciones_ue), NB_UE_RLC_MALO
 // (con rlcmalo, solo esa PDU), NB_UE_RETARDO (muestras a 7,68),
 // NB_UE_AMPLITUD, NB_UE_SEMILLA, NB_UE_PREAMBULO, NB_UE_DESDE (subtrama), NB_UE_NAS (bytes del NAS del Msg5),
 // NB_UE_REPOSO (acceso estando conectado: 1, datos nuevos cuando el eNB deja de dar turnos; 2, en plena bajada),
@@ -132,6 +133,9 @@ extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
   o.reposo = int(entero("NB_UE_REPOSO", 0));
   o.ndi_rar0 = entero("NB_UE_NDI_RAR", 0) != 0;
   o.rlc_malo = int(entero("NB_UE_RLC_MALO", 0));
+  o.causa = int(entero("NB_UE_CAUSA", -1));
+  o.stmsi = int(entero("NB_UE_STMSI", 0));
+  o.gummei = int(entero("NB_UE_GUMMEI", 0));
   o.preambulo = int(entero("NB_UE_PREAMBULO", 3));
   o.desde = entero("NB_UE_DESDE", 2000);
   r->spt = n_rb == 6 ? 1920 : 7680;

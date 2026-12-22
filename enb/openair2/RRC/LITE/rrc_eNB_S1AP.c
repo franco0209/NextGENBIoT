@@ -595,12 +595,10 @@ rrc_eNB_send_S1AP_NAS_FIRST_REQ(
     		  ctxt_pP->module_id, ue_context_pP->ue_context.ue_initial_id);
     }
 
-    /* Assume that cause is coded in the same way in RRC and S1ap, just check that the value is in S1ap range */
-    AssertFatal(ue_context_pP->ue_context.establishment_cause < RRC_CAUSE_LAST,
-    "Establishment cause invalid (%jd/%d) for eNB %d!",
-    ue_context_pP->ue_context.establishment_cause, RRC_CAUSE_LAST, ctxt_pP->module_id);
-
-    S1AP_NAS_FIRST_REQ (message_p).establishment_cause = ue_context_pP->ue_context.establishment_cause;
+    /* nextGeNBIot O41: ya viene convertida de Msg3 (nb_causa_s1ap); un valor de la radio no puede parar el eNB */
+    S1AP_NAS_FIRST_REQ (message_p).establishment_cause =
+      ue_context_pP->ue_context.establishment_cause >= 0 && ue_context_pP->ue_context.establishment_cause < RRC_CAUSE_LAST ?
+      ue_context_pP->ue_context.establishment_cause : RRC_CAUSE_MO_DATA;
 
     /* Forward NAS message */S1AP_NAS_FIRST_REQ (message_p).nas_pdu.buffer =
     rrcConnectionSetupComplete->dedicatedInfoNAS_r13.buf;
@@ -632,9 +630,14 @@ rrc_eNB_send_S1AP_NAS_FIRST_REQ(
         S1AP_NAS_FIRST_REQ (message_p).ue_identity.presenceMask |= UE_IDENTITIES_gummei;
 
         if (r_mme->plmn_Identity != NULL) {
+          /* nextGeNBIot O42: el PLMN entero; antes se copiaba solo la primera cifra del MCC y del MNC. Sin MCC, el de la celda */
+          S1AP_NAS_FIRST_REQ (message_p).ue_identity.gummei.mcc = enb_config_get()->properties[ctxt_pP->module_id]->mcc;
           if ((r_mme->plmn_Identity->mcc != NULL) && (r_mme->plmn_Identity->mcc->list.count > 0)) {
             /* Use first indicated PLMN MCC if it is defined */
-            S1AP_NAS_FIRST_REQ (message_p).ue_identity.gummei.mcc = *r_mme->plmn_Identity->mcc->list.array[0];
+            S1AP_NAS_FIRST_REQ (message_p).ue_identity.gummei.mcc = 0;
+            for (int k = 0; k < r_mme->plmn_Identity->mcc->list.count; k++)
+              S1AP_NAS_FIRST_REQ (message_p).ue_identity.gummei.mcc =
+                S1AP_NAS_FIRST_REQ (message_p).ue_identity.gummei.mcc * 10 + *r_mme->plmn_Identity->mcc->list.array[k];
             LOG_I(S1AP, "[eNB %d] Build S1AP_NAS_FIRST_REQ adding in s_TMSI: GUMMEI MCC %u ue %x\n",
                 ctxt_pP->module_id,
                 S1AP_NAS_FIRST_REQ (message_p).ue_identity.gummei.mcc,
@@ -643,7 +646,10 @@ rrc_eNB_send_S1AP_NAS_FIRST_REQ(
 
           if (r_mme->plmn_Identity->mnc.list.count > 0) {
             /* Use first indicated PLMN MNC if it is defined */
-            S1AP_NAS_FIRST_REQ (message_p).ue_identity.gummei.mnc = *r_mme->plmn_Identity->mnc.list.array[0];
+            for (int k = 0; k < r_mme->plmn_Identity->mnc.list.count; k++)
+              S1AP_NAS_FIRST_REQ (message_p).ue_identity.gummei.mnc =
+                S1AP_NAS_FIRST_REQ (message_p).ue_identity.gummei.mnc * 10 + *r_mme->plmn_Identity->mnc.list.array[k];
+            S1AP_NAS_FIRST_REQ (message_p).ue_identity.gummei.mnc_len = r_mme->plmn_Identity->mnc.list.count;
             LOG_I(S1AP, "[eNB %d] Build S1AP_NAS_FIRST_REQ adding in s_TMSI: GUMMEI MNC %u ue %x\n",
                   ctxt_pP->module_id,
                   S1AP_NAS_FIRST_REQ (message_p).ue_identity.gummei.mnc,

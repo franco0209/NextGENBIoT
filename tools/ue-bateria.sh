@@ -2,7 +2,7 @@
 # Batería del UE simulado (docs/ue-simulado.md): todos los casos, uno tras otro.
 #   tools/ue-bateria.sh IMAGEN SALIDA [25|6] [caso[:VAR=v,...] ...]
 # Sin casos, los de la lista. Las variables de tools/ue-simulado.sh puestas en el entorno (HERRAMIENTAS, RITMO_US,
-# SEG...) valen para todos. Tiene que pasar todo; los tres de mensaje demasiado largo, con un rechazo limpio: el caso
+# SEG...) valen para todos. PROCESOS=n pasa n casos a la vez (1): cada uno va en su contenedor y con su red. Tiene que pasar todo; los tres de mensaje demasiado largo, con un rechazo limpio: el caso
 # falla, pero el eNB ni cae ni deja informe de AddressSanitizer.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -10,16 +10,18 @@ IMG=${1:?imagen}; SALIDA=${2:?directorio de salida}; PRB=${3:-25}
 shift $(( $# < 3 ? $# : 3 ))
 casos=("$@")
 (( ${#casos[@]} )) || casos=(
-  normal nack nackdl sordodl rlcmalo mudo desfase
+  normal nack nackdl sordodl rlcmalo rrcmalo rrcantes mudo desfase
   normal:VECES=3 normal:NAS_BAJADA=1400 normal:NAS_BAJADA=1596 normal:LIBERAR=2,NAS_BAJADA=1400
   normal:NAS_SUBIDA=1000 normal:NAS_SUBIDA=3000
   normal:REPOSO=1 normal:REPOSO=1,VECES=2 normal:REPOSO=1,NDI_RAR=1 normal:REPOSO=2,NAS_BAJADA=1400
   normal:ICS=1 normal:ICS=1,VECES=2 normal:ICS=1,VECES=2,LIBERAR=0 normal:ICS=1,NAS_BAJADA=1400
+  normal:CAUSA=0 normal:CAUSA=3 normal:CAUSA=4 normal:CAUSA=7 normal:STMSI=1,VECES=3
+  normal:STMSI=2,VECES=2,GUMMEI=1 normal:GUMMEI=2 rrcmalo:VECES=2
   normal:NAS_BAJADA=4000 normal:NAS_SUBIDA=9010 normal:ICS=1,NAS_BAJADA=4000
 )
 mkdir -p "$SALIDA"
-mal=0
-for c in "${casos[@]}"; do
+uno() {
+  local c=$1 mal=0
   nombre=${c%%:*}; vars=
   [[ $c == *:* ]] && vars=${c#*:}
   dir=$SALIDA/prb$PRB-${c//[:=,]/_}
@@ -39,6 +41,17 @@ for c in "${casos[@]}"; do
       if (( !estado && !caida )); then echo "PASA  $c"
       else echo "FALLA $c (ver $dir)"; mal=1; fi ;;
   esac
+  return $mal
+}
+mal=0
+for c in "${casos[@]}"; do
+  while (( $(jobs -rp | wc -l) >= ${PROCESOS:-1} )); do sleep 0.2; done
+  uno "$c" > "$SALIDA/prb$PRB-${c//[:=,]/_}.veredicto" &
+done
+wait
+for c in "${casos[@]}"; do
+  cat "$SALIDA/prb$PRB-${c//[:=,]/_}.veredicto"
+  grep -q '^PASA' "$SALIDA/prb$PRB-${c//[:=,]/_}.veredicto" || mal=1
 done
 if (( mal )); then echo "BATERÍA CON FALLOS (PRB $PRB)"; exit 1; fi
 echo "BATERÍA COMPLETA (PRB $PRB): ${#casos[@]} casos"

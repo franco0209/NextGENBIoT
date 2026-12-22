@@ -407,3 +407,35 @@ Cuando el MME manda el NAS en un Initial Context Setup (con portador), la primer
 **Qué se cambió.** Los contadores de portadores vuelven a cero al liberar y al empezar una conexión nueva (también si la anterior no recibió orden de liberar), y el borrado de túneles ignora un identificador fuera de la tabla.
 
 **Comprobado.** Bajo AddressSanitizer, `ICS=1,VECES=3` e `ICS=1,VECES=2,LIBERAR=0` (reconexión sin liberar) pasan y todas las respuestas llevan la dirección y el TEID del túnel. Antes, `ICS=1,VECES=2` daba un desbordamiento de montón en `gtpv1u_delete_s1u_tunnel`.
+
+## O41 — La causa de establecimiento llegaba mal al MME, y dos valores paraban el eNB
+
+**Estado: corregido (22-12-2026).** Base: [Medido] con el UE simulado (`CAUSA=0..7`). Falta verlo en campo.
+
+RRC copiaba la causa del Msg3 a S1AP sin convertirla, pero NB-IoT y S1AP las numeran distinto. Un registro normal (`mo-Signalling`) llegaba al MME como `highPriorityAccess`, los datos como `mt-Access` y `mt-Access` como `emergency`. Las causas 6 y 7 (reservadas) no existen en S1AP: un `AssertFatal` apagaba el eNB. Bastaba un Msg3 de cualquier módem, sin autenticar.
+
+**Qué se cambió.** `nb_causa_s1ap` las traduce. `mo-ExceptionData` no existe en la gramática S1AP R10.5 y va como `mo-Data`, igual que los valores reservados.
+
+## O42 — La segunda conexión llevaba la identidad de la primera
+
+**Estado: corregido (22-12-2026).** Base: [Medido] con el UE simulado (`STMSI=1,VECES=3`; `STMSI=2,VECES=2,GUMMEI=1`). Falta verlo en campo.
+
+El contexto RRC se reaprovecha entre conexiones (RNTI fijo) y en ese camino no se leían ni la identidad ni la causa del Msg3 nuevo. Un módem que se registra con identidad aleatoria y vuelve con su S-TMSI llegaba al MME sin S-TMSI; al revés, llegaba con el de la conexión anterior. Además, si el Msg5 traía el PLMN del MME registrado, solo se copiaba la primera cifra del MCC y del MNC: 999/70 salía como `000970` y no como `99f907`.
+
+**Qué se cambió.** Cada Msg3 fija identidad, causa y estado de la conexión, y el PLMN del GUMMEI se copia entero.
+
+## O43 — El eNB atendía mensajes RRC que no tocaban
+
+**Estado: corregido (22-12-2026).** Base: [Medido] con el UE simulado (`rrcmalo`, `rrcantes`); lo del identificador 3, [Leído].
+
+- Un segundo RRCConnectionSetupComplete-NB abría otra conexión en el MME con el mismo módem, y las dos se cruzaban.
+- Un RRCConnectionReconfigurationComplete-NB que nadie pidió lanzaba una respuesta de Initial Context Setup y, con identificador 3, leía fuera de una tabla de 3.
+- Un SecurityModeComplete hacía que el eNB mandara un mensaje de LTE por un canal que NB-IoT no usa.
+
+**Qué se cambió.** `nb_dcch_esperado` descarta lo que no corresponde al estado de la conexión. Con CP-CIoT solo se aceptan el SetupComplete (una vez) y después los NAS de subida. Lo descartado se libera.
+
+## O44 — Fuga en el decodificador ASN.1 con mensajes cortados
+
+**Estado: corregido (22-12-2026).** Base: [Medido] con `tests/fuzz_asn1.py`.
+
+El código que genera asn1c no liberaba el mapa de extensiones si el mensaje se cortaba en él: unos 800 bytes por mensaje. Se corrige con un parche del código generado de RRC (`fix_asn1`). Con él, 4 millones de mensajes al azar no dan accesos fuera de sitio ni fugas. El de S1AP, que solo recibe del MME, no se ha tocado.

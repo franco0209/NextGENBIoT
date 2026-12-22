@@ -45,13 +45,17 @@ struct opciones_ue {
   double amplitud = 300;             // de la señal transmitida, en LSB
   int retardo = 0;                   // de ida y vuelta, en muestras a 7,68 MS/s
   std::string fallo;                 // "", "mudo", "desfase" (controles negativos), "nack" (Msg4), "nackdl" (datos),
-                                     // "sordodl" (un bloque de datos que no se oye) o "rlcmalo" (PDU de RLC mal formadas)
+                                     // "sordodl" (un bloque de datos que no se oye) o "rlcmalo" (PDU de RLC mal formadas),
+                                     // "rrcmalo" (mensajes RRC que no tocan, tras el Msg5) o "rrcantes" (antes del Msg5)
   int rlc_malo = 0;                  // con "rlcmalo": solo esta (1..6); 0: las seis
   uint32_t semilla = 0;              // 0: el Msg3 lleva la identidad original
   int largo_nas = 0;                 // bytes del NAS del Msg5; 0: la petición corta
   bool espera_release = false;       // el MME liberará el contexto: se espera el RRCConnectionRelease-NB
   int veces = 1;                     // accesos completos seguidos, como un módem que se reinicia
   int reposo = 0;                    // acceso estando conectado: 1, con datos nuevos cuando ya no hay turnos; 2, en plena bajada
+  int causa = -1;                    // establishmentCause-r13 del Msg3 (0..7); -1: mo-Signalling
+  int stmsi = 0;                     // identidad del Msg3: 0, aleatoria; 1, S-TMSI en los accesos pares; 2, en los impares
+  int gummei = 0;                    // registeredMME en el Msg5: 1, con PLMN; 2, sin él
   bool ndi_rar0 = false;             // otra lectura de TS 36.321 5.4.2.1: el Msg3 con la concesión del RAR cuenta como NDI 0
 };
 
@@ -437,6 +441,23 @@ class ue {
       ul_tb_ = {0x00, 0x3a, 0x22, 0x24, 0x68, 0xac, 0xf1, 0x34, 0x40, 0x00, 0x00};
       if (o_.semilla)   // otra identidad aleatoria: la contención debe devolver exactamente la que se mandó
         for (int k = 0; k < 4; k++) ul_tb_[size_t(3 + k)] ^= uint8_t(o_.semilla >> (8 * k));
+      // El RRCConnectionRequest-NB empieza en el byte 2: identidad en los bits 7 a 46 (el 6 dice cuál) y causa en 47 a 49
+      auto poner = [this](int bit, int ancho, uint32_t v) {
+        for (int k = 0; k < ancho; k++) {
+          uint8_t &o = ul_tb_[size_t(2 + (bit + k) / 8)];
+          const int d = 7 - (bit + k) % 8;
+          o = uint8_t((o & ~(1 << d)) | (v >> (ancho - 1 - k) & 1) << d);
+        }
+      };
+      const bool con_stmsi = o_.stmsi && acceso_ % 2 == o_.stmsi - 1;
+      if (con_stmsi) {
+        poner(6, 1, 0);
+        poner(7, 8, MMEC);
+        poner(15, 32, M_TMSI + uint32_t(acceso_));
+      }
+      if (o_.causa >= 0) poner(47, 3, uint32_t(o_.causa));
+      if (con_stmsi) escribir("IDENTIDAD s-tmsi %02x%08x", MMEC, M_TMSI + uint32_t(acceso_));
+      else escribir("IDENTIDAD aleatoria");
       ul_ndi_ = 0;
       const long inicio = b.fin + K0[retardo] + 1;
       fase_ = fase::msg4;
@@ -516,7 +537,11 @@ class ue {
     // El NDI de lo recibido con el TC-RNTI (el Msg4) no cuenta para el del C-RNTI (TS 36.321 5.3.2.2): el primer
     // bloque de datos es nuevo lleve el NDI que lleve (dl_ndi_ sigue en -1)
     plazo_ = b.fin + 20000;   // con NAS de 1400 bytes el recorrido pasa de 6 s
-    cola_.push_back({msg5(nas1(o_.largo_nas)), 0});
+    if (o_.fallo == "rrcantes")
+      for (int k : {8, 1, 3}) cola_.push_back({rrc_malo(k), 3});
+    cola_.push_back({msg5(nas1(o_.largo_nas), o_.gummei), 0});
+    if (o_.fallo == "rrcmalo")
+      for (int k = 1; k <= 7; k++) cola_.push_back({rrc_malo(k), 3});
   }
 
   void datos(const receptor_bajada::bloque &b) {
@@ -653,14 +678,44 @@ class ue {
     }
   };
 
-  static std::vector<uint8_t> msg5(const std::vector<uint8_t> &nas) {   // RRCConnectionSetupComplete-NB
+  static constexpr uint8_t MMEC = 0x5a;
+  static constexpr uint32_t M_TMSI = 0xc1234560;
+
+  // Mensajes UL-DCCH-NB bien codificados (salvo el 7) que el eNB no ha pedido o que no tocan en ese momento
+  static std::vector<uint8_t> rrc_malo(int caso) {
+    escritor w;
+    switch (caso) {
+      case 1: case 2:                                // RRCConnectionReconfigurationComplete-NB, con identificador 0 y 3
+        w.bits(0, 5); w.bits(caso == 1 ? 0 : 3, 2); w.bits(0, 3); break;
+      case 3: w.bits(3, 5); w.bits(0, 4); break;     // SecurityModeComplete
+      case 4: return msg5({0x07, 0x41, 0xba, 0xad}, 0);   // un segundo RRCConnectionSetupComplete-NB
+      case 5: w.bits(1, 1); break;                   // messageClassExtension
+      case 6: w.bits(15, 5); break;                  // spare1
+      case 7: w.bits(6, 5); w.bits(0, 3); w.bits(100, 8); w.bits(7, 8); break;   // NAS de 100 bytes que se corta en el primero
+      default: return subida_nas({0x07, 0x56, 0xba, 0xad});   // 8: NAS de subida
+    }
+    return w.v;
+  }
+
+  static std::vector<uint8_t> msg5(const std::vector<uint8_t> &nas, int gummei) {   // RRCConnectionSetupComplete-NB
     escritor w;
     w.bits(0, 1);   // UL-DCCH c1
     w.bits(2, 4);   // rrcConnectionSetupComplete-r13
     w.bits(0, 2);   // rrc-TransactionIdentifier
     w.bits(0, 1);   // criticalExtensions r13
-    w.bits(0, 6);   // sin opcionales
+    w.bits(gummei ? 16 : 0, 6);   // opcionales: solo registeredMME-r13, si se pide
     w.bits(0, 3);   // selectedPLMN-Identity 1
+    if (gummei) {
+      w.bits(gummei == 1, 1);
+      if (gummei == 1) {   // PLMN 999/70: con MCC, y MNC de dos cifras
+        w.bits(1, 1);
+        for (int d : {9, 9, 9}) w.bits(uint32_t(d), 4);
+        w.bits(0, 1);
+        for (int d : {7, 0}) w.bits(uint32_t(d), 4);
+      }
+      w.bits(0x8001, 16);   // mmegi
+      w.bits(MMEC, 8);
+    }
     w.octetos(nas);
     return w.v;
   }
@@ -711,7 +766,7 @@ class ue {
   // ---- MAC de subida ----
   struct pendiente {
     std::vector<uint8_t> datos;
-    int tipo = 0;        // 0 Msg5, 1 respuesta NAS, 2 datos tras el reposo
+    int tipo = 0;        // 0 Msg5, 1 respuesta NAS, 2 datos tras el reposo, 3 mensaje que no toca
     size_t enviado = 0;
   };
 
@@ -829,7 +884,8 @@ class ue {
         pdu.insert(pdu.end(), p.datos.begin() + long(p.enviado), p.datos.begin() + long(p.enviado + trozo));
         sdu.push_back({3, pdu});
         p.enviado += trozo;
-        static const char *const NOMBRE[] = {"Msg5", "respuesta NAS", "datos tras el reposo"};
+        static const char *const NOMBRE[] = {"Msg5", "respuesta NAS", "datos tras el reposo",
+                                              "mensaje RRC que no toca"};
         escribir("RLC envía SN %d (%zu de %zu bytes de %s)", tx_sn_, trozo, p.datos.size(), NOMBRE[p.tipo]);
         if (ultimo) {
           if (p.tipo == 0) {
@@ -840,6 +896,8 @@ class ue {
             nas2_sn_ = tx_sn_;
             escribir("NAS de subida: %s", hex(nas2()).c_str());
             hito("NAS_SUBIDA");
+          } else if (p.tipo == 3) {
+            escribir("RRC que no toca: %s", hex(p.datos).c_str());
           } else {
             nas3_sn_ = tx_sn_;
             escribir("NAS de subida: %s", hex(nas3()).c_str());

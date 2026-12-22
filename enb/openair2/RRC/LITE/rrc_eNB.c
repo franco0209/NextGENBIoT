@@ -3359,6 +3359,17 @@ openair_rrc_eNB_configuration(
   return 0;
 
 }
+/* nextGeNBIot O41: causa de establecimiento de NB-IoT (TS 36.331) con la numeracion de S1AP (TS 36.413 9.2.1.3a). La
+   gramatica S1AP R10.5 no tiene mo-ExceptionData: va como datos, igual que los valores reservados. */
+static EstablishmentCause_t nb_causa_s1ap(EstablishmentCause_NB_r13_t causa)
+{
+  switch (causa) {
+  case EstablishmentCause_NB_r13_mt_Access:                   return RRC_CAUSE_MT_ACCESS;
+  case EstablishmentCause_NB_r13_mo_Signalling:               return RRC_CAUSE_MO_SIGNALLING;
+  case EstablishmentCause_NB_r13_delayTolerantAccess_v1330:   return RRC_CAUSE_DELAY_TOLERANT_ACCESS;
+  default:                                                    return RRC_CAUSE_MO_DATA;
+  }
+}
 
 /*------------------------------------------------------------------------------*/
 int
@@ -3411,6 +3422,21 @@ rrc_eNB_decode_ccch_NB_IoT(
         ue_context_p->ue_context.nb_of_e_rabs = 0;
         ue_context_p->ue_context.setup_e_rabs = 0;
 #endif
+        /* nextGeNBIot O42: la identidad y la causa son las de este Msg3, no las de la conexion anterior */
+        ue_context_p->ue_context.Status = RRC_IDLE_NB_IoT;
+        ue_context_p->ue_context.establishment_cause = nb_causa_s1ap(rrcConnectionRequest_NB->establishmentCause_r13);
+        memset(&ue_context_p->ue_context.Initialue_identity_s_TMSI, 0, sizeof(ue_context_p->ue_context.Initialue_identity_s_TMSI));
+        ue_context_p->ue_context.random_ue_identity = NOT_A_RANDOM_UE_IDENTITY;
+        if (rrcConnectionRequest_NB->ue_Identity_r13.present == InitialUE_Identity_PR_s_TMSI) {
+          S_TMSI_t *s = &rrcConnectionRequest_NB->ue_Identity_r13.choice.s_TMSI;
+          ue_context_p->ue_context.Initialue_identity_s_TMSI.presence = TRUE;
+          ue_context_p->ue_context.Initialue_identity_s_TMSI.mme_code = BIT_STRING_to_uint8(&s->mmec);
+          ue_context_p->ue_context.Initialue_identity_s_TMSI.m_tmsi = BIT_STRING_to_uint32(&s->m_TMSI);
+        } else if (rrcConnectionRequest_NB->ue_Identity_r13.present == InitialUE_Identity_PR_randomValue &&
+                   rrcConnectionRequest_NB->ue_Identity_r13.choice.randomValue.size == 5) {
+          memcpy((uint8_t *)&random_value + 3, rrcConnectionRequest_NB->ue_Identity_r13.choice.randomValue.buf, 5);
+          ue_context_p->ue_context.random_ue_identity = random_value;
+        }
 
         MSC_LOG_RX_DISCARDED_MESSAGE(
           MSC_RRC_ENB,
@@ -3508,7 +3534,7 @@ rrc_eNB_decode_ccch_NB_IoT(
         if (ue_context_p != NULL) {
 
 
-          ue_context_p->ue_context.establishment_cause = rrcConnectionRequest_NB->establishmentCause_r13;
+          ue_context_p->ue_context.establishment_cause = nb_causa_s1ap(rrcConnectionRequest_NB->establishmentCause_r13);
     if (stmsi_received==0)
       LOG_I(RRC, PROTOCOL_RRC_CTXT_UE_FMT" Accept new connection from UE random UE identity (0x%" PRIx64 ") MME code %u TMSI %u cause %ld\n",
       PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP),
@@ -3946,6 +3972,36 @@ rrc_eNB_decode_ccch(
 
 /************************************Decode DCCH for NB_IoT*****************************************/
 //-----------------------------------------------------------------------------
+/* nextGeNBIot O43: si un UL-DCCH-NB corresponde al estado de la conexion. Con CP-CIoT el eNB no activa la seguridad ni
+   reconfigura, asi que nadie espera esas respuestas. Sin CP-CIoT, el identificador de transaccion (0..3, lo elige el
+   modem) tiene que caber en las tablas de configuraciones pendientes. */
+static int nb_dcch_esperado(const UL_DCCH_Message_NB_t *m, const struct rrc_eNB_ue_context_s *ue)
+{
+  if (ue == NULL || m->message.present != UL_DCCH_MessageType_NB_PR_c1) return 0;
+
+  const int conectado = ue->ue_context.Status == RRC_CONNECTED_NB_IoT || ue->ue_context.Status == RRC_RECONFIGURED_NB_IoT;
+
+  switch (m->message.choice.c1.present) {
+  case UL_DCCH_MessageType_NB__c1_PR_rrcConnectionSetupComplete_r13:
+    return !conectado && m->message.choice.c1.choice.rrcConnectionSetupComplete_r13.criticalExtensions.present ==
+                             RRCConnectionSetupComplete_NB__criticalExtensions_PR_rrcConnectionSetupComplete_r13;
+
+  case UL_DCCH_MessageType_NB__c1_PR_ulInformationTransfer_r13:
+    return conectado && m->message.choice.c1.choice.ulInformationTransfer_r13.criticalExtensions.present ==
+                            ULInformationTransfer_NB__criticalExtensions_PR_ulInformationTransfer_r13;
+
+  case UL_DCCH_MessageType_NB__c1_PR_rrcConnectionReconfigurationComplete_r13:
+    return conectado && !nb_ajustes()->cp_ciot &&
+           m->message.choice.c1.choice.rrcConnectionReconfigurationComplete_r13.rrc_TransactionIdentifier < RRC_TRANSACTION_IDENTIFIER_NUMBER;
+
+  case UL_DCCH_MessageType_NB__c1_PR_securityModeComplete_r13:
+    return conectado && !nb_ajustes()->cp_ciot;
+
+  default:
+    return 0;
+  }
+}
+
 int rrc_eNB_decode_dcch_NB_IoT(
   const protocol_ctxt_t* const ctxt_pP,
   const rb_id_t                Srb_id, //Dcch_index
@@ -4015,6 +4071,16 @@ if (dec_rval.code != RC_OK) {
   ue_context_p = rrc_eNB_get_ue_context(
                    &eNB_rrc_inst[ctxt_pP->module_id],
                    ctxt_pP->rnti);
+
+  /* nextGeNBIot O43: solo se atiende lo que toca en cada momento. Un modem puede mandar cualquier mensaje bien codificado. */
+  if (!nb_dcch_esperado(ul_dcch_msg_NB_IoT, ue_context_p)) {
+    LOG_W(RRC, PROTOCOL_RRC_CTXT_UE_FMT" UL-DCCH-NB descartado: mensaje %d en estado %d\n",
+          PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP),
+          ul_dcch_msg_NB_IoT->message.present == UL_DCCH_MessageType_NB_PR_c1 ? (int)ul_dcch_msg_NB_IoT->message.choice.c1.present : -1,
+          ue_context_p ? (int)ue_context_p->ue_context.Status : -1);
+    ASN_STRUCT_FREE(asn_DEF_UL_DCCH_Message_NB, ul_dcch_msg_NB_IoT);
+    return -1;
+  }
 
   if (ul_dcch_msg_NB_IoT->message.present == UL_DCCH_MessageType_NB_PR_c1) {
 

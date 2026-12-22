@@ -60,22 +60,25 @@
 
 ### Lazo cerrado con un UE simulado: hecho, empezar por aquí
 
-`tools/ue-simulado.sh` recorre el acceso entero a través del eNB (NPRACH → RAR → Msg3 → Msg4 → NAS → liberación) a 7,68 y a 1,92 MS/s, sin radio ([UE simulado](ue-simulado.md)). Con él (y con AddressSanitizer) aparecieron y se corrigieron [O24–O40](correcciones.md): concesiones fuera de norma, mensajes largos que se perdían o mataban la conexión, la liberación que no llegaba al módem, el identificador S1AP viejo en la segunda conexión, el acceso de un módem ya conectado, la lectura SCTP de 1024 bytes, dos accesos a memoria fuera de sitio, una cabecera MAC de subida que un módem podía usar para escribir en la pila del eNB, PDU de RLC o mensajes largos con los que cualquier módem podía pararlo, y una segunda conexión con portador que lo tumbaba. En reposo no cambia nada de lo que se emite, y en la captura de acceso inyectado solo cambia el MCS de las concesiones que pasaban de 1000 bits (O24). En una sesión real cambia además lo que sale al aire al entregar datos, al liberar, con los NAS largos, cuando un módem conectado vuelve a acceder y al repetir un bloque de bajada sin confirmar (O26, O27, O29, O30, O33, O37 y O38).
+`tools/ue-simulado.sh` recorre el acceso entero a través del eNB (NPRACH → RAR → Msg3 → Msg4 → NAS → liberación) a 7,68 y a 1,92 MS/s, sin radio ([UE simulado](ue-simulado.md)). Con él (y con AddressSanitizer) aparecieron y se corrigieron [O24–O44](correcciones.md): concesiones fuera de norma, mensajes largos que se perdían o mataban la conexión, la liberación que no llegaba al módem, el identificador S1AP viejo en la segunda conexión, el acceso de un módem ya conectado, la lectura SCTP de 1024 bytes, dos accesos a memoria fuera de sitio, una cabecera MAC de subida que un módem podía usar para escribir en la pila del eNB, PDU de RLC o mensajes largos con los que cualquier módem podía pararlo, y una segunda conexión con portador que lo tumbaba. En reposo no cambia nada de lo que se emite, y en la captura de acceso inyectado solo cambia el MCS de las concesiones que pasaban de 1000 bits (O24). En una sesión real cambia además lo que sale al aire al entregar datos, al liberar, con los NAS largos, cuando un módem conectado vuelve a acceder y al repetir un bloque de bajada sin confirmar (O26, O27, O29, O30, O33, O37 y O38).
 
-**Quedó sin hacer el 22-12-2026** y conviene antes de ir a campo:
+**22-12-2026, segunda sesión: O41–O44.** Con O40 pasaron `tools/verificar-imagen.sh` y la batería entera bajo AddressSanitizer (48 de 48 a 25 y 6 PRB), que estaban pendientes. Al ampliar el UE simulado (identidad, causa y mensajes RRC que no tocan) y pasar datos al azar por los decodificadores RRC salieron [O41–O44](correcciones.md). El más grave: una causa reservada en el Msg3 apagaba el eNB.
 
-- La batería entera bajo AddressSanitizer sobre la versión con O40 ([cómo](ue-simulado.md#la-batería)). Sobre esa versión, bajo AddressSanitizer solo se pasaron los dos casos de O40. Sin él, la batería entera pasó a 25 y 6 PRB.
-- `tools/verificar-imagen.sh` sobre la imagen final. Desde O24 no se ha pasado y es la única comprobación que incluye el banco de subida. La bajada sí está comparada (`DESDE_CERO=1 tools/candidata.sh`: idéntica).
+- Con O41–O43, la batería ampliada (34 casos) pasa a 25 y 6 PRB, también bajo AddressSanitizer y sin informes. O44 se comprobó aparte con `tests/fuzz_asn1.py`.
+- La imagen final, desde cero y con O44, pasa `DESDE_CERO=1 tools/candidata.sh`: bajada idéntica en reposo, acceso, X300 simulado y dos RX OVERFLOW, planificador en 1152 celdas y vuelta de la hipertrama.
+- También pasan sobre ella `tools/verificar-imagen.sh` (con el banco de subida), siete casos clave del UE simulado a cada ritmo y 4 millones de mensajes de `tests/fuzz_asn1.py`.
+- Cambia lo que recibe el MME: la causa de establecimiento y la identidad de cada conexión. Conviene mirarlo en el núcleo durante la sesión de campo.
 
-En el equipo donde se compiló, `nextgenbiot/enb:22.04` y `nextgenbiot/compilacion:22.04` ya llevan hasta O40, y `nextgenbiot/asan:o40` es la de AddressSanitizer.
+En el equipo donde se compiló, `nextgenbiot/enb:22.04` y `nextgenbiot/compilacion:22.04` llevan hasta O44; las de O40 quedan con la etiqueta `antes-o41`. `nextgenbiot/asan:o41` lleva hasta O43.
 
 Para seguir:
 
 1. Sesión de campo con esta versión, a 7,68 MS/s y después a 1,92: registro, datos en los dos sentidos, liberación y un segundo registro sin reiniciar el eNB. Probar también que el módem, conectado y tras más de 33 s sin tráfico, consiga mandar un dato: hará un NPRACH estando conectado (O37). Y, con mala señal, que la bajada perdida llegue al repetirse (O38). Si el MME usa portador (Initial Context Setup), el segundo registro comprueba además O40.
 2. Lo que el UE simulado aún no hace: cobertura CE1/CE2 y repeticiones altas, desfase de frecuencia y canal con desvanecimiento, seguridad AS y varios módems.
-3. Sin revisar con datos al azar: los decodificadores ASN.1, y en RLC AM la reordenación y la retransmisión. Los analizadores de cabeceras MAC y de PDU RLC AM sí (`tests/fuzz_mac.py`, `tests/fuzz_rlc.py`).
+3. Sin revisar con datos al azar: el decodificador S1AP y, en RLC AM, la reordenación y la retransmisión. Los analizadores de cabeceras MAC, de PDU RLC AM y de los mensajes RRC de subida sí (`tests/fuzz_mac.py`, `tests/fuzz_rlc.py`, `tests/fuzz_asn1.py`).
 4. Lo que el eNB no hace y puede notarse en campo:
    - Paging: con el módem en reposo (tras liberar la conexión) la red no puede llegar a él; lo de bajada espera a que el módem transmita.
+   - `s1ap_eNB_handle_nas_first_req` cambia el byte 45 o 48 del Initial UE Message ya codificado si vale `0xd1`, para que el módem no pida el procedimiento de información ESM. Según el tamaño de los campos, ese byte puede ser otra cosa. Venía así en la versión de campo: decidir antes de quitarlo.
    - No pide repetir un Msg3 que llega mal: el módem repite el acceso entero.
    - El MAC no descuenta el SIB2/3 al colocar candidatos de DCI ([O21](correcciones.md)).
 5. Memoria, sin urgencia:

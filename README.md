@@ -83,7 +83,7 @@ tools/comparar_generado.py compara el código S1AP generado por dos versiones de
 tests/                     pruebas de las herramientas (test_herramientas.py) y, con datos al azar, de los analizadores MAC y RLC (fuzz_*.py)
 docs/plan.md               etapas y cómo se comprueba cada una
 docs/configuracion.md      sección NB_IoT_ajustes del .conf (sustituye las variables OAI_NB_*)
-docs/correcciones.md       correcciones propias (O8 a O40)
+docs/correcciones.md       correcciones propias (O8 a O44)
 docs/ue-simulado.md        UE simulado: qué recorre, casos y qué no prueba
 docs/subida.md             receptor NPUSCH nuevo: resultados, por qué y cómo se prueba
 docs/radio.md              controlador del USRP, UHD 4.10 y RX OVERFLOW

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # UE simulado (docs/ue-simulado.md): el eNB completo contra un UE de prueba, sin radio ni red. Recorre NPRACH, RAR,
 # Msg3, Msg4, ACK, Msg5 con NAS, estado RLC, NAS de bajada y su respuesta. No emite nada.
-#   tools/ue-simulado.sh IMAGEN SALIDA [normal|nack|nackdl|sordodl|rlcmalo|mudo|desfase]
+#   tools/ue-simulado.sh IMAGEN SALIDA [normal|nack|nackdl|sordodl|rlcmalo|rrcmalo|rrcantes|mudo|desfase]
 # nack: el UE rechaza el primer Msg4 (debe repetirse); nackdl, los primeros datos de bajada; sordodl: no oye el segundo
 # bloque de datos (ni ACK ni NACK). En los dos últimos el reenvío tiene que ser el mismo bloque con el mismo NDI.
 # rlcmalo: antes de su primer estado RLC envía PDU de RLC mal formadas (RLC_MALO=1..6: solo esa); el eNB las
 # descarta y el intercambio termina en la misma conexión.
+# rrcmalo: tras el Msg5 envía mensajes RRC bien codificados que no tocan (y uno cortado); rrcantes, antes del Msg5. El
+# eNB los descarta: al MME solo llega lo que toca y el intercambio termina en la misma conexión.
 # mudo (no envía el Msg3) y desfase (Msg3 una subtrama tarde) son controles negativos: deben quedarse sin Msg4.
 # PRB=6: a 1,92 MS/s. UL_RECEPTOR=ambos|nuevo|heredado (ambos; a 1,92, solo nuevo, que es el valor por defecto). RETARDO (muestras a 7,68 MS/s), SEMILLA, PLAZO
 # (subtramas), RITMO_US (1000 = tiempo real). NAS_SUBIDA y NAS_BAJADA: bytes de cada NAS (largos, obligan a partirlo
@@ -16,6 +18,9 @@
 # NAS_BAJADA largo). Con REPOSO no se libera el contexto. NDI_RAR=1 (con REPOSO=1): el UE cuenta el Msg3 del RAR como NDI 0
 # (otra lectura de la norma) y el primer acceso tiene que fallar y el segundo completarse.
 # ICS=1: el NAS de bajada llega en un Initial Context Setup Request y se exige la respuesta del eNB.
+# CAUSA=0..7: establishmentCause-NB del Msg3 (1, mo-Signalling). STMSI=1: los accesos pares se identifican con un S-TMSI;
+# 2: los impares (usar con VECES). GUMMEI=1: el Msg5 lleva el MME en que se registró, con PLMN; 2: sin PLMN. En todos
+# los accesos se comprueba que al MME lleguen la identidad y la causa de esa conexión.
 # HERRAMIENTAS: imagen con g++ y python si IMAGEN es la de ejecución.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,7 +28,7 @@ IMG=${1:?imagen}; SALIDA=${2:?directorio de salida}; CASO=${3:-normal}
 HERR=${HERRAMIENTAS:-$IMG}
 case $CASO in
   normal) FALLO= ;;
-  nack|nackdl|rlcmalo|mudo|desfase) FALLO=$CASO ;;
+  nack|nackdl|rlcmalo|rrcmalo|rrcantes|mudo|desfase) FALLO=$CASO ;;
   sordodl) FALLO=$CASO; NAS_BAJADA=${NAS_BAJADA:-1400} ;;   # hace falta más de un bloque de datos
   *) echo "caso desconocido: $CASO" >&2; exit 64 ;;
 esac
@@ -68,6 +73,7 @@ docker run --rm --network "container:$MME" --cap-add SYS_NICE --cap-add IPC_LOCK
   -e NB_UE_SEMILLA="${SEMILLA:-0}" -e NB_UE_PLAZO="${PLAZO:-40000}" -e NB_UE_RITMO_US="${RITMO_US:-1000}" \
   -e NB_UE_NAS="${NAS_SUBIDA:-0}" -e NB_UE_LIBERACION="${LIBERAR:-1}" -e NB_UE_VECES="${VECES:-1}" \
   -e NB_UE_REPOSO="${REPOSO:-0}" -e NB_UE_NDI_RAR="${NDI_RAR:-0}" \
+  -e NB_UE_CAUSA="${CAUSA:--1}" -e NB_UE_STMSI="${STMSI:-0}" -e NB_UE_GUMMEI="${GUMMEI:-0}" \
   -e NB_UE_RLC_MALO="${RLC_MALO:-0}" "${ARRANQUE[@]}"
 
 # Veredicto
@@ -89,7 +95,7 @@ nas() {
 echo "caso $CASO, PRB $PRB, receptor $RECEPTOR"
 grep '^RESULTADO' "$LOG" || falla "el UE no terminó"
 case $CASO in
-  normal|nack|nackdl|sordodl|rlcmalo)
+  normal|nack|nackdl|sordodl|rlcmalo|rrcmalo|rrcantes)
     hitos=(PREAMBULO RAR MSG3 CR_OK MSG4 ACK_MSG4 MSG5 RLC_ACK_MSG5 NAS_BAJADA)
     # con LIBERAR=2 la liberación llega detrás del NAS de bajada y el UE ya no contesta
     [[ ${LIBERAR:-1} == 2 ]] || hitos+=(NAS_SUBIDA RLC_ACK_NAS)
@@ -106,6 +112,13 @@ case $CASO in
       if [[ ${LIBERAR:-1} != 0 ]]; then hito "RELEASE$sufijo" || falla "no llegó el RRCConnectionRelease-NB (acceso $k)"; fi
     done
     nas 'NAS de subida (Msg5)' INITIAL_UE_NAS
+    # identidad y causa de cada conexión (TS 36.413 9.2.1.3a; la causa de datos excepcionales no existe en la versión 10)
+    causas=(mt-Access mo-Signalling mo-Data mo-Data delay-TolerantAccess mo-Data mo-Data mo-Data)
+    case ${GUMMEI:-0} in 0) g=no ;; *) g=99f90780015a ;; esac
+    esperada=$(sed -n 's/.* IDENTIDAD //p' "$LOG" | sed -e 's/^s-tmsi /s-tmsi=/' -e 's/^aleatoria/s-tmsi=no/' \
+               -e "s/^/causa=${causas[${CAUSA:-1}]} /" -e "s/\$/ gummei=$g/")
+    llegada=$(sed -n 's/.* IDENTIDAD //p' "$MLOG")
+    [[ $esperada == "$llegada" ]] || falla "identidad en el MME: esperada '$esperada', llegada '$llegada'"
     if [[ ${ICS:-0} == 1 ]]; then
       grep -a -q 'CP-CIoT: NAS del Initial Context Setup' "$SALIDA/enb.log" || falla "el NAS no vino en el Initial Context Setup"
       (( $(grep -c 'INITIAL_CONTEXT_SETUP_RESPONSE' "$MLOG") == ${VECES:-1} )) || falla "falta algún Initial Context Setup Response"
@@ -137,6 +150,12 @@ case $CASO in
       descartes=$(grep -a -c 'PDU RLC descartada' "$SALIDA/enb.log" || true)
       (( descartes >= $( (( ${RLC_MALO:-0} )) && echo 1 || echo 6 ) )) || falla "el eNB solo descartó $descartes PDU malas"
     fi
+    if [[ $CASO == rrcmalo || $CASO == rrcantes ]]; then
+      n=7; [[ $CASO == rrcantes ]] && n=3
+      (( $(grep -c ' RRC que no toca: ' "$LOG") == n * ${VECES:-1} )) || falla "no se enviaron todos los mensajes RRC que no tocan"
+      if [[ ${ICS:-0} == 0 ]] && grep -q INITIAL_CONTEXT_SETUP_RESPONSE "$MLOG"; then falla "el eNB contestó un Initial Context Setup que nadie pidió"; fi
+      ! grep -q 'RRC DL-DCCH de tipo' "$LOG" || falla "el eNB mandó un mensaje RRC que no toca"
+    fi
     if [[ $CASO == sordodl ]]; then
       grep -q ' sordodl: este bloque no se oye' "$LOG" || falla "no se llegó a perder ningún bloque de bajada"
       grep -a -q 'Datos de bajada: NACK' "$SALIDA/enb.log" || falla "el eNB no anotó la falta de respuesta"
@@ -155,7 +174,7 @@ if [[ ${NDI_RAR:-0} == 1 ]]; then
   (( fallidos == 1 )) || falla "se esperaba un acceso fallido antes del bueno, hubo $fallidos"
   errores=$(( errores - fallidos ))
 fi
-if [[ $CASO == normal || $CASO == nack* || $CASO == sordodl || $CASO == rlcmalo ]]; then (( errores == 0 )) || falla "$errores errores en el UE"; fi
+if [[ $CASO == normal || $CASO == nack* || $CASO == sordodl || $CASO == rlcmalo || $CASO == rrc* ]]; then (( errores == 0 )) || falla "$errores errores en el UE"; fi
 printf '  subidas recibidas por el eNB: %s\n' "$(grep -c 'SUBIDA recibida' "$SALIDA/enb.log" || true)"
 printf '  receptor nuevo/heredado: %s\n' "$(grep -o 'recibidos hasta ahora: nuevo [0-9]*, heredado [0-9]*' "$SALIDA/enb.log" | tail -n1 || true)"
 grep ' ERROR ' "$LOG" | head -n 8 || true
