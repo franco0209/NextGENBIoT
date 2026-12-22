@@ -58,7 +58,7 @@ tools/ue-simulado.sh nextgenbiot/compilacion:22.04 /tmp/ue
 ```
 enb/                       código del eNB (deriva de OAI; OAI Public License V1.0), solo lo que compila el eNB
 nb/                        núcleo propio en C++20, que va sustituyendo a OAI: comun/, phy/dl/ (bajada), phy/ul/
-                           (receptor NPUSCH), sim/ (módem simulado y banco de subida) y pruebas/
+                           (receptor NPUSCH), rrc/ (conexiones RRC), sim/ (módem simulado y banco de subida) y pruebas/
 enb/CMakeLists.txt         construcción del eNB (sustituye al CMake de OAI y a build_oai)
 config/enb.fix21.conf.tmpl configuración del eNB usada en campo el 16-12 (de Narrowcast-NB)
 docker/referencia/         construcción de referencia de 8bb4c94 (E1): la vara de medir
@@ -80,11 +80,12 @@ tools/mme-minimo/          MME de prueba: el S1 Setup para que el eNB emita sin 
 tools/ue-simulado.sh       el eNB entero contra un UE de prueba, sin radio
 tools/ue-bateria.sh        todos los casos del UE simulado, uno tras otro
 tools/comparar_generado.py compara el código S1AP generado por dos versiones del generador
-tests/                     pruebas de las herramientas (test_herramientas.py) y, con datos al azar, de los analizadores MAC y RLC (fuzz_*.py)
+tests/                     pruebas de las herramientas (test_herramientas.py) y, con datos al azar, de los analizadores MAC y RLC y del códec RRC (fuzz_*.py)
 docs/plan.md               etapas y cómo se comprueba cada una
 docs/configuracion.md      sección NB_IoT_ajustes del .conf (sustituye las variables OAI_NB_*)
 docs/correcciones.md       correcciones propias (O8 a O44)
 docs/ue-simulado.md        UE simulado: qué recorre, casos y qué no prueba
+docs/rrc.md                RRC propio: qué hace, qué ya no existe y qué pide a las capas siguientes
 docs/subida.md             receptor NPUSCH nuevo: resultados, por qué y cómo se prueba
 docs/radio.md              controlador del USRP, UHD 4.10 y RX OVERFLOW
 docs/rendimiento.md        tiempo real: cómo se mide, qué se aceleró y qué no demuestra

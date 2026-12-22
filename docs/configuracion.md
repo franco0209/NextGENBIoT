@@ -24,7 +24,7 @@ El eNB valida la sección al arrancar. Una clave desconocida, un tipo equivocado
 | `ul_cfo_hz` | número | `0` | Corrección de frecuencia de subida, en Hz | `OAI_NB_UL_CFO` |
 | `ul_turbo2` | booleano | `true` | Segundo decodificador turbo para bloques cortos | `OAI_NB_TURBO2` |
 | `uss_g8` | booleano | `true` | Espacio de búsqueda USS con G = 8 | `OAI_NB_USS_G8` |
-| `cp_ciot` | booleano | `true` | Datos por NAS (CP-CIoT): el NAS del Initial Context Setup va por SRB1bis, sin DRB | `OAI_NB_CP_CIOT` |
+| `cp_ciot` | booleano | `true` | Datos por NAS (CP-CIoT), sin DRB. Es lo único que hay: con `false` el eNB no arranca ([RRC](rrc.md)) | `OAI_NB_CP_CIOT` |
 | `msg3_mcs` | entero 0–7 | `2` | MCS del Msg3 | `OAI_NB_MSG3_MCS` |
 | `depuracion.volcado_ul` | texto | sin volcado | Archivo donde grabar IQ de subida alrededor del Msg3 | `OAI_NB_UL_DUMP` |
 | `depuracion.volcado_ul_max` | entero | `4000` | Máximo de subtramas grabadas | `OAI_NB_UL_DUMP_MAX` |

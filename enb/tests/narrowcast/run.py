@@ -6,7 +6,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 rrc = root / "openair2/RRC/LITE"
-source = (rrc / "rrc_eNB.c").read_text(encoding="latin1")
+source = (root / "openair2/RRC/NB/si_nb.c").read_text(encoding="utf8")
 asn = (rrc / "MESSAGES/asn1_msg_NB_IoT.c").read_text(encoding="latin1")
 getters = source[source.index("uint8_t *get_NB_IoT_MIB("):source.index("uint8_t *get_NB_IoT_SIB23(")]
 lookup = asn[asn.index("static long nbiot_crs_seq_info("):asn.index("/*do_MIB_NB_NB_IoT*/")]

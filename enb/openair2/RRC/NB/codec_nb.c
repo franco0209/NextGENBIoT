@@ -1,0 +1,150 @@
+/* nextGeNBIot (2026): ver codec_nb.h. Aquí se comprueba todo lo que viene del módem: el núcleo solo ve valores válidos. */
+#include <string.h>
+#include "codec_nb.h"
+#include "ccch_nb.h"
+#include "UL-DCCH-Message-NB.h"
+#include "DL-DCCH-Message-NB.h"
+
+/* Los n primeros bits de un BIT STRING, el primero en el más significativo */
+static uint64_t bits(const BIT_STRING_t *b, int n)
+{
+  uint64_t v = 0;
+  for (int k = 0; k < n; k++) v = v << 1 | (k / 8 < b->size ? b->buf[k / 8] >> (7 - k % 8) & 1 : 0);
+  return v;
+}
+
+int nb_codec_msg3(const uint8_t *sdu, size_t n, nb_rrc_identidad_t *id, uint8_t *causa)
+{
+  UL_CCCH_Message_NB_t *m = nb_decode_msg3(sdu, n);
+  if (!m) return -1;
+  const RRCConnectionRequest_NB_r13_IEs_t *q =
+      &m->message.choice.c1.choice.rrcConnectionRequest_r13.criticalExtensions.choice.rrcConnectionRequest_r13;
+  int mal = q->establishmentCause_r13 < 0 || q->establishmentCause_r13 > 7;
+  memset(id, 0, sizeof(*id));
+  *causa = mal ? 0 : (uint8_t)q->establishmentCause_r13;
+  switch (q->ue_Identity_r13.present) {
+  case InitialUE_Identity_PR_s_TMSI:
+    id->tipo = NB_RRC_ID_S_TMSI;
+    id->mmec = (uint8_t)bits(&q->ue_Identity_r13.choice.s_TMSI.mmec, 8);
+    id->m_tmsi = (uint32_t)bits(&q->ue_Identity_r13.choice.s_TMSI.m_TMSI, 32);
+    break;
+  case InitialUE_Identity_PR_randomValue:
+    id->tipo = NB_RRC_ID_ALEATORIA;
+    id->aleatoria = bits(&q->ue_Identity_r13.choice.randomValue, 40);
+    break;
+  default:
+    mal = 1;
+  }
+  ASN_STRUCT_FREE(asn_DEF_UL_CCCH_Message_NB, m);
+  return mal ? -1 : 0;
+}
+
+/* n cifras decimales; -1 si alguna no lo es: van en 4 bits y ASN.1 deja pasar de 10 a 15 */
+static int cifras(MCC_MNC_Digit_t *const *c, int n)
+{
+  int v = 0;
+  for (int k = 0; k < n; k++) {
+    if (*c[k] < 0 || *c[k] > 9) return -1;
+    v = v * 10 + (int)*c[k];
+  }
+  return v;
+}
+
+/* Con un PLMN imposible se deja sin MME, como si el módem no lo hubiera mandado */
+static void leer_mme(const RegisteredMME_t *r, nb_rrc_mme_t *mme)
+{
+  const struct PLMN_Identity *p = r->plmn_Identity;
+  if (p) {
+    const int mnc = p->mnc.list.count == 2 || p->mnc.list.count == 3 ? cifras(p->mnc.list.array, p->mnc.list.count) : -1;
+    const int mcc = !p->mcc ? 0 : p->mcc->list.count == 3 ? cifras(p->mcc->list.array, 3) : -1;
+    if (mnc < 0 || mcc < 0) return;
+    mme->hay_mcc = p->mcc != NULL;
+    mme->mcc = (uint16_t)mcc;
+    mme->hay_mnc = 1;
+    mme->mnc = (uint16_t)mnc;
+    mme->mnc_cifras = (uint8_t)p->mnc.list.count;
+  }
+  mme->hay = 1;
+  mme->grupo = (uint16_t)bits(&r->mmegi, 16);
+  mme->mmec = (uint8_t)bits(&r->mmec, 8);
+}
+
+int nb_codec_ul_dcch(const uint8_t *sdu, size_t n, nb_rrc_ul_t *m, void **asn)
+{
+  UL_DCCH_Message_NB_t *u = NULL;
+  *asn = NULL;
+  memset(m, 0, sizeof(*m));
+  if (!sdu || !n) return -1;
+  /* O25: con el tamaño del SDU, y entero */
+  if (uper_decode(NULL, &asn_DEF_UL_DCCH_Message_NB, (void **)&u, sdu, n, 0, 0).code != RC_OK || !u) {
+    if (u) ASN_STRUCT_FREE(asn_DEF_UL_DCCH_Message_NB, u);
+    return -1;
+  }
+  m->tipo = NB_RRC_UL_OTRO;
+  m->original = -1;
+  if (u->message.present == UL_DCCH_MessageType_NB_PR_c1) {
+    m->original = (int)u->message.choice.c1.present;
+    if (u->message.choice.c1.present == UL_DCCH_MessageType_NB__c1_PR_rrcConnectionSetupComplete_r13) {
+      const RRCConnectionSetupComplete_NB_t *c = &u->message.choice.c1.choice.rrcConnectionSetupComplete_r13;
+      if (c->criticalExtensions.present == RRCConnectionSetupComplete_NB__criticalExtensions_PR_rrcConnectionSetupComplete_r13) {
+        const RRCConnectionSetupComplete_NB_r13_IEs_t *e = &c->criticalExtensions.choice.rrcConnectionSetupComplete_r13;
+        m->tipo = NB_RRC_UL_SETUP_COMPLETE;
+        m->nas = (nb_rrc_nas_t){e->dedicatedInfoNAS_r13.buf, (uint32_t)e->dedicatedInfoNAS_r13.size};
+        if (e->registeredMME_r13) leer_mme(e->registeredMME_r13, &m->mme);
+      }
+    } else if (u->message.choice.c1.present == UL_DCCH_MessageType_NB__c1_PR_ulInformationTransfer_r13) {
+      const ULInformationTransfer_NB_t *t = &u->message.choice.c1.choice.ulInformationTransfer_r13;
+      if (t->criticalExtensions.present == ULInformationTransfer_NB__criticalExtensions_PR_ulInformationTransfer_r13) {
+        const OCTET_STRING_t *nas = &t->criticalExtensions.choice.ulInformationTransfer_r13.dedicatedInfoNAS_r13;
+        m->tipo = NB_RRC_UL_NAS;
+        m->nas = (nb_rrc_nas_t){nas->buf, (uint32_t)nas->size};
+      }
+    }
+  }
+  *asn = u;
+  return 0;
+}
+
+void nb_codec_soltar(void *asn)
+{
+  if (asn) ASN_STRUCT_FREE(asn_DEF_UL_DCCH_Message_NB, asn);
+}
+
+static size_t codificar(DL_DCCH_Message_NB_t *m, uint8_t *sdu, size_t max)
+{
+  memset(sdu, 0, max);
+  const asn_enc_rval_t r = uper_encode_to_buffer(&asn_DEF_DL_DCCH_Message_NB, m, sdu, max);
+  return r.encoded > 0 ? (size_t)(r.encoded + 7) / 8 : 0;
+}
+
+size_t nb_codec_dl_nas(uint8_t *sdu, size_t max, uint8_t tx, nb_rrc_nas_t nas)
+{
+  if (!nas.p || !nas.n || nas.n > max) return 0;
+  DL_DCCH_Message_NB_t m;
+  memset(&m, 0, sizeof(m));
+  m.message.present = DL_DCCH_MessageType_NB_PR_c1;
+  m.message.choice.c1.present = DL_DCCH_MessageType_NB__c1_PR_dlInformationTransfer_r13;
+  DLInformationTransfer_NB_t *d = &m.message.choice.c1.choice.dlInformationTransfer_r13;
+  d->rrc_TransactionIdentifier = tx;
+  d->criticalExtensions.present = DLInformationTransfer_NB__criticalExtensions_PR_c1;
+  d->criticalExtensions.choice.c1.present = DLInformationTransfer_NB__criticalExtensions__c1_PR_dlInformationTransfer_r13;
+  OCTET_STRING_t *o = &d->criticalExtensions.choice.c1.choice.dlInformationTransfer_r13.dedicatedInfoNAS_r13;
+  o->buf = (uint8_t *)nas.p; /* solo se lee */
+  o->size = (int)nas.n;
+  return codificar(&m, sdu, max);
+}
+
+/* O29: causa «other», sin identidad para reanudar */
+size_t nb_codec_liberacion(uint8_t *sdu, size_t max, uint8_t tx)
+{
+  DL_DCCH_Message_NB_t m;
+  memset(&m, 0, sizeof(m));
+  m.message.present = DL_DCCH_MessageType_NB_PR_c1;
+  m.message.choice.c1.present = DL_DCCH_MessageType_NB__c1_PR_rrcConnectionRelease_r13;
+  RRCConnectionRelease_NB_t *r = &m.message.choice.c1.choice.rrcConnectionRelease_r13;
+  r->rrc_TransactionIdentifier = tx;
+  r->criticalExtensions.present = RRCConnectionRelease_NB__criticalExtensions_PR_c1;
+  r->criticalExtensions.choice.c1.present = RRCConnectionRelease_NB__criticalExtensions__c1_PR_rrcConnectionRelease_r13;
+  r->criticalExtensions.choice.c1.choice.rrcConnectionRelease_r13.releaseCause_r13 = ReleaseCause_NB_r13_other;
+  return codificar(&m, sdu, max);
+}

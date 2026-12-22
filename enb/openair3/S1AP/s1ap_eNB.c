@@ -329,12 +329,14 @@ void *s1ap_eNB_task(void *arg)
     case S1AP_NAS_FIRST_REQ: {
       s1ap_eNB_handle_nas_first_req(ITTI_MESSAGE_GET_INSTANCE(received_msg),
                                     &S1AP_NAS_FIRST_REQ(received_msg));
+      free(S1AP_NAS_FIRST_REQ(received_msg).nas_pdu.buffer); /* nextGeNBIot: copia hecha por el RRC para S1AP */
     }
     break;
 
     case S1AP_UPLINK_NAS: {
       s1ap_eNB_nas_uplink(ITTI_MESSAGE_GET_INSTANCE(received_msg),
                           &S1AP_UPLINK_NAS(received_msg));
+      free(S1AP_UPLINK_NAS(received_msg).nas_pdu.buffer);
     }
     break;
 
@@ -359,6 +361,7 @@ void *s1ap_eNB_task(void *arg)
     case S1AP_NAS_NON_DELIVERY_IND: {
       s1ap_eNB_nas_non_delivery_ind(ITTI_MESSAGE_GET_INSTANCE(received_msg),
                                     &S1AP_NAS_NON_DELIVERY_IND(received_msg));
+      free(S1AP_NAS_NON_DELIVERY_IND(received_msg).nas_pdu.buffer);
     }
     break;
 

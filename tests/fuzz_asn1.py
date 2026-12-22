@@ -2,9 +2,9 @@
 """Mensajes al azar contra los decodificadores ASN.1 de lo que manda el módem (UL-CCCH-NB y UL-DCCH-NB).
 
 Usa el código generado que lleva la imagen de docker/asan, compilado con AddressSanitizer. Parte de mensajes válidos con
-bits cambiados, cortados o alargados, y de bytes al azar; cada uno en un búfer de su tamaño exacto. Se decodifica y se
-libera siempre, como hace RRC, y no puede haber accesos fuera de sitio ni fugas (O44). Cuenta además cuántos de los que da por
-buenos no se pueden volver a codificar; es informativo.
+bits cambiados, cortados o alargados, y de bytes al azar; cada uno en un búfer de su tamaño exacto. Se pasa
+por el códec del RRC (enb/openair2/RRC/NB/codec_nb.c): no puede haber accesos fuera de sitio ni fugas (O44), ni valores imposibles.
+Cuenta además cuántos NAS recibidos no se pueden codificar de bajada; es informativo.
 
   docker run --rm --network none -v "$PWD/tests:/pruebas:ro" --entrypoint python3 nextgenbiot/asan \\
     /pruebas/fuzz_asn1.py [mensajes por proceso] [procesos]
@@ -19,8 +19,7 @@ OBRA = "/opt/oai/cmake_targets/lte_build_oai/build"
 PRUEBA = r"""#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "ccch_nb.h"
-#include "UL-DCCH-Message-NB.h"
+#include "codec_nb.h"
 
 /* Mensajes válidos de partida, los del UE simulado (nb/sim/ue_protocolo.hpp) */
 static const char *const CCCH[] = {"222468acf134400000", "20b582468ac2c00000", NULL};
@@ -41,6 +40,7 @@ static int hex(const char *h, unsigned char *b)
 int main(int argc, char **argv)
 {
   long total = atol(argv[1]), ok[2] = {0, 0}, no_vuelve = 0;
+  static volatile unsigned suma;
   semilla = (unsigned)atoi(argv[2]);
   static unsigned char b[2000], otra[20000];
   for (long i = 0; i < total; i++) {
@@ -61,28 +61,30 @@ int main(int argc, char **argv)
     unsigned char *p = malloc((size_t)n);
     memcpy(p, b, (size_t)n);
     if (dcch) {
-      UL_DCCH_Message_NB_t *m = NULL;
-      asn_dec_rval_t r = uper_decode(NULL, &asn_DEF_UL_DCCH_Message_NB, (void **)&m, p, (size_t)n, 0, 0);
-      if (r.code == RC_OK) {
+      nb_rrc_ul_t m;
+      void *asn;
+      if (nb_codec_ul_dcch(p, (size_t)n, &m, &asn) == 0) {
         ok[1]++;
-        if (uper_encode_to_buffer(&asn_DEF_UL_DCCH_Message_NB, m, otra, sizeof(otra)).encoded < 0) no_vuelve++;
+        /* todo lo que señala tiene que poder leerse: lo comprueba AddressSanitizer */
+        for (unsigned k = 0; k < m.nas.n; k++) suma += m.nas.p[k];
+        if (m.nas.n) {
+          const size_t largo = nb_codec_dl_nas(otra, sizeof(otra), (unsigned char)(i % 3), m.nas);
+          if (!largo) no_vuelve++;
+        }
+        if (m.mme.mnc_cifras > 3 || m.mme.mcc > 999 || m.mme.mnc > 999) return printf("PLMN imposible\n"), 1;
       }
-      ASN_STRUCT_FREE(asn_DEF_UL_DCCH_Message_NB, m);
+      nb_codec_soltar(asn);
     } else {
-      UL_CCCH_Message_NB_t *m = nb_decode_msg3(p, (size_t)n);
-      if (m) {
+      nb_rrc_identidad_t id;
+      unsigned char causa;
+      if (nb_codec_msg3(p, (size_t)n, &id, &causa) == 0) {
         ok[0]++;
-        const RRCConnectionRequest_NB_r13_IEs_t *q =
-            &m->message.choice.c1.choice.rrcConnectionRequest_r13.criticalExtensions.choice.rrcConnectionRequest_r13;
-        if (q->ue_Identity_r13.present == InitialUE_Identity_PR_randomValue && q->ue_Identity_r13.choice.randomValue.size != 5)
-          return printf("identidad aleatoria de %d bytes\n", (int)q->ue_Identity_r13.choice.randomValue.size), 1;
-        if (q->establishmentCause_r13 < 0 || q->establishmentCause_r13 > 7) return printf("causa %ld\n", q->establishmentCause_r13), 1;
-        ASN_STRUCT_FREE(asn_DEF_UL_CCCH_Message_NB, m);
+        if (causa > 7 || id.aleatoria >> 40) return printf("causa %d o identidad fuera de margen\n", causa), 1;
       }
     }
     free(p);
   }
-  printf("semilla %s: %ld mensajes; buenos: %ld UL-CCCH-NB y %ld UL-DCCH-NB; %ld no se vuelven a codificar\n", argv[2], total, ok[0],
+  printf("semilla %s: %ld mensajes; buenos: %ld UL-CCCH-NB y %ld UL-DCCH-NB; %ld NAS no se vuelven a codificar\n", argv[2], total, ok[0],
          ok[1], no_vuelve);
   return ok[0] < 100 || ok[1] < 100;
 }
@@ -97,7 +99,7 @@ def main():
         with open(fuente, "w", encoding="utf-8") as f:
             f.write(PRUEBA)
         subprocess.run(["gcc", "-std=gnu99", "-O1", "-g", "-w", "-fsanitize=address", "-DASN1_MINIMUM_VERSION=924",
-                        "-I/opt/oai/openair2/RRC/LITE", "-I%s/CMakeFiles/Rel14" % OBRA, fuente,
+                        "-I/opt/oai/openair2/RRC/NB", "-I/opt/nb/rrc", "-I%s/CMakeFiles/Rel14" % OBRA, fuente,
                         "%s/libRRC_LIB.a" % OBRA, "-lm", "-o", binario], check=True)
         entorno = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:allocator_may_return_null=1")
         hijos = [subprocess.Popen([binario, total, str(s)], env=entorno) for s in range(1, procesos + 1)]

@@ -52,31 +52,11 @@
 #include "proto_NB_IoT.h"
 
 
-/* TODO: this abstraction_flag here is very hackish - find a proper solution */
-extern uint8_t abstraction_flag;
-void dl_phy_sync_success(module_id_t   module_idP,
-                         frame_t       frameP,
-                         unsigned char eNB_index,
-                         uint8_t            first_sync)   //init as MR
-{
-  LOG_D(MAC,"[UE %d] Frame %d: PHY Sync to eNB_index %d successful \n", module_idP, frameP, eNB_index);
-  int mme_enabled=1;
-
-  if (first_sync==1 && !(mme_enabled==1 && abstraction_flag==0)) {
-    layer2_init_UE(module_idP);
-    openair_rrc_ue_init(module_idP,eNB_index);
-  } else
-  {
-    rrc_in_sync_ind(module_idP,frameP,eNB_index);
-  }
-}
-
 void mrbch_phy_sync_failure(module_id_t module_idP, frame_t frameP, uint8_t free_eNB_index) //init as CH
 {
 
   LOG_I(MAC,"[eNB %d] Frame %d: PHY Sync failure \n",module_idP,frameP);
   layer2_init_eNB(module_idP, free_eNB_index);
-  openair_rrc_eNB_init(module_idP);
 }
 
 char layer2_init_eNB(module_id_t module_idP, unsigned char eNB_index)
@@ -144,13 +124,6 @@ int mac_top_init(int eMBMS_active, char *uecap_xer, uint8_t cba_group_active, ui
 
   //  Mac_rlc_xface->frame=Mac_rlc_xface->frame;
 
-
-  if (Is_rrc_registered == 1) {
-    LOG_I(MAC,"[MAIN] calling RRC\n");
-    openair_rrc_top_init(eMBMS_active, uecap_xer, cba_group_active,HO_active);
-  } else {
-    LOG_I(MAC,"[MAIN] Running without an RRC\n");
-  }
 
   //init_transport_channels(2);
 
@@ -229,7 +202,7 @@ int mac_init_global_param(void)
   //  Mac_rlc_xface->dl_phy_sync_success=dl_phy_sync_success;
 
 LOG_I(MAC,"[MAIN] RLC interface setup and init\n");
-  rrc_init_global_param();
+  rrc_rlc_register_rrc(rrc_data_ind, NULL);
   //MP: otherwise we call the initialization of the RRC NB-IoT module (see mac_init_global_param_NB_IoT)
 
 

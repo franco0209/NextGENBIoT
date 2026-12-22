@@ -229,7 +229,7 @@ add_custom_command(OUTPUT ${GEN}/messages_xml.h
 if(NOT CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 10)
   message(FATAL_ERROR "nextGeNBIot necesita g++ >= 10: la bajada (nb/phy/dl) y la subida nueva son C++20")
 endif()
-list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl)
+list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/rrc)
 # Subida: -ffast-math solo aquí y solo al compilar; al enlazar cambiaría el redondeo de todo el eNB.
 add_library(nb_phy STATIC ${OAI}/../nb/phy/ul/nb_ul.cpp)
 set_target_properties(nb_phy PROPERTIES COMPILE_FLAGS
@@ -239,7 +239,10 @@ set_target_properties(nb_phy PROPERTIES COMPILE_FLAGS
 add_library(nb_dl STATIC ${OAI}/../nb/phy/dl/nb_dl.cpp)
 set_target_properties(nb_dl PROPERTIES COMPILE_FLAGS
   "-std=c++20 -O2 -ffp-contract=off -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
-set(NB_NUCLEO_LIBS nb_phy nb_dl stdc++)
+# Conexiones RRC (CP-CIoT)
+add_library(nb_rrc STATIC ${OAI}/../nb/rrc/nb_rrc.cpp)
+set_target_properties(nb_rrc PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
+set(NB_NUCLEO_LIBS nb_phy nb_dl nb_rrc stdc++)
 
 # ---------------------------------------------------------------- bibliotecas
 function(nb_biblioteca nombre)
@@ -250,8 +253,8 @@ endfunction()
 
 nb_biblioteca(RRC_LIB
   ${RRC_GENERADO}
-  ${OAI}/openair2/RRC/LITE/MESSAGES/asn1_msg.c
   ${OAI}/openair2/RRC/LITE/MESSAGES/asn1_msg_NB_IoT.c
+  ${OAI}/openair2/RRC/NB/codec_nb.c
 )
 nb_biblioteca(S1AP_LIB
   ${S1AP_GENERADO}
@@ -271,7 +274,6 @@ nb_biblioteca(S1AP_ENB
   ${OAI}/openair3/S1AP/s1ap_eNB_ue_context.c
 )
 nb_biblioteca(GTPV1U
-  ${OAI}/openair2/RRC/LITE/rrc_eNB_GTPV1U.c
   ${OAI}/openair3/GTPV1-U/nw-gtpv1u/src/NwGtpv1uTunnelEndPoint.c
   ${OAI}/openair3/GTPV1-U/nw-gtpv1u/src/NwGtpv1uTrxn.c
   ${OAI}/openair3/GTPV1-U/nw-gtpv1u/src/NwGtpv1uMsg.c
@@ -279,7 +281,6 @@ nb_biblioteca(GTPV1U
   ${OAI}/openair3/GTPV1-U/gtpv1u_teid_pool.c
 )
 nb_biblioteca(SECU_OSA
-  ${OAI}/openair2/UTIL/OSA/osa_key_deriver.c
   ${OAI}/openair2/UTIL/OSA/osa_rijndael.c
   ${OAI}/openair2/UTIL/OSA/osa_snow3g.c
   ${OAI}/openair2/UTIL/OSA/osa_stream_eea.c
@@ -423,16 +424,11 @@ nb_biblioteca(L2
   ${OAI}/openair2/LAYER2/RLC/rlc_mac.c
   ${OAI}/openair2/LAYER2/RLC/rlc.c
   ${OAI}/openair2/LAYER2/RLC/rlc_rrc.c
-  ${OAI}/openair2/RRC/LITE/rrc_UE.c
-  ${OAI}/openair2/RRC/LITE/rrc_eNB.c
-  ${OAI}/openair2/RRC/LITE/rrc_eNB_S1AP.c
-  ${OAI}/openair2/RRC/LITE/rrc_eNB_UE_context.c
-  ${OAI}/openair2/RRC/LITE/rrc_common.c
-  ${OAI}/openair2/RRC/LITE/L2_interface.c
+  ${OAI}/openair2/RRC/NB/rrc_nb.c
+  ${OAI}/openair2/RRC/NB/si_nb.c
   ${OAI}/openair2/RRC/LITE/L2_interface_NB_IoT.c
   ${OAI}/openair2/LAYER2/MAC/main.c
   ${OAI}/openair2/LAYER2/MAC/main_NB_IoT.c
-  ${OAI}/openair2/LAYER2/MAC/ue_procedures.c
   ${OAI}/openair2/LAYER2/MAC/eNB_scheduler_NB_IoT.c
   ${OAI}/openair2/LAYER2/MAC/eNB_scheduler_dlsch_NB_IoT.c
   ${OAI}/openair2/LAYER2/MAC/eNB_scheduler_ulsch_NB_IoT.c
@@ -446,10 +442,6 @@ nb_biblioteca(L2
   ${OAI}/openair2/ENB_APP/enb_app.c
   ${OAI}/openair2/ENB_APP/enb_config.c
 )
-nb_biblioteca(LIB_NAS_UE
-  ${OAI}/openair3/NAS/COMMON/EMM/MSG/SecurityModeCommand.c
-  ${OAI}/openair3/NAS/COMMON/EMM/MSG/SecurityModeComplete.c
-)
 nb_biblioteca(ITTI
   ${OAI}/common/utils/itti/intertask_interface.c
   ${OAI}/common/utils/itti/intertask_interface_dump.c
@@ -457,8 +449,7 @@ nb_biblioteca(ITTI
   ${OAI}/common/utils/itti/signals.c
   ${OAI}/common/utils/itti/timer.c
 )
-set_source_files_properties(${RRC_GENERADO} ${OAI}/openair2/RRC/LITE/MESSAGES/asn1_msg.c
-  ${OAI}/openair2/RRC/LITE/MESSAGES/asn1_msg_NB_IoT.c PROPERTIES COMPILE_FLAGS -w)  # como OAI
+set_source_files_properties(${RRC_GENERADO} ${OAI}/openair2/RRC/LITE/MESSAGES/asn1_msg_NB_IoT.c PROPERTIES COMPILE_FLAGS -w)  # como OAI
 
 # ---------------------------------------------------------------- lte-softmodem
 add_executable(lte-softmodem ${GEN}/messages_xml.h
@@ -481,7 +472,7 @@ set_target_properties(lte-softmodem PROPERTIES LINK_FLAGS "-Wl,-rpath -Wl,${CMAK
 # BUILD_RPATH existe desde CMake 3.8; en la cadena de 16.04 (3.5) se ignora y queda la ruta de compilación.
 set_target_properties(lte-softmodem PROPERTIES BUILD_RPATH "$ORIGIN")
 target_link_libraries(lte-softmodem
-  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB GTPV1U SECU_OSA UTIL HASHTABLE SCTP_CLIENT UDP SCHED_LIB PHY LFDS L2 LIB_NAS_UE ITTI ${NB_NUCLEO_LIBS} -Wl,--end-group
+  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB GTPV1U SECU_OSA UTIL HASHTABLE SCTP_CLIENT UDP SCHED_LIB PHY LFDS L2 ITTI ${NB_NUCLEO_LIBS} -Wl,--end-group
   -lxml2 -lpthread -lm -lconfig -lrt -lcrypt -lcrypto -lssl -lcrypto -lnettle -lsctp -lforms -ldl -lssl -lnettle -lsctp -lforms -ldl -Wl,-rpath,/usr/lib64/atlas)
 
 # ---------------------------------------------------------------- controlador del USRP (dlopen liboai_device.so)
