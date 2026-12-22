@@ -826,7 +826,9 @@ uint8_t do_RRCConnectionSetup_NB_IoT(
 //no do_MeasurementReport(..) in NB-IoT
 
 /*do_DLInformationTransfer_NB*/
-uint8_t do_DLInformationTransfer_NB_IoT(
+/* nextGeNBIot O30: devuelve el tamaño entero (antes uint8_t: un NAS de bajada de más de 250 bytes salía recortado); 0 si no
+   se puede codificar. */
+uint32_t do_DLInformationTransfer_NB_IoT(
 		uint8_t Mod_id,
 		uint8_t **buffer,
 		uint8_t transaction_id,
@@ -853,7 +855,7 @@ uint8_t do_DLInformationTransfer_NB_IoT(
   //only change in "asn_DEF_DL_DCCH_Message_NB"
   {
     char        message_string[10000];
-    size_t      message_string_size;
+    ssize_t     message_string_size;
 
     if ((message_string_size = xer_sprint(message_string, sizeof(message_string), &asn_DEF_DL_DCCH_Message_NB, (void *)&dl_dcch_msg_NB_IoT)) > 0) {
       MessageDef *msg_p;
@@ -866,7 +868,32 @@ uint8_t do_DLInformationTransfer_NB_IoT(
     }
   }
 
-  return encoded;
+  return encoded > 0 ? (uint32_t)encoded : 0;
+}
+
+/* nextGeNBIot O29: RRCConnectionRelease-NB (causa "other", sin identidad para reanudar). Antes se generaba el mensaje de
+   LTE y se mandaba por SRB1, que el MAC de NB-IoT no transmite: el módem no se enteraba de la liberación. */
+uint8_t do_RRCConnectionRelease_NB_IoT(uint8_t Mod_id, uint8_t *buffer, int Transaction_id)
+{
+  DL_DCCH_Message_NB_t msg;
+  RRCConnectionRelease_NB_t *r;
+  asn_enc_rval_t enc_rval;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.message.present = DL_DCCH_MessageType_NB_PR_c1;
+  msg.message.choice.c1.present = DL_DCCH_MessageType_NB__c1_PR_rrcConnectionRelease_r13;
+  r = &msg.message.choice.c1.choice.rrcConnectionRelease_r13;
+  r->rrc_TransactionIdentifier = Transaction_id;
+  r->criticalExtensions.present = RRCConnectionRelease_NB__criticalExtensions_PR_c1;
+  r->criticalExtensions.choice.c1.present = RRCConnectionRelease_NB__criticalExtensions__c1_PR_rrcConnectionRelease_r13;
+  r->criticalExtensions.choice.c1.choice.rrcConnectionRelease_r13.releaseCause_r13 = ReleaseCause_NB_r13_other;
+
+  enc_rval = uper_encode_to_buffer(&asn_DEF_DL_DCCH_Message_NB, (void *)&msg, buffer, RRC_BUF_SIZE);
+  if (enc_rval.encoded <= 0) {
+    LOG_E(RRC, "no se pudo codificar RRCConnectionRelease-NB\n");
+    return 0;
+  }
+  return (enc_rval.encoded + 7) / 8;
 }
 
 /*do_ULInformationTransfer*/

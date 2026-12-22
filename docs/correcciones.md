@@ -238,3 +238,172 @@ Llevaba DCIRep = 1, que con el Rmax de acceso de campo (16) significa R = 4, per
 | Corregido | siguen (921) | se completa | 0 y 0 |
 
 Los datos de bajada no salen en esta captura. Forzándolos en un árbol temporal (1719 envíos), también coinciden. Ninguno cruza la vuelta, porque el planificador no pone un envío y su ACK a los dos lados de una ventana NPRACH y la vuelta coincide con una si el periodo NPRACH es el de campo (320 ms) o cualquier otro menos 240 ms.
+
+## El lazo cerrado (O24 en adelante)
+
+Hasta aquí las pruebas sin radio llegaban como mucho al Msg4 (ganchos `pruebas.msg1_falso`/`msg3_falso`). Con el UE simulado (`ue-simulado.md`) el acceso llega hasta el NAS y la liberación. Los errores siguientes salieron de ese recorrido y de revisar el código que atraviesa; cada uno dice cómo se comprobó. El UE es nuestra lectura de la norma: **falta verlos (o no) en campo.**
+
+## O24 — Concesiones de subida que un Cat-NB1 no admite
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con el UE simulado; límite [Leído] en TS 36.213 16.5.1.2.
+
+`schedule_UL_NB_IoT` usa la tabla de NPUSCH de Rel-14 (Cat-NB2). Si el módem anunciaba más de 125 bytes pendientes (informe de volumen del Msg3 o BSR), concedía bloques de más de 1000 bits, hasta 1384 (MCS 8, I_RU 7). Un Cat-NB1 no los admite: ignora la concesión y el eNB la repite hasta rendirse.
+
+**Qué se cambió.** Cada concesión pide como mucho 125 bytes; lo que falte llega en el siguiente BSR.
+
+**Comprobado.** El UE ya recibe concesiones válidas y un Msg5 de 300 bytes llega entero. En la captura de acceso solo cambia el MCS de 267 DCI N0 (de 8 a 6). No se sabe si en campo el módem llegó a anunciar tanto.
+
+## O25 — Los mensajes de subida de más de 100 bytes se perdían
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con el UE simulado.
+
+`rrc_eNB_decode_dcch_NB_IoT` decodificaba siempre 100 bytes, fuera cual fuera el tamaño del SDU, y seguía adelante si la decodificación quedaba a medias. Un Msg5 o un ULInformationTransfer con más de unos 90 bytes de NAS (datos CP-CIoT) no llegaba nunca al MME.
+
+**Qué se cambió.** Se decodifica el tamaño del SDU; si no se decodifica entero, se descarta con un error.
+
+## O26 — Un mensaje de bajada en dos bloques mataba la conexión
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con el UE simulado.
+
+El RLC del eNB usaba para los SRB el `t-PollRetransmit` de 80 ms del `.conf` de campo, un valor de LTE. Con un NAS de bajada de más de unos 78 bytes, que va en dos bloques, el eNB retransmitía antes de que el UE pudiera mandar su estado; las retransmisiones ocupaban los turnos, el UE no tenía nunca subida y a la cuarta el RLC daba la conexión por perdida.
+
+**Qué se cambió.** El eNB usa al menos 500 ms en los SRB (avisa si el `.conf` dice menos) y la plantilla queda en 500. Lo que se señala al UE no cambia. Esto basta mientras un bloque de bajada más su turno de subida quepan en 500 ms: con muchas repeticiones habrá que subirlo (NB-IoT llega a 180 s; el `.conf`, a 500 ms).
+
+## O27 — Un estado RLC suelto no se mandaba nunca
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con el UE simulado.
+
+El supervisor solo daba turno de bajada con más de 4 bytes pendientes. Un estado RLC (2 bytes) solo salía acompañando a datos: tras la última subida de un intercambio (un Attach Complete, un datagrama UDP) el módem repetiría su última PDU hasta el máximo de retransmisiones (8, según el RRCConnectionSetup-NB que le manda el eNB).
+
+**Qué se cambió.** Un estado que lleva 64 subtramas esperando sin datos se manda solo.
+
+**Comprobado.** El UE exige el estado de cada PDU con sondeo en menos de 2 s: con la imagen anterior falla, con esta pasa.
+
+## O28 — El segundo acceso llegaba al MME con el identificador del primero
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con el UE y el MME de prueba.
+
+El módem usa siempre el RNTI 0x0101, así que una conexión nueva reaprovecha el contexto RRC, y el `eNB-UE-S1AP-ID` solo se anotaba si estaba a cero: los Uplink NAS Transport de la segunda conexión llevaban el de la primera. Un MME real los rechazaría, y una orden de liberar la conexión vieja habría tirado la nueva.
+
+**Qué se cambió.** Al llegar un RRCConnectionRequest nuevo se borran los identificadores S1AP de la conexión anterior. De paso, el MAC olvida el bloque de bajada que la anterior dejara a medias (si no, sería lo primero que recibiría el módem).
+
+**Comprobado.** El MME de prueba compara el identificador de cada mensaje con el del Initial UE: falla con la imagen anterior, pasa con esta. (El segundo acceso que el MME rechazó en campo, sesión 121242, fue por la cabecera NAS; no hay indicio de que fuera esto.)
+
+## O29 — La liberación no llegaba al módem
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con el UE simulado.
+
+Ante un UE Context Release Command, el eNB generaba el RRCConnectionRelease de **LTE** y lo mandaba por SRB1, que el MAC de NB-IoT no transmite. El MME recibía el Release Complete, pero el módem no se enteraba y el eNB seguía dándole turnos.
+
+**Qué se cambió.** RRCConnectionRelease-NB (causa *other*) por SRB1bis. El MAC lo entrega, espera a que el módem confirme el bloque, le deja una subida para el estado RLC y deja de darle turnos. Si pasan 2 s sin que confirme ningún bloque, los deja igualmente.
+
+**Comprobado.** El UE lo recibe y contesta, el eNB anota la liberación confirmada y no concede nada después; también cuando el MME libera justo detrás de un NAS de bajada de 1400 bytes (`LIBERAR=2`). Ese caso destapó un fallo de la primera versión, que contaba los 2 s desde la petición: con el NAS por delante, cortaba antes de que el módem pudiera confirmar.
+
+## O30 — Los NAS de bajada de más de 250 bytes salían recortados
+
+**Estado: corregido (21-12-2026).** Base: [Leído]; la corrección, [Medido] con un NAS de 300 bytes.
+
+`do_DLInformationTransfer_NB_IoT` devolvía el tamaño del mensaje en un `uint8_t`. Ahora devuelve el tamaño entero.
+
+## O31 — Erratas en tablas de tamaños
+
+**Estado: corregido (21-12-2026). No cambia lo que se emite hoy.** Base: [Leído] TS 36.213 16.4.1.5.1-1 y TS 36.321 6.1.3.1-1.
+
+Las dos copias de la tabla TBS de bajada tenían `120.152` por `120,152` (una columna de menos en I_TBS 0) y 244 por 224 (I_TBS 5); la tabla de BSR, 5467 por 5476. Los datos usan siempre I_TBS 4 y las concesiones se recortan a 125 bytes, así que ninguna llegaba a usarse.
+
+## O32 — La capacidad del UE de NB-IoT se leía como si fuera de LTE
+
+**Estado: corregido (21-12-2026).** Base: [Leído] (lo señalaba el compilador).
+
+Al recibir un UECapabilityInformation-NB, el eNB lo pasaba a las funciones de LTE (S1AP y RRCConnectionReconfiguration), que interpretan la estructura con la disposición de LTE: memoria ajena a partir de un mensaje que llega por radio. Solo se pide tras activar la seguridad, que en CP-CIoT no existe, pero un módem podía mandarlo sin pedirlo. **Ahora se anota y se descarta.**
+
+## O33 — Todo mensaje del MME de más de 1024 bytes se perdía
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con un NAS de 1400 bytes en cada sentido.
+
+El eNB leía el socket SCTP con un búfer de 1024 bytes, así que un mensaje S1AP mayor (datos de bajada de CP-CIoT, un NAS largo) llegaba partido en dos y ninguna mitad se podía decodificar. El módem no recibía nada y el MME no se enteraba.
+
+**Qué se cambió.** El búfer es de 64 KiB, como en el MME. Además, un NAS de bajada de más de 1600 bytes (la SDU máxima de PDCP en NB-IoT) se descarta con un error: con más de 4096, PDCP paraba el eNB.
+
+**Comprobado.** NAS de 1400 bytes de subida y de bajada, byte a byte, sin retransmisiones RLC.
+
+## O34 — Un mensaje largo del MME desbordaba el búfer del texto XML
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con AddressSanitizer y un NAS de bajada de 4000 bytes.
+
+El eNB vuelca cada mensaje S1AP a texto en un búfer de 10 000 bytes, y la función que genera `asn1tostruct.py` copiaba sin mirar el tamaño. Antes de O33 no se llegaba (no se leían más de 1024 bytes por mensaje); con O33, un NAS de unos 3 KB escribía fuera. Lo que no cabe se descarta: ese texto es solo para el registro.
+
+## O35 — A 1,92 MS/s se leía fuera del búfer de subida en cada subtrama
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con AddressSanitizer en el recorrido del UE simulado.
+
+La subida tenía fijo el PRB 22, el de la celda de 25 PRB. A 6 PRB la sonda de energía leía unos 400 bytes más allá de `rxdataF`, y el valor que registraba no era del PRB del ancla. La subida usa ahora el mismo PRB que la bajada (5 a 6 PRB, 22 a 25). El receptor propio, que es el que decodifica a 1,92, no usaba este índice.
+
+## O36 — Un bloque de subida mal formado escribía en la pila del eNB
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con el analizador original y bloques aleatorios bajo AddressSanitizer (desborda la pila).
+
+`parse_ulsch_header_NB_IoT` recorría las subcabeceras MAC sin límite: un bloque con más de cinco escribía fuera de tres arrays de la pila de `rx_sdu_NB_IoT`, y las longitudes podían dar la vuelta. El contenido llega por radio, así que cualquier módem, defectuoso o malintencionado, podía provocarlo. Ahora un bloque incoherente se ignora entero. De paso, el Msg3 ya no se decodifica con 100 bytes fijos (como en O25) y la identidad de contención se toma del principio del CCCH, también si la cabecera lleva relleno delante.
+
+**Comprobado.** Tres millones de bloques aleatorios bajo AddressSanitizer y UBSan, sin una lectura ni escritura fuera. La recepción de RLC se revisó después, con el mismo método ([O39](#o39--una-pdu-de-rlc-mal-formada-o-un-mensaje-largo-paraban-el-enb)). **No revisado**: los decodificadores ASN.1.
+
+## O37 — El acceso de un módem ya conectado no se completaba
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con el UE simulado (`REPOSO=1`); el procedimiento, [Leído] en TS 36.321 5.1.5 y TS 36.213 tabla 16.5.1-4. Falta verlo en campo.
+
+En NB-IoT un módem conectado que tiene datos y no recibe turno solo puede pedirlo con un NPRACH, y el eNB deja de dar turnos tras 200 seguidos sin datos en ningún sentido (unos 33 s). El eNB trataba ese NPRACH como el de un módem nuevo: contestaba con el RAR, recibía el Msg3 con el C-RNTI y le daba la subida en el espacio dedicado, donde el módem no mira hasta resolver la contención. No veía ninguna concesión y abandonaba.
+
+**Qué se cambió.** Con un Msg3 que lleva el C-RNTI del módem conectado, el eNB manda la concesión en el espacio común (Type-2, R = Rmax/8, solo el primer candidato, como el RAR), con el NDI alternado respecto a la última que le dio (para el módem es un bloque nuevo), y no le da turnos dedicados hasta que sale. Si había un bloque de bajada sin confirmar, se repite después ([O38](#o38--el-reenvío-de-un-bloque-de-bajada-alternaba-el-ndi)); un NACK durante un acceso espera igual.
+
+**Lo que la norma no deja claro [Leído TS 36.321 5.4.2.1].** El NDI se compara con el de «la transmisión anterior», y la concesión del RAR no lleva NDI. El eNB supone que cuenta la última concesión al C-RNTI. Si un módem contara el Msg3 como NDI 0, el primer intento fallaría y el segundo acceso pasaría (el NDI alterna solo); también ocurre si el módem perdió las últimas concesiones.
+
+**Comprobado.** `REPOSO=1`: con la imagen anterior fallan los tres accesos del UE, con esta llega el dato al MME. A 25 y 6 PRB pasan también `REPOSO=2` (acceso en plena bajada) y `NDI_RAR=1` (un acceso fallido y el siguiente completo).
+
+## O38 — El reenvío de un bloque de bajada alternaba el NDI
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con el UE simulado (`REPOSO=2` y `sordodl`); la regla, [Leído] en TS 36.321 5.3.2.2. Falta verlo en campo.
+
+Cuando un bloque de bajada no se confirmaba, el eNB repetía la misma PDU MAC alternando el NDI, como si fuera un bloque nuevo. Si el módem no había oído el primer envío (la DCI perdida por mala señal, o el módem ocupado en un acceso), para él ese NDI era el del último bloque que sí recibió: tomaba el reenvío por una repetición, contestaba ACK y lo tiraba, y el eNB lo daba por entregado. Venía así de fix21 (`HARQ_round` no se incrementa nunca). Un módem real puede recuperarlo después por RLC, más tarde y gastando reintentos [Inferencia]; el simulado no guarda PDU fuera de orden y se quedaba sin el mensaje.
+
+**Cómo se encontró.** Con un NAS de bajada de 1400 bytes y un acceso en plena bajada (`REPOSO=2`), el mensaje no llegaba nunca completo.
+
+**Qué se cambió.** El NDI solo se alterna con un bloque nuevo; un reenvío conserva el suyo. Si un acceso aleatorio llega con una bajada esperando su ACK, esa bajada también se repite como reenvío [Leído: esta ruta no se ha ejercitado].
+
+**Comprobado.** `REPOSO=2` y el caso nuevo `sordodl` (el UE no oye un bloque) pasan a 25 y 6 PRB; con la imagen anterior `sordodl` falla porque el UE descarta el reenvío. `nackdl` exige ahora que el reenvío sea el mismo bloque con el mismo NDI. La subida ya lo hacía bien: el eNB solo alterna su NDI cuando el bloque anterior llegó.
+
+## O39 — Una PDU de RLC mal formada o un mensaje largo paraban el eNB
+
+**Estado: corregido (21-12-2026).** Base: [Medido] con el UE simulado (`rlcmalo`, `NAS_SUBIDA`, `ICS=1`) y `tests/fuzz_rlc.py`; el resto, [Leído].
+
+La recepción de RLC AM se fiaba de lo que escribe el módem, y cualquiera que pasara el acceso aleatorio podía parar el eNB o hacerle leer y escribir donde no debía. No hace falta autenticarse.
+
+| Qué llegaba | Antes |
+|---|---|
+| STATUS con un CPT reservado | `AssertFatal` («bytes following a control PDU»): el eNB se paraba [Medido] |
+| STATUS con un tramo que acaba antes de empezar, de una PDU sin confirmar | `assert` y volcado de memoria [Medido] |
+| Datos con un LI 0 | `AssertFatal` («SEND SDU REQUESTED 0 bytes») [Medido] |
+| Mensaje de subida de más de unos 1860 bytes | desbordaba la pila, en un volcado hexadecimal para ITTI que no leía nadie [Medido: Msg5 con 3000 bytes de NAS] |
+| Mensaje de más de 9000 bytes cuyo último segmento desborda | `AssertFatal` [Medido] |
+| Datos con un LI mayor que la PDU | se aceptaban [Medido: el analizador original con PDU al azar] y al reensamblar se copiaba memoria de fuera del bloque [Leído] |
+| Cabecera más larga que la PDU | copia de longitud negativa [Leído] |
+| STATUS con un NACK de una SN no enviada | daba por confirmado todo y movía la ventana más allá de lo enviado [Leído] |
+
+Con un NAS de 4000 bytes del MME en un Initial Context Setup pasaba lo mismo que con la subida larga [Medido].
+
+**Qué se cambió.** Los dos analizadores comprueban cada longitud contra el tamaño de la PDU antes de leer, y la lista de NACK se comprueba entera antes de confirmar nada. Lo que no encaja se descarta con un aviso («PDU RLC descartada») sin mover ninguna ventana. Los cuatro volcados para ITTI se han quitado. Un mensaje de más de 9000 bytes se descarta sin parar el eNB. El NAS del Initial Context Setup tiene el mismo límite de 1600 bytes que el del Downlink NAS. Lo que manda un módem conforme se acepta igual que antes.
+
+**Comprobado.** El UE simulado manda seis PDU mal formadas antes de su primer estado RLC y el intercambio NAS termina en la misma conexión; con la imagen anterior, tres de ellas paraban el eNB, cada una por su cuenta. `tests/fuzz_rlc.py`: 3 000 000 de PDU de datos y otras tantas de estado, en búferes de su tamaño exacto, bajo AddressSanitizer y UBSan, sin salirse; contra el analizador original falla enseguida.
+
+**Sin revisar:** las comprobaciones con `assert` que quedan en la reordenación y la retransmisión de RLC AM, RLC UM y TM, y lo que hace RRC con mensajes que un módem conforme no envía sin que se los pidan. De un mensaje de más de 9000 bytes que desborda a la mitad, el resto se entrega como si fuera otro mensaje [Leído]; el módem podría mandar esos bytes igual.
+
+## O40 — Con portador, la segunda conexión tumbaba el eNB
+
+**Estado: corregido (22-12-2026).** Base: [Medido] con el UE simulado (`ICS=1,VECES=2`) y AddressSanitizer. Falta verlo en campo.
+
+Cuando el MME manda el NAS en un Initial Context Setup (con portador), la primera conexión iba bien. En la segunda, el eNB contestaba al MME con dirección 0.0.0.0 y TEID 0, y al liberarla escribía fuera de una tabla de GTP-U y caía con violación de memoria. El contexto del módem se reaprovecha entre conexiones (RNTI fijo) y el contador de portadores ya creados no volvía a cero, así que el túnel nuevo se anotaba detrás del viejo y la liberación borraba el portador 0. Venía así de fix21.
+
+**Cómo se encontró.** En la batería completa: `ICS=1` pasaba, `ICS=1,VECES=2` no, a 25 y 6 PRB.
+
+**Qué se cambió.** Los contadores de portadores vuelven a cero al liberar y al empezar una conexión nueva (también si la anterior no recibió orden de liberar), y el borrado de túneles ignora un identificador fuera de la tabla.
+
+**Comprobado.** Bajo AddressSanitizer, `ICS=1,VECES=3` e `ICS=1,VECES=2,LIBERAR=0` (reconexión sin liberar) pasan y todas las respuestas llevan la dirección y el TEID del túnel. Antes, `ICS=1,VECES=2` daba un desbordamiento de montón en `gtpv1u_delete_s1u_tunnel`.

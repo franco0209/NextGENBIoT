@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT; O39 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -131,6 +131,11 @@ rlc_am_get_control_pdu_infos(
 {
   memset(pdu_info_pP, 0, sizeof (rlc_am_control_pdu_info_t));
 
+  /* nextGeNBIot O39: el PDU lo escribe el modem: no se lee mas alla de *total_size_pP */
+  if (*total_size_pP < 2) {
+    return -3;
+  }
+
   pdu_info_pP->d_c = header_pP->b1 >> 7;
 
 
@@ -149,14 +154,25 @@ rlc_am_get_control_pdu_infos(
       unsigned int nack_to_read  = 1;
       unsigned int bit_pos       = 7; // range from 0 (MSB/left) to 7 (LSB/right)
       uint8_t*        byte_pos_p      = &header_pP->b2;
+      int          quedan        = 8 * *total_size_pP - 15; // bits tras D/C, CPT, ACK_SN y E1
 
       while (nack_to_read)  {
+        if (quedan < 12) {
+          return -4;
+        }
+
+        quedan -= 12;
         pdu_info_pP->nack_list[pdu_info_pP->num_nack].nack_sn = rlc_am_read_bit_field(&byte_pos_p, &bit_pos, 10);
         pdu_info_pP->nack_list[pdu_info_pP->num_nack].e1      = rlc_am_read_bit_field(&byte_pos_p, &bit_pos, 1);
         pdu_info_pP->nack_list[pdu_info_pP->num_nack].e2      = rlc_am_read_bit_field(&byte_pos_p, &bit_pos, 1);
 
         // READ SOstart, SOend field
         if (pdu_info_pP->nack_list[pdu_info_pP->num_nack].e2) {
+          if (quedan < 30) {
+            return -4;
+          }
+
+          quedan -= 30;
           pdu_info_pP->nack_list[pdu_info_pP->num_nack].so_start = rlc_am_read_bit_field(&byte_pos_p, &bit_pos, 15);
           pdu_info_pP->nack_list[pdu_info_pP->num_nack].so_end   = rlc_am_read_bit_field(&byte_pos_p, &bit_pos, 15);
         } else {
@@ -217,6 +233,31 @@ rlc_am_display_control_pdu_infos(
   }
 }
 //-----------------------------------------------------------------------------
+/* nextGeNBIot O39: la lista de NACK la escribe el modem. Se comprueba entera antes de confirmar nada: cada NACK_SN tiene
+ * que ser de una PDU enviada y sin confirmar (VT(A) <= NACK_SN < VT(S), sin pasar de ACK_SN), en orden creciente
+ * (TS 36.322 5.2.3), y sus tramos no pueden acabar antes de empezar ni solaparse. */
+static int
+rlc_am_nack_list_ok(const rlc_am_entity_t * const rlc_pP)
+{
+  const rlc_am_control_pdu_info_t * const c = &rlc_pP->control_pdu_info;
+  int anterior = -1, fin = -1;
+
+  for (int i = 0; i < c->num_nack; i++) {
+    const int d = RLC_AM_DIFF_SN(c->nack_list[i].nack_sn, rlc_pP->vt_a);
+
+    if (d >= RLC_AM_DIFF_SN(rlc_pP->vt_s, rlc_pP->vt_a) || d > RLC_AM_DIFF_SN(c->ack_sn, rlc_pP->vt_a) ||
+        d < anterior || c->nack_list[i].so_start > c->nack_list[i].so_end ||
+        (d == anterior && c->nack_list[i].so_start <= fin)) {
+      return 0;
+    }
+
+    anterior = d;
+    fin = c->nack_list[i].so_end;
+  }
+
+  return 1;
+}
+//-----------------------------------------------------------------------------
 void
 rlc_am_receive_process_control_pdu(
   const protocol_ctxt_t* const  ctxt_pP,
@@ -273,7 +314,7 @@ rlc_am_receive_process_control_pdu(
 
     /* Note : ackSn can be equal to current vtA only in case the status pdu contains a list of nack_sn with same value = vtA with SOStart/SOEnd */
     /* and meaning the report is not complete due to not enough ressources to fill all SOStart/SOEnd of this NACK_SN */
-    if (RLC_AM_DIFF_SN(rlc_pP->vt_s,rlc_pP->vt_a) >= RLC_AM_DIFF_SN(ack_sn,rlc_pP->vt_a))
+    if (RLC_AM_DIFF_SN(rlc_pP->vt_s,rlc_pP->vt_a) >= RLC_AM_DIFF_SN(ack_sn,rlc_pP->vt_a) && rlc_am_nack_list_ok(rlc_pP))
     {
       if (rlc_pP->control_pdu_info.num_nack == 0) {
         while (sn_cursor != ack_sn) {
@@ -346,14 +387,15 @@ rlc_am_receive_process_control_pdu(
 
 
     } else {
-      LOG_N(RLC, PROTOCOL_RLC_AM_CTXT_FMT" WARNING CONTROL PDU ACK SN %d OUT OF WINDOW vtA=%d vtS=%d\n",
+      LOG_W(RLC, PROTOCOL_RLC_AM_CTXT_FMT"PDU RLC descartada: STATUS con ACK_SN %d o NACK fuera de vtA=%d vtS=%d\n",
             PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP),ack_sn,rlc_pP->vt_a,rlc_pP->vt_s);
       status = FALSE;
     }
   } else {
-    LOG_W(RLC, PROTOCOL_RLC_AM_CTXT_FMT" ERROR IN DECODING CONTROL PDU\n",
+    LOG_W(RLC, PROTOCOL_RLC_AM_CTXT_FMT"PDU RLC descartada: STATUS mal formado\n",
           PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP));
     status = FALSE;
+    *tb_size_in_bytes_pP = 0;
   }
 
   if (status) {

@@ -8,9 +8,10 @@ img=${2:?imagen de ejecución}
 export HERRAMIENTAS=${3:?imagen de compilación}
 seg=${4:-14}
 ref=${REF:-oraculo/dl/o8-22}
+ref_acceso=${REF_ACCESO:-oraculo/dl/o24}   # desde O24 las concesiones de subida van con otro MCS (ver candidata.sh)
 [[ $nombre =~ ^[a-zA-Z0-9_-]+$ ]] || exit 64
-for modo in reposo acceso; do
-  test -s "$ref-$modo/huellas.txt" || { echo "Falta $ref-$modo" >&2; exit 1; }
+for r in "$ref-reposo" "$ref_acceso-acceso"; do
+  test -s "$r/huellas.txt" || { echo "Falta $r" >&2; exit 1; }
 done
 mkdir -p oraculo
 dir=$(mktemp -d "oraculo/$nombre.XXXXXXXX")
@@ -31,7 +32,8 @@ for caso in reposo acceso x300 desborde; do
     grep -aq 'MSG4 ACK:' "$out/enb.log"
   fi
   awk 'NR > 1 && $1 != anterior + 7680 {print "Discontinuidad en", NR; exit 1} {anterior=$1}' "$out/huellas.txt"
-  python3 tools/comparar_dl.py "$ref-$modo" "$out" --desde 38400000 --iq
+  r=$ref; [[ $modo == acceso ]] && r=$ref_acceso
+  python3 tools/comparar_dl.py "$r-$modo" "$out" --desde 38400000 --iq
   if [[ $radio == x300 ]]; then
     grep -x 'fallos = 0' "$out/radio.txt"
     grep -x 'sin_escalar = 0' "$out/radio.txt"

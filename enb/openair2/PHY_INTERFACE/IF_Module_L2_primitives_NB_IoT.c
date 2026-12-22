@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O23 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O23, O27-O29 y O37 (docs/correcciones.md). */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 #include "IF_Module_L2_primitives_NB_IoT.h"
@@ -79,17 +79,52 @@ void enable_msg3_simulation(UL_IND_NB_IoT_t *UL_INFO, int i)
   }
 }
 extern int nbiot_ul_ndi, nbiot_ul_wait, nbiot_ul_end, nbiot_ul_lost, nbiot_ul_last, nbiot_dl_tries;
+extern int nbiot_cr, nbiot_cr_desde; /* O37 */
 static int nbiot_ra_until = 0; /* no dar turnos mientras hay un acceso aleatorio en curso */
+/* nextGeNBIot O29: liberación de la conexión. El RRC encola RRCConnectionRelease-NB en SRB1bis y avisa; cuando el módem
+   confirma el bloque (HARQ ACK) y no queda nada por mandar, se le deja una subida para el estado RLC y la conexión se da
+   por terminada. Si pasan 2 s sin que confirme ningún bloque, también. 0: nada; 1: pedida por el RRC; 2: entregándose;
+   3: entregada. */
+static int nbiot_liberacion = 0;
+static int nbiot_liberacion_desde = 0;
+void nbiot_mac_liberar(void) { __atomic_store_n(&nbiot_liberacion, 1, __ATOMIC_RELEASE); }
+static void nbiot_fin_conexion(UE_TEMPLATE_NB_IoT *u, const char *motivo)
+{
+  LOG_I(MAC, "conexion liberada (%s)\n", motivo);
+  u->RRC_connected = 0; u->direction = -1; u->ul_total_buffer = 0;
+  nbiot_ul_wait = 0;
+  __atomic_store_n(&nbiot_liberacion, 0, __ATOMIC_RELEASE);
+}
 /* Narrowcast-NB: decide que toca (bajada, subida o esperar) para el unico modem conectado. Se llama en cada subtrama. */
 static void nbiot_supervisor(int now, int frame, int subframe)
 {
   UE_TEMPLATE_NB_IoT *u = get_ue_from_rnti(mac_inst, 0x0101);
   mac_rlc_status_resp_t st;
   static int polls = 0;
-  if (u == NULL || u->RRC_connected != 1) { polls = 0; waiting_flag_from_RLC = 0; return; }
+  static int estado_desde = -1; /* O27: desde cuándo espera un estado RLC sin datos que lo acompañen */
+  if (u == NULL || u->RRC_connected != 1) {
+    extern int Receive_From_RLC; /* O28: un bloque de bajada sin colocar de la conexión anterior no pasa a la siguiente */
+    polls = 0; waiting_flag_from_RLC = 0; estado_desde = -1; Receive_From_RLC = 0; nbiot_dl_tries = 0;
+    __atomic_store_n(&nbiot_liberacion, 0, __ATOMIC_RELEASE);
+    nbiot_cr = 0;
+    return;
+  }
+  {
+    const int fase = __atomic_load_n(&nbiot_liberacion, __ATOMIC_ACQUIRE);
+    if (fase == 1) { __atomic_store_n(&nbiot_liberacion, 2, __ATOMIC_RELEASE); nbiot_liberacion_desde = now; }
+    else if (fase && (now - nbiot_liberacion_desde + MAX_SUBFRAME) % MAX_SUBFRAME > 2000) {
+      nbiot_fin_conexion(u, "el modem lleva 2 s sin confirmar nada");
+      return;
+    }
+  }
+  if (nbiot_cr) { /* O37: hasta que salga la concesión del espacio común, nada en el dedicado: el módem no lo mira */
+    if ((now - nbiot_cr_desde + MAX_SUBFRAME) % MAX_SUBFRAME > 1024) nbiot_cr = 0; /* su temporizador (pp4) ya venció */
+    return;
+  }
   if (nbiot_ul_wait) {
     if (now < nbiot_ul_end + 12) return;
     nbiot_ul_wait = 0; nbiot_ul_last = now; /* no llego: mismo NDI y mismo tamano, el modem lo repite */
+    if (nbiot_liberacion == 3) { nbiot_fin_conexion(u, "entregada; no llega su estado RLC"); return; }
     if (u->direction == -1 && ++nbiot_ul_lost <= 12) {
       LOG_N(MAC,"SUBIDA perdida, se repite el turno (%d)\n", nbiot_ul_lost);
       if (u->ul_total_buffer <= 0) u->ul_total_buffer = 60;
@@ -102,8 +137,14 @@ static void nbiot_supervisor(int now, int frame, int subframe)
   if (waiting_flag_from_RLC != 1 && (now & 7)) return;
   st = mac_rlc_status_ind(0, 0x0101, 0, frame, subframe, 1, 0, DCCH0_NB_IoT, 0);
   if (waiting_flag_from_RLC == 1 || st.bytes_in_buffer > 4) { /* hay datos (mas que un STATUS suelto) */
-    waiting_flag_from_RLC = 0; polls = 0; u->direction = 1; return;
+    waiting_flag_from_RLC = 0; polls = 0; estado_desde = -1; u->direction = 1; return;
   }
+  /* nextGeNBIot O27: un estado RLC suelto también se manda. Antes solo salía acompañando a datos y, si no los había, el
+     módem repetía su última subida hasta el máximo de retransmisiones. Se esperan 64 subtramas por si llegan datos y
+     van juntos; no mucho más, porque el módem lo reclama a los 250 ms (t-PollRetransmit del RRCConnectionSetup-NB). */
+  if (st.bytes_in_buffer <= 0) estado_desde = -1;
+  else if (estado_desde < 0) estado_desde = now;
+  else if ((now - estado_desde + MAX_SUBFRAME) % MAX_SUBFRAME >= 64) { estado_desde = -1; u->direction = 1; return; }
   if (u->ul_total_buffer > 0) { u->direction = 0; polls = 0; return; } /* el modem dijo que tiene datos */
   if (nbiot_ul_lost <= 12 && polls < 200 && (nbiot_ul_last < 0 || now > nbiot_ul_last + 40)) { /* turno por si acaso */
     polls++; nbiot_ul_last = now; u->ul_total_buffer = 60; u->direction = 0;
@@ -223,11 +264,17 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
         {  
           LOG_I(MAC,"This UE get the response of HARQ DL : ACK\n");
           nbiot_dl_tries = 0; ue_info->direction = -1; nbiot_ul_last = -1; /* decide nbiot_supervisor() */
+          if (nbiot_liberacion == 2) {
+            nbiot_liberacion_desde = (int)abs_subframe; /* el plazo cuenta desde el último bloque confirmado */
+            if (mac_rlc_status_ind(0, 0x0101, 0, UL_INFO->frame, UL_INFO->subframe, 1, 0, DCCH0_NB_IoT, 0).bytes_in_buffer == 0)
+              nbiot_liberacion = 3;
+          }
         }else
         {
           extern int Receive_From_RLC;
           LOG_N(MAC,"Datos de bajada: NACK, intento %d\n", nbiot_dl_tries+1);
-          if (++nbiot_dl_tries <= 6) { Receive_From_RLC = 1; ue_info->direction = 1; } /* reenvia la MAC PDU guardada */
+          /* reenvia la MAC PDU guardada; O37: la decide el supervisor, que no da turnos durante un acceso aleatorio */
+          if (++nbiot_dl_tries <= 6) { Receive_From_RLC = 1; waiting_flag_from_RLC = 1; ue_info->direction = -1; }
           else { nbiot_dl_tries = 0; ue_info->direction = -1; }
         }
       }
@@ -271,6 +318,10 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
                       (UL_INFO->RX_NPUSCH.rx_pdu_list+i)->data,
                       (UL_INFO->RX_NPUSCH.rx_pdu_list+i)->rx_indication_rel8.length
                       );
+        if (nbiot_liberacion == 3) { /* O29: ya ha tenido su subida */
+          UE_TEMPLATE_NB_IoT *u = get_ue_from_rnti(mac_inst, 0x0101);
+          if (u != NULL) nbiot_fin_conexion(u, "confirmada por el modem");
+        }
 
       }
     }

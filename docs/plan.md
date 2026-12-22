@@ -40,7 +40,7 @@
 | **E6c** | Que el eNB siga tras un RX OVERFLOW, causa de 9 de las 23 caídas del 16-12 | X300 simulado con desbordamientos; bajada idéntica | **Hecho** (20-12-2026): hueco de 50 ms en la subida y la bajada no se corta ([radio](radio.md)). **Falta el campo** |
 | **E6** | Mejoras de radio. Primero, muestreo a **1,92 MS/s** en standalone: 4 veces menos tráfico con el X300, contra la causa número 1 de fallos (RX OVERFLOW). Después, robustez del NPUSCH (con el oráculo UL), avance temporal y RNTI dinámico | UL, pila y **campo** | **1,92 MS/s hecho en simulación** (21-12-2026), con 7,68 por defecto ([detalle](muestreo-1920.md)). **Falta el campo.** Lo demás, pendiente |
 | **E7** | Perfil `4g-nbiot-x310` para Lain5G con las imágenes del eNB y del fork de Open5GS (misma base v2.7.5 `7dfd9a3`) | Pila y campo | Pendiente |
-| **E8** | Reescritura por módulos en C++ moderno, de uno en uno, solo donde exista un oráculo: generadores DL, lector de configuración, capa de radio | El oráculo del módulo | **Bajada hecha** (20-12-2026): `nb/phy/dl`, idéntica bit a bit a OAI en todas las celdas salvo O15, y al oráculo en reposo, acceso y X300 simulado ([abajo](#bajada-propia-nbphydl-hecha-empezar-por-aquí)). Faltan el lector de configuración y la capa de radio |
+| **E8** | Reescritura por módulos en C++ moderno, de uno en uno, solo donde exista un oráculo: generadores DL, lector de configuración, capa de radio | El oráculo del módulo | **Bajada hecha** (20-12-2026): `nb/phy/dl`, idéntica bit a bit a OAI en todas las celdas salvo O15, y al oráculo en reposo, acceso y X300 simulado ([abajo](#bajada-propia-nbphydl-hecha)). Faltan el lector de configuración y la capa de radio |
 
 ## Lo que no promete este plan
 
@@ -56,9 +56,35 @@
 - **GCC ≥ 10 usa `-fno-common` por defecto:** el código viejo de OAI suele definir variables globales en cabeceras, y entonces fallará el enlace. La salida rápida es `-fcommon`; lo limpio es corregir las definiciones.
 - **UHD:** la imagen de campo usa UHD 3.15 (FPGA del X300 para 3.15) y Lain5G usa 4.10. Es decisión del equipo (E5).
 
-## Dónde quedó el trabajo (20-12-2026)
+## Dónde quedó el trabajo (21-12-2026)
 
-### Bajada propia (`nb/phy/dl`): hecha, empezar por aquí
+### Lazo cerrado con un UE simulado: hecho, empezar por aquí
+
+`tools/ue-simulado.sh` recorre el acceso entero a través del eNB (NPRACH → RAR → Msg3 → Msg4 → NAS → liberación) a 7,68 y a 1,92 MS/s, sin radio ([UE simulado](ue-simulado.md)). Con él (y con AddressSanitizer) aparecieron y se corrigieron [O24–O40](correcciones.md): concesiones fuera de norma, mensajes largos que se perdían o mataban la conexión, la liberación que no llegaba al módem, el identificador S1AP viejo en la segunda conexión, el acceso de un módem ya conectado, la lectura SCTP de 1024 bytes, dos accesos a memoria fuera de sitio, una cabecera MAC de subida que un módem podía usar para escribir en la pila del eNB, PDU de RLC o mensajes largos con los que cualquier módem podía pararlo, y una segunda conexión con portador que lo tumbaba. En reposo no cambia nada de lo que se emite, y en la captura de acceso inyectado solo cambia el MCS de las concesiones que pasaban de 1000 bits (O24). En una sesión real cambia además lo que sale al aire al entregar datos, al liberar, con los NAS largos, cuando un módem conectado vuelve a acceder y al repetir un bloque de bajada sin confirmar (O26, O27, O29, O30, O33, O37 y O38).
+
+**Quedó sin hacer el 22-12-2026** y conviene antes de ir a campo:
+
+- La batería entera bajo AddressSanitizer sobre la versión con O40 ([cómo](ue-simulado.md#la-batería)). Sobre esa versión, bajo AddressSanitizer solo se pasaron los dos casos de O40. Sin él, la batería entera pasó a 25 y 6 PRB.
+- `tools/verificar-imagen.sh` sobre la imagen final. Desde O24 no se ha pasado y es la única comprobación que incluye el banco de subida. La bajada sí está comparada (`DESDE_CERO=1 tools/candidata.sh`: idéntica).
+
+En el equipo donde se compiló, `nextgenbiot/enb:22.04` y `nextgenbiot/compilacion:22.04` ya llevan hasta O40, y `nextgenbiot/asan:o40` es la de AddressSanitizer.
+
+Para seguir:
+
+1. Sesión de campo con esta versión, a 7,68 MS/s y después a 1,92: registro, datos en los dos sentidos, liberación y un segundo registro sin reiniciar el eNB. Probar también que el módem, conectado y tras más de 33 s sin tráfico, consiga mandar un dato: hará un NPRACH estando conectado (O37). Y, con mala señal, que la bajada perdida llegue al repetirse (O38). Si el MME usa portador (Initial Context Setup), el segundo registro comprueba además O40.
+2. Lo que el UE simulado aún no hace: cobertura CE1/CE2 y repeticiones altas, desfase de frecuencia y canal con desvanecimiento, seguridad AS y varios módems.
+3. Sin revisar con datos al azar: los decodificadores ASN.1, y en RLC AM la reordenación y la retransmisión. Los analizadores de cabeceras MAC y de PDU RLC AM sí (`tests/fuzz_mac.py`, `tests/fuzz_rlc.py`).
+4. Lo que el eNB no hace y puede notarse en campo:
+   - Paging: con el módem en reposo (tras liberar la conexión) la red no puede llegar a él; lo de bajada espera a que el módem transmita.
+   - No pide repetir un Msg3 que llega mal: el módem repite el acceso entero.
+   - El MAC no descuenta el SIB2/3 al colocar candidatos de DCI ([O21](correcciones.md)).
+5. Memoria, sin urgencia:
+   - En la captura de acceso inyectado la memoria residente sube unos 84 kB por segundo durante los primeros 18 s de turnos y después se queda plana aunque los turnos siguen [Medido]: es calentamiento, no una fuga por turno.
+   - Quedan dos fugas pequeñas por mensaje [Leído]: la estructura UL-DCCH ya descodificada (sus punteros al NAS pasan a S1AP por ITTI) y los mensajes S1AP de bajada descodificados. Liberarlas pide cambiar quién es dueño de esos datos.
+
+Lo del 20-12, a continuación.
+
+### Bajada propia (`nb/phy/dl`): hecha
 
 **Construcción desde cero hecha (20-12-2026)** con el árbol `30f1e06`, en otra PC (WSL 2, Ubuntu 22.04). Pasan todas las pruebas de `docker/e3a/Dockerfile`, el planificador en las 1152 celdas y la subida limpia. La bajada de la imagen liviana es idéntica a O8 en reposo (46 174 bloques), acceso (48 066) y X300 simulado (31 402). Las capturas O8 se regrabaron allí con el árbol `64c9ec7`, dos veces e iguales.
 
@@ -82,9 +108,9 @@ Es la primera pieza de OAI sustituida entera por código propio. Está escrita d
 Para seguir:
 
 1. Sesión de campo: O16–O23 están corregidos y comprobados solo sin radio. Conviene probar la versión nueva con el SIM7000G más de 18 minutos y conectar un módem pasado ese tiempo (O23).
-2. Probar en campo los 1,92 MS/s en standalone (E6), después de la sesión a 7,68. [Integrado y comprobado sin radio](muestreo-1920.md) sobre una construcción desde cero (21-12-2026). Antes conviene una prueba simulada con señal de subida a través del eNB entero: el banco de subida solo lo arranca a 25 PRB.
+2. Probar en campo los 1,92 MS/s en standalone (E6), después de la sesión a 7,68. [Integrado y comprobado sin radio](muestreo-1920.md) sobre una construcción desde cero (21-12-2026); la señal de subida a través del eNB entero la prueba el UE simulado.
 3. **Disco:** en la PC original quedaban unos 115 MB libres el 20-12, y `candidata.sh` pide 2,5 GB. En la PC con WSL hay sitio.
-4. **Mientras no haya disco**, `tools/candidata-memoria.sh BASE SALIDA NOMBRE` compila con `/opt/oai` en memoria, ejecuta todas las pruebas y hace una imagen de ejecución de unos 10 MB. Como BASE sirve `nextgenbiot/candidata:dl2`, la última configurada con el `CMakeLists.txt` actual. La regresión se ejecuta desde una carpeta en `/tmp` con enlaces a `tools`, `tests`, `config`, `nb` y las capturas `o8-22-*`. El banco de subida ejecuta el `lte-softmodem` de la imagen de herramientas: para probar el binario nuevo hace falta una con él (como `candidata:dl3h`).
+4. **Mientras no haya disco**, `tools/candidata-memoria.sh BASE SALIDA NOMBRE` compila con `/opt/oai` en memoria, ejecuta todas las pruebas y hace una imagen de ejecución de unos 10 MB. Como BASE sirve `nextgenbiot/candidata:dl2`, la última configurada con el `CMakeLists.txt` actual. La regresión se ejecuta desde una carpeta en `/tmp` con enlaces a `tools`, `tests`, `config`, `nb` y las capturas `o8-22-*` y `o24-acceso`. El banco de subida ejecuta el `lte-softmodem` de la imagen de herramientas: para probar el binario nuevo hace falta una con él (como `candidata:dl3h`).
 5. `lte-enb.c` conserva la ruta de dos hilos (`proc_rxtx[1]`). Si se usa, dos hilos llamarían a la vez a `nb_dl_subtrama`, igual que antes a la máquina de estados de OAI. El campo usa un hilo.
 6. Quitar de las estructuras de OAI los campos que solo usaba su máquina de estados (contadores, `flag_free_sf`). Se dejaron para no recompilar todo.
 
@@ -118,15 +144,15 @@ Después: MAC/RRC/S1AP nuevos (la bajada nueva y 1,92 MS/s ya están, arriba).
 
 - Hecho y verificado sin radio: E0, E1, E2, E3 (imagen liviana con UHD 4.10), E4, E6a, E6b y E6c.
 - Ciclo de trabajo: `tools/candidata.sh NOMBRE` (rápido) y `DESDE_CERO=1 tools/candidata.sh NOMBRE` antes de dar algo por bueno.
-- **Qué puede seguir sin el laboratorio:** el banco de subida con el eNB a 1,92 MS/s; pasar valgrind a más escenarios; continuar retirando código LTE y de UE sin uso. Ya se retiraron el codificador DLSCH y el decodificador ULSCH de LTE. El acceso simulado ocupa 326 MiB ([mediciones](rendimiento.md)).
+- **Qué puede seguir sin el laboratorio:** más escenarios en el UE simulado y bloques al azar contra RLC y ASN.1; continuar retirando código LTE y de UE sin uso. Ya se retiraron el codificador DLSCH y el decodificador ULSCH de LTE. El acceso simulado ocupa 326 MiB ([mediciones](rendimiento.md)).
 - **Qué necesita el laboratorio:**
   - Una sesión de campo con la versión actual: valida O8 (el relleno del SIB1 cambia), el controlador con UHD 4.10, la subida nueva (`ul_receptor = "ambos"`) y E6c.
 - **Del laboratorio no se puede traer nada** (20-12-2026): ni la imagen de campo ni las grabaciones del 16-12. El oráculo UL tiene que ser sintético: un generador de NPRACH y NPUSCH escrito desde la especificación, con canal simulado (ruido, desfase de frecuencia, retardo). Se da por bueno si lo decodifica el receptor actual, que ya descifró al SIM7000G real.
-- **Siguiente:** la sesión de campo ([arriba](#bajada-propia-nbphydl-hecha-empezar-por-aquí)): primero a 7,68 MS/s y después a 1,92.
+- **Siguiente:** la sesión de campo ([arriba](#lazo-cerrado-con-un-ue-simulado-hecho-empezar-por-aquí)): primero a 7,68 MS/s y después a 1,92.
 - **La arquitectura sigue siendo la de OAI.** Medido con callgrind en un acceso completo simulado: se ejecutan 140 de los 460 archivos .c propios que se enlazan y cerca del 10 % del código máquina. De `openair3/NAS` (69 000 líneas) no se ejecuta ni una función. El acceso simulado no lleva tráfico NAS ni datos, así que parte de RLC, PDCP y S1AP sí hace falta aunque no aparezca.
 - Corregidos los límites del planificador de acceso y el tratamiento de direcciones SCTP ([O13 y O14](correcciones.md)). Siguen pendientes cuatro avisos de alineación en el despacho de mensajes ITTI de SCTP.
 - Revisión de tipos en `rrc_eNB.c` (revisados el 20-12-2026):
-  - `rrc_eNB_send_S1AP_UE_CAPABILITIES_IND` recibe un mensaje NB-IoT y lo lee como LTE. **Sin corregir.** No se llega ahí con CP-CIoT, porque el eNB no pide las capacidades del UE.
+  - `rrc_eNB_send_S1AP_UE_CAPABILITIES_IND` recibía un mensaje NB-IoT y lo leía como LTE. Corregido ([O32](correcciones.md)): ahora solo se registra.
   - Corregido el cruce de tipos en Msg3. RRC recibe los bytes y la longitud de MAC directamente ([O12](correcciones.md)).
   - `rrc_eNB_send_S1AP_UPLINK_NAS` en `rrc_eNB_decode_dcch`: es la ruta LTE; NB-IoT usa `rrc_eNB_decode_dcch_NB_IoT`.
 - Disco: hay que conservar `nextgenbiot/referencia:8bb4c94` (es el oráculo) y `nextgenbiot/compilacion:22.04` (base de las candidatas). Las demás candidatas se pueden borrar.

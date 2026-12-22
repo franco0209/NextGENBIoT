@@ -251,7 +251,7 @@ do_RRCConnectionReject_NB_IoT(
 uint8_t do_RRCConnectionRelease_NB_IoT(uint8_t Mod_id, uint8_t *buffer,int Transaction_id);
 
 
-uint8_t do_DLInformationTransfer_NB_IoT(
+uint32_t do_DLInformationTransfer_NB_IoT(
 		uint8_t Mod_id,
 		uint8_t **buffer,
 		uint8_t transaction_id,

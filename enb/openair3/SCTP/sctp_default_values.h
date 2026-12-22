@@ -26,6 +26,8 @@
 #define SCTP_IN_STREAMS         (16)
 #define SCTP_MAX_ATTEMPTS       (2)
 #define SCTP_TIMEOUT            (5)
-#define SCTP_RECV_BUFFER_SIZE   (1024)
+/* nextGeNBIot O33: cada mensaje S1AP se lee de una vez. Con 1024 bytes, todo mensaje mayor del MME (datos de bajada de
+   CP-CIoT, un NAS largo) llegaba partido y se descartaba. */
+#define SCTP_RECV_BUFFER_SIZE   (1 << 16)
 
 #endif /* SCTP_DEFAULT_VALUES_H_ */

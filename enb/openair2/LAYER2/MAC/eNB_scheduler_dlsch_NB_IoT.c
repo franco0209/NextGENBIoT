@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9 y O21 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O9, O21 y O38 (docs/correcciones.md). */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 /* Modified for Narrowcast-NB (2026-12): valid MCS for CE level 0. */
@@ -35,6 +35,7 @@
 #include "proto_NB_IoT.h"
 #include "extern_NB_IoT.h"   
 int Receive_From_RLC = 0;
+extern int nbiot_dl_tries; /* reenvios de la bajada en curso (eNB_scheduler_ulsch_NB_IoT.c) */
 
 uint8_t from_R_dl_to_idx(uint8_t R)
 {
@@ -284,8 +285,10 @@ uint32_t search_space_end_sf, h_temp, f_temp, sf_temp;
 		                //toggle NDI
 		                if(flag_retransmission==0)
 		                {
-		                    //very important for DCI toggle 
-		                    UE_info->oldNDI_DL=(UE_info->oldNDI_DL+1)%2;
+		                    //very important for DCI toggle
+		                    /* nextGeNBIot O38: el reenvio de un bloque conserva el NDI. Al alternarlo, un modem que no habia
+		                       oido el primer envio lo tomaba por el bloque anterior y lo descartaba (TS 36.321 5.3.2.2) */
+		                    if (nbiot_dl_tries == 0) UE_info->oldNDI_DL=(UE_info->oldNDI_DL+1)%2;
 		                    //New transmission need to request data from RLC and generate new MAC PDU
 		                    UE_info->I_mcs_dl = I_mcs;
 

@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9, O10 y O21 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O9, O10, O21 y O37 (docs/correcciones.md). */
 #include <stdlib.h> /* getenv: patch16 */
 
 /*! \file eNB_scheduler_NB_IoT.c
@@ -234,6 +234,7 @@ void schedule_uss_NB_IoT(module_id_t module_id, eNB_MAC_INST_NB_IoT *mac_inst, u
 	    			DCI_N0 = (DCIFormatN0_t*)calloc(1, sizeof(DCIFormatN0_t));
 	    			//generate DCI-N0 content
                     fill_DCI_N0(DCI_N0, UE_template_temp, UE_sched_ctrl_info);
+					{ extern int nbiot_ul_dci_ndi; nbiot_ul_dci_ndi = DCI_N0->ndi; } /* nextGeNBIot O37 */
 					generate_scheduling_result_UL(UE_sched_ctrl_info->NPDCCH_sf_start, UE_sched_ctrl_info->NPDCCH_sf_end,UE_sched_ctrl_info->NPUSCH_sf_start+3, UE_sched_ctrl_info->NPUSCH_sf_end+3,DCI_N0, UE_template_temp->rnti, str22, str23, 0, nb_desde_k0(k0, UE_sched_ctrl_info->NPDCCH_sf_start));
 	    			{ extern int nbiot_ul_wait, nbiot_ul_end; /* Narrowcast-NB */
 	    			  nbiot_ul_wait = 1; nbiot_ul_end = UE_sched_ctrl_info->NPUSCH_sf_end+3; }

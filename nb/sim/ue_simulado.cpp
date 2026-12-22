@@ -1,0 +1,158 @@
+// nextGeNBIot: radio con un UE simulado dentro (docs/ue-simulado.md). Ocupa el lugar del USRP (liboai_device.so): lo
+// que el eNB transmite lo oye el UE (ue_protocolo.hpp) y lo que el UE transmite, con un ruido de ±1 LSB, es lo que el
+// eNB recibe. Sin emitir nada. El eNB de una sola tarea escribe la subtrama n+4 antes de leer la n+1, así que el UE
+// siempre ha oído la bajada antes de tener que responder.
+//
+// Variables: NB_CAPTURA_DIR (registro ue.log), NB_UE_FALLO (mudo, nack, nackdl, sordodl, desfase, rlcmalo), NB_UE_RLC_MALO
+// (con rlcmalo, solo esa PDU), NB_UE_RETARDO (muestras a 7,68),
+// NB_UE_AMPLITUD, NB_UE_SEMILLA, NB_UE_PREAMBULO, NB_UE_DESDE (subtrama), NB_UE_NAS (bytes del NAS del Msg5),
+// NB_UE_REPOSO (acceso estando conectado: 1, datos nuevos cuando el eNB deja de dar turnos; 2, en plena bajada),
+// NB_UE_PLAZO (subtramas; al pasarlas, se rinde), NB_UE_RITMO_US (microsegundos por subtrama; 0: sin esperar).
+#include <cinttypes>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <time.h>
+#include <unistd.h>
+#include <vector>
+#include "ue_protocolo.hpp"
+#include "common_lib.h"
+
+namespace {
+
+struct radio {
+  std::unique_ptr<nb::sim::ue> ue;
+  FILE *log = nullptr;
+  int spt = 7680;
+  int64_t ts = 0;
+  long siguiente = -1;        // próxima subtrama de bajada que se espera
+  long plazo = 40000;
+  uint32_t rng = 12345;
+  int64_t ritmo_ns = 1000000;
+  timespec proxima{};
+  bool arrancada = false;
+  std::vector<int16_t> ceros;
+  long huecos = 0, desalineadas = 0;
+};
+
+long entero(const char *nombre, long defecto) {
+  const char *v = getenv(nombre);
+  return v && *v ? strtol(v, nullptr, 10) : defecto;
+}
+
+// Con AddressSanitizer y detect_leaks=1 deja el informe de fugas; _exit no lo haría. Sin ASan el símbolo no existe.
+extern "C" int __lsan_do_recoverable_leak_check() __attribute__((weak));
+
+void acabar(radio *r, const char *motivo) {
+  if (r->log) {
+    fprintf(r->log, "RESULTADO %s | hitos: %s | huecos %ld, desalineadas %ld\n", motivo, r->ue->resumen().c_str(), r->huecos,
+            r->desalineadas);
+    fclose(r->log);
+    r->log = nullptr;
+  }
+  fflush(nullptr);   // _exit no vacía los búferes: se perderían las últimas líneas del registro del eNB
+  if (__lsan_do_recoverable_leak_check) __lsan_do_recoverable_leak_check();   // con el registro ya cerrado
+  _exit(0);
+}
+
+int arrancar(openair0_device *) { return 0; }
+int nada(openair0_device *) { return 0; }
+void terminar(openair0_device *d) {
+  auto *r = static_cast<radio *>(d->priv);
+  if (r && r->log) {
+    fprintf(r->log, "RESULTADO interrumpido | hitos: %s\n", r->ue->resumen().c_str());
+    fflush(r->log);
+  }
+}
+
+// Lo que transmite el eNB: la subtrama ts / muestras (contada desde la primera muestra que leyó)
+int escribir(openair0_device *d, openair0_timestamp ts, void **buff, int n, int, int) {
+  auto *r = static_cast<radio *>(d->priv);
+  if (n != r->spt || !buff || !buff[0]) return n;
+  if (ts % r->spt) r->desalineadas++;
+  const long abs = long((ts + r->spt / 2) / r->spt);
+  if (r->siguiente >= 0 && abs < r->siguiente) return n;
+  for (long t = r->siguiente; r->siguiente >= 0 && t < abs; t++, r->huecos++) r->ue->bajada(t, r->ceros.data());
+  r->ue->bajada(abs, static_cast<const int16_t *>(buff[0]));
+  r->siguiente = abs + 1;
+  return n;
+}
+
+int leer(openair0_device *d, openair0_timestamp *pts, void **buff, int n, int cc) {
+  auto *r = static_cast<radio *>(d->priv);
+  if (r->ritmo_ns) {   // al ritmo del reloj de muestreo, para que las tareas asíncronas (RRC, S1AP) respondan a tiempo
+    if (!r->arrancada) {
+      clock_gettime(CLOCK_MONOTONIC, &r->proxima);
+      r->arrancada = true;
+    }
+    r->proxima.tv_nsec += r->ritmo_ns * n / r->spt;
+    while (r->proxima.tv_nsec >= 1000000000L) r->proxima.tv_nsec -= 1000000000L, r->proxima.tv_sec++;
+    clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &r->proxima, nullptr);
+  }
+  *pts = r->ts;
+  for (int a = 0; a < cc; a++) {
+    int16_t *p = static_cast<int16_t *>(buff[a]);
+    if (!p) continue;
+    for (int i = 0; i < 2 * n; i++) {
+      r->rng = r->rng * 1664525u + 1013904223u;
+      p[i] = int16_t((r->rng >> 28) & 3) - 1;
+    }
+    if (a == 0) r->ue->subida(r->ts, p, n);
+  }
+  r->ts += n;
+  const long sf = long(r->ts / r->spt);
+  if (r->ue->terminado()) acabar(r, "terminado");
+  if (sf > r->plazo) acabar(r, "plazo agotado");
+  return n;
+}
+
+int frecuencia(openair0_device *, openair0_config_t *, int) { return 0; }
+int ganancias(openair0_device *, openair0_config_t *) { return 0; }
+
+}  // namespace
+
+extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
+  auto *r = new radio;
+  const std::string dir = getenv("NB_CAPTURA_DIR") ? getenv("NB_CAPTURA_DIR") : ".";
+  r->log = fopen((dir + "/ue.log").c_str(), "w");
+  if (!r->log) return -1;
+  const int n_rb = cfg[0].sample_rate < 3e6 ? 6 : 25;
+  nb::sim::opciones_ue o;
+  o.n_rb = n_rb;
+  o.prb = n_rb == 6 ? 5 : 22;
+  o.fallo = getenv("NB_UE_FALLO") ? getenv("NB_UE_FALLO") : "";
+  o.retardo = int(entero("NB_UE_RETARDO", 0));
+  o.amplitud = double(entero("NB_UE_AMPLITUD", 300));
+  o.semilla = uint32_t(entero("NB_UE_SEMILLA", 0));
+  o.largo_nas = int(entero("NB_UE_NAS", 0));
+  o.espera_release = entero("NB_UE_LIBERACION", 0) != 0;
+  o.veces = int(entero("NB_UE_VECES", 1));
+  o.reposo = int(entero("NB_UE_REPOSO", 0));
+  o.ndi_rar0 = entero("NB_UE_NDI_RAR", 0) != 0;
+  o.rlc_malo = int(entero("NB_UE_RLC_MALO", 0));
+  o.preambulo = int(entero("NB_UE_PREAMBULO", 3));
+  o.desde = entero("NB_UE_DESDE", 2000);
+  r->spt = n_rb == 6 ? 1920 : 7680;
+  r->plazo = entero("NB_UE_PLAZO", 40000);
+  r->ritmo_ns = entero("NB_UE_RITMO_US", 1000) * 1000;
+  r->ceros.assign(size_t(2 * r->spt), 0);
+  r->ue = std::make_unique<nb::sim::ue>(o, r->log);
+  fprintf(r->log, "UE simulado: %d PRB, %.2f MS/s, fallo '%s', retardo %d, amplitud %.0f\n", n_rb, cfg[0].sample_rate / 1e6,
+          o.fallo.c_str(), o.retardo, o.amplitud);
+  fprintf(stderr, "[UE] radio con UE simulado: %.2f MS/s\n", cfg[0].sample_rate / 1e6);
+  device->priv = r;
+  device->type = USRP_B200_DEV;
+  device->openair0_cfg = cfg;
+  device->trx_start_func = arrancar;
+  device->trx_stop_func = nada;
+  device->trx_end_func = terminar;
+  device->trx_write_func = escribir;
+  device->trx_read_func = leer;
+  device->trx_get_stats_func = nada;
+  device->trx_reset_stats_func = nada;
+  device->trx_set_freq_func = frecuencia;
+  device->trx_set_gains_func = ganancias;
+  return 0;
+}

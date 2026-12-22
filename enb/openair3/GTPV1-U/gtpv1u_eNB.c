@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT; O40 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -767,6 +767,13 @@ static int gtpv1u_delete_s1u_tunnel(
   if (hash_rc == HASH_TABLE_OK) {
 
     for (erab_index = 0; erab_index < req_pP->num_erab; erab_index++) {
+      /* nextGeNBIot O40: un identificador fuera de la tabla no tiene tunel que borrar */
+      if (req_pP->eps_bearer_id[erab_index] < GTPV1U_BEARER_OFFSET ||
+          req_pP->eps_bearer_id[erab_index] - GTPV1U_BEARER_OFFSET >= GTPV1U_MAX_BEARERS_ID) {
+        LOG_W(GTPU, "Sin tunel para el portador %u\n", (unsigned)req_pP->eps_bearer_id[erab_index]);
+        continue;
+      }
+
       teid_eNB = gtpv1u_ue_data_p->bearers[req_pP->eps_bearer_id[erab_index] - GTPV1U_BEARER_OFFSET].teid_eNB;
       LOG_D(GTPU, "Rx GTPV1U_ENB_DELETE_TUNNEL user rnti %x eNB S1U teid %u eps bearer id %u\n",
             req_pP->rnti, teid_eNB, req_pP->eps_bearer_id[erab_index]);

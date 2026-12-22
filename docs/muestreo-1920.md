@@ -75,8 +75,10 @@ En una ejecución de 27 s a
 ritmo real con `RADIO=x300 SIN_RITMO=0 PRB=6 X300_DESBORDES=6.5,9` se
 recuperaron dos cortes de 50,7 ms. Hubo cero fallos del simulador y
 coincidieron los 13 418 bloques comunes desde la muestra 9 600 000.
-El acceso inyectado no prueba el registro de un módem físico. Tampoco hay
-aún una prueba a 1,92 MS/s con señal de subida a través del eNB entero.
+El acceso inyectado no prueba el registro de un módem físico. La señal de subida
+a través del eNB entero la prueba el [UE simulado](ue-simulado.md)
+(`PRB=6 tools/ue-simulado.sh`): acceso, NAS en los dos sentidos y liberación, a
+1,92 MS/s y a 7,68, con las mismas exigencias (21-12-2026).
 
 Estas cifras, salvo la comparación con O8 de 37 306 bloques, son de la imagen
 construida desde cero. Con ella pasa también la regresión a 7,68 MS/s:

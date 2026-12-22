@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9 y O20-O22 (docs/correcciones.md) y bajada en nb/phy/dl (nb_dl.h), máquina de
+/* Modificado para nextGeNBIot (2026-12): O9, O20-O22 y O35 (docs/correcciones.md) y bajada en nb/phy/dl (nb_dl.h), máquina de
  * estados incluida. */
 /* Modified for Narrowcast-NB (2026-12): in-band phase rotation of the NB-IoT
  * downlink (TS 36.211 10.2.8). */
@@ -529,7 +529,8 @@ void npusch_procedures(PHY_VARS_eNB *eNB,eNB_rxtx_proc_t *proc)
   const int rx_subframe   =   proc->subframe_rx;
   const int rx_frame      =   proc->frame_rx;
 
-  int   RB_IoT_ID         = 22;
+  /* nextGeNBIot O35: el mismo PRB que la bajada. Con el 22 fijo, a 6 PRB se leía fuera de rxdataF en cada subtrama */
+  int   RB_IoT_ID         = eNB->frame_parms.N_RB_UL == 6 ? 5 : NB_IOT_PRB_ANCLA;
   for (i=0; i<1; i++)
   {
       // if eNB is ready to receive UL data 

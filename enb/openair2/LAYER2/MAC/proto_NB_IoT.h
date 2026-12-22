@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O21 y O23 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O21, O23 y O37 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -121,6 +121,9 @@ void schedule_sibs(eNB_MAC_INST_NB_IoT *mac_inst, uint32_t sibs_order, int start
 void msg3_do_retransmit_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, rnti_t c_rnti);
 void msg4_do_retransmit_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, rnti_t c_rnti);
 void schedule_RA_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst);
+/* nextGeNBIot O37 */
+void nbiot_ra_libera_msg3(eNB_MAC_INST_NB_IoT *mac_inst, rnti_t rnti);
+void nbiot_resolver_contencion(eNB_MAC_INST_NB_IoT *mac_inst, uint32_t k0);
 void init_RA_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, uint8_t preamble_index, ce_level_t ce_level, uint32_t sfn_id, uint16_t ta);
 void schedule_rar_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, int abs_subframe);
 void receive_msg3_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, rnti_t c_rnti, uint32_t phr, uint32_t ul_total_buffer, uint8_t* ccch_sdu, uint8_t* msg4_rrc_sdu);

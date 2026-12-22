@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O9, O24, O36, O37 y O38 (docs/correcciones.md). */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 /*
@@ -47,6 +47,10 @@ int nbiot_ul_end = 0;    /* ultima subtrama de ese turno */
 int nbiot_ul_lost = 0;   /* turnos perdidos seguidos */
 int nbiot_ul_last = 0;   /* ultima subida recibida o turno terminado */
 int nbiot_dl_tries = 0;  /* reintentos de la bajada en curso */
+/* nextGeNBIot O37: acceso aleatorio de un UE ya conectado */
+int nbiot_cr = 0;          /* 1: falta la concesion del espacio comun que resuelve su contencion */
+int nbiot_cr_desde = 0;    /* subtrama en que llego su Msg3 */
+int nbiot_ul_dci_ndi = 0;  /* NDI de la ultima DCI N0 mandada a su C-RNTI */
 
 // scheduling UL
 int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info,uint32_t subframe, uint32_t frame, uint32_t H_SFN, UE_SCHED_CTRL_NB_IoT_t *UE_sched_ctrl_info){
@@ -109,15 +113,18 @@ int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info
               mcs = 8;
 
             { /* Narrowcast-NB: el MCS mas robusto que quepa (minimo 3: 0 y 1 son BPSK, 2 comparte tabla con Msg3) */
+                /* nextGeNBIot O24: se piden como mucho 125 bytes. Un UE Cat-NB1 no admite bloques de mas de 1000 bits
+                   (TS 36.213 16.5.1.2) e ignora la concesion; lo que falte llega en el BSR y se concede despues. */
+                const int pedido = UE_info->ul_total_buffer < 125 ? (int)UE_info->ul_total_buffer : 125;
                 uint32_t m, tope = mcs < 3 ? 3 : mcs;
-                for (m = 3; m < tope && get_TBS_UL_NB_IoT(m,UE_info->multi_tone,7) < (int)UE_info->ul_total_buffer; m++) ;
+                for (m = 3; m < tope && get_TBS_UL_NB_IoT(m,UE_info->multi_tone,7) < pedido; m++) ;
                 mcs = m; Iru = 0; TBS=get_TBS_UL_NB_IoT(mcs,UE_info->multi_tone,Iru);
+                while((TBS<pedido)&&(Iru<7))
+                    {
+                        Iru++;
+                        TBS=get_TBS_UL_NB_IoT(mcs,UE_info->multi_tone,Iru);
+                    }
             }
-            while((TBS<UE_info->ul_total_buffer)&&(Iru<7))
-                {
-                    Iru++;
-                    TBS=get_TBS_UL_NB_IoT(mcs,UE_info->multi_tone,Iru);
-                }
 
 
             LOG_D(MAC,"TBS : %d MCS %d I_RU %d\n", TBS, mcs, Iru);
@@ -184,6 +191,65 @@ int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info
 	return -1;
 }
 
+/* nextGeNBIot O37: un UE conectado hace NPRACH cuando tiene datos y nadie le da turnos (TS 36.321 5.4.4). Su Msg3 lleva
+   el C-RNTI y la contencion solo se resuelve con una concesion de subida nueva a ese C-RNTI (5.1.5) que, durante el
+   acceso, espera en el espacio comun Type-2 (TS 36.213 tabla 16.5.1-4), no en el dedicado. */
+static void nbiot_acceso_conectado(eNB_MAC_INST_NB_IoT *mac_inst, UE_TEMPLATE_NB_IoT *u)
+{
+  extern int Receive_From_RLC;
+  if (u->direction == 3) { /* la bajada sin confirmar se repite despues, como reenvio (O38) */
+    Receive_From_RLC = 1;
+    if (!nbiot_dl_tries) nbiot_dl_tries = 1;
+  }
+  if (u->direction == 1 || u->direction == 3) waiting_flag_from_RLC = 1;
+  u->direction = -1;
+  nbiot_ul_ndi = nbiot_ul_dci_ndi; /* para el UE la concesion tiene que ser nueva: NDI alternado */
+  nbiot_cr = 1; nbiot_cr_desde = mac_inst->current_subframe;
+  nbiot_ra_libera_msg3(mac_inst, u->rnti);
+  LOG_I(MAC, "acceso aleatorio del UE conectado %x: falta resolver la contencion\n", u->rnti);
+}
+
+/* La llama el planificador del espacio comun: k0 es la subtrama en que empieza. Usa el planificador de subida de siempre
+   con R = Rmax/8 (DCIRep 0) y solo el primer candidato, como el RAR: el MAC no descuenta el SIB2/3 al colocar los demas
+   (O21) y la DCI caeria donde el modem no mira. */
+void nbiot_resolver_contencion(eNB_MAC_INST_NB_IoT *mac_inst, uint32_t k0)
+{
+  if (!nbiot_cr) return;
+  UE_TEMPLATE_NB_IoT *u = get_ue_from_rnti(mac_inst, 0x0101);
+  if (u == NULL || u->RRC_connected != 1) return;
+  const int rmax = mac_inst->rrc_config.mac_NPRACH_ConfigSIB[0].mac_npdcch_NumRepetitions_RA_NB_IoT;
+  UE_TEMPLATE_NB_IoT comun = *u;
+  if (comun.ul_total_buffer <= 0) comun.ul_total_buffer = 60; /* sin BSR: como un turno por si acaso */
+  UE_SCHED_CTRL_NB_IoT_t turno;
+  memset(&turno, 0, sizeof turno);
+  turno.R_dci = rmax >= 8 ? rmax / 8 : 1;
+  comun.R_max = turno.R_dci; /* un solo candidato */
+  uint32_t h, f, sf;
+  convert_system_number(k0, &h, &f, &sf);
+  if (schedule_UL_NB_IoT(mac_inst, &comun, sf, f, h, &turno) != 0) return; /* sin hueco: en el siguiente periodo */
+  comun.R_max = rmax; /* para el DCIRep */
+
+  DCIFormatN0_t *dci = (DCIFormatN0_t *)calloc(1, sizeof(DCIFormatN0_t));
+  fill_DCI_N0(dci, &comun, &turno);
+  generate_scheduling_result_UL(-1, -1, turno.NPUSCH_sf_start+3, turno.NPUSCH_sf_end+3, dci, u->rnti, (void *)0, (void *)0, 0, 0);
+  schedule_result_t *r = (schedule_result_t *)calloc(1, sizeof(schedule_result_t));
+  r->direction = UL;
+  r->channel = NPDCCH;
+  r->output_subframe = turno.NPDCCH_sf_start;
+  r->end_subframe = turno.NPDCCH_sf_end;
+  r->DCI_pdu = dci; /* lo libera el resultado de subida */
+  r->rnti = u->rnti;
+  r->desde_k0 = (turno.NPDCCH_sf_start + MAX_SUBFRAME - k0 % MAX_SUBFRAME) % MAX_SUBFRAME;
+  r->rmax = rmax;
+  insert_schedule_result(&schedule_result_list_DL, r->output_subframe, r);
+
+  nbiot_ul_dci_ndi = dci->ndi;
+  nbiot_ul_wait = 1; nbiot_ul_end = turno.NPUSCH_sf_end+3;
+  nbiot_cr = 0;
+  LOG_I(MAC, "contencion: DCI N0 en el espacio comun en %d, subida %d-%d, NDI %d\n", (int)turno.NPDCCH_sf_start,
+        (int)turno.NPUSCH_sf_start+3, (int)turno.NPUSCH_sf_end+3, (int)dci->ndi);
+}
+
 void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t subframe, uint16_t rnti, uint8_t *sdu, uint16_t  length)
 {
     unsigned char  rx_ces[5], num_ce = 0, num_sdu = 0, *payload_ptr, i; // MAX Control element
@@ -201,8 +267,6 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
 
   uint8_t first_6[6]; /* nextGeNBIot O9: receive_msg3_NB_IoT guarda una copia en la plantilla del acceso */
 
-  for(int a = 0; a<6;a++)
-    first_6[a]=sdu[a+2];
 
   // note: if lcid < 25 this is sdu, otherwise this is CE
   payload_ptr = parse_ulsch_header_NB_IoT(sdu, &num_ce, &num_sdu,rx_ces, rx_lcids, rx_lengths, length);
@@ -211,7 +275,7 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
 
   { /* Narrowcast-NB: llego un bloque de subida */
     int m3 = !nbiot_ul_wait;
-    for (i = 0; i < num_sdu; i++) if (rx_lcids[i] == CCCH_NB_IoT) m3 = 1;
+    for (i = 0; i < num_sdu; i++) if (rx_lcids[i] == CCCH_NB_IoT) { m3 = 1; nbiot_ul_dci_ndi = 0; } /* conexion nueva */
     for (i = 0; i < num_ce; i++)  if (rx_ces[i] == CRNTI) m3 = 1;
     nbiot_ul_ndi = m3 ? 0 : !nbiot_ul_ndi;
     nbiot_ul_wait = 0; nbiot_ul_lost = 0; nbiot_ul_last = mac_inst->current_subframe;
@@ -224,10 +288,12 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
   {
     switch(rx_ces[i])
     {
-        case CRNTI:
-          // find UE id again, confirm the UE, intial some ue specific parameters
+        case CRNTI: /* nextGeNBIot O37: solo si es el del UE conectado; si no, su acceso falla y empieza de nuevo */
+          UE_info = get_ue_from_rnti(mac_inst, rnti);
+          if (UE_info != NULL && UE_info->RRC_connected == 1 && (payload_ptr[0] << 8 | payload_ptr[1]) == rnti)
+            nbiot_acceso_conectado(mac_inst, UE_info);
           payload_ptr+=2;
-            break;
+          break;
         case SHORT_BSR:
             // update BSR here
         LOG_I(MAC,"Update BSR, rnti : %d\n",rnti);
@@ -260,6 +326,7 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
                 ul_total_buffer = DV_table[DVI_index];
                 LOG_D(MAC,"PHR = %d, ul_total_buffer = %d\n",PHR,ul_total_buffer);
                 // go to payload
+                if (rx_lengths[i] < 2) break; /* O36: el informe DV/PHR y al menos un byte de CCCH */
                 payload_ptr+=1; 
 		            // Note that the first 6 byte (48 bits) of this CCCH SDU should be encoded in the MSG4 for contention resolution 
                 /*printf("CCCH SDU content: ");
@@ -267,6 +334,7 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
                     printf("%02x ",payload_ptr[a]);
                   printf("\n");*/
                 rx_lengths[i]-=1;
+                for (int a = 0; a < 6; a++) first_6[a] = a < rx_lengths[i] ? payload_ptr[a] : 0; /* O36: inicio del CCCH */
                 mac_rrc_data_ind(
                   module_id,
                   CC_id,
@@ -292,6 +360,7 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
           break;
             case DCCH0_NB_IoT:
             case DCCH1_NB_IoT:
+                if (rx_lengths[i] < 2) break; /* O36: menor que una cabecera RLC AM */
                 LOG_I(MAC,"DCCH PDU Here\n");
                 {
                   block_RLC = 0;
@@ -336,6 +405,10 @@ void rx_sdu_NB_IoT(module_id_t module_id, int CC_id, frame_t frame, sub_frame_t 
    
 }
 
+/* Lee la cabecera MAC de un bloque de subida (TS 36.321 6.1.2). nextGeNBIot O36: la cabecera llega por radio, asi que no
+   se lee nada fuera del bloque, no se anotan mas de NB_MAX_SUBPDU subcabeceras de cada clase (el tamano de los arrays de
+   rx_sdu_NB_IoT) y la suma de cabecera y contenidos tiene que caber. Si algo no cuadra, el bloque no lleva nada. */
+#define NB_MAX_SUBPDU 5
 uint8_t *parse_ulsch_header_NB_IoT( uint8_t *mac_header,
                              uint8_t *num_ce,
                              uint8_t *num_sdu,
@@ -344,64 +417,60 @@ uint8_t *parse_ulsch_header_NB_IoT( uint8_t *mac_header,
                              uint16_t *rx_lengths,
                              uint16_t tb_length ){
 
-uint8_t not_done=1, num_ces=0, num_sdus=0, lcid,num_sdu_cnt;
-uint8_t *mac_header_ptr = mac_header;
-uint16_t length, ce_len=0;
+  int not_done = 1, num_ces = 0, num_sdus = 0, leidos = 0, contenido = 0;
 
-  while(not_done==1){
+  *num_ce = 0;
+  *num_sdu = 0;
 
-    if(((SCH_SUBHEADER_FIXED_NB_IoT*)mac_header_ptr)->E == 0){
-      not_done = 0;
-    }
+  while (not_done) {
+    if (leidos >= tb_length) goto malo;
+    const SCH_SUBHEADER_FIXED_NB_IoT *fija = (const SCH_SUBHEADER_FIXED_NB_IoT *)(mac_header + leidos);
+    const int lcid = fija->LCID;
+    if (fija->E == 0) not_done = 0;
 
-    lcid = ((SCH_SUBHEADER_FIXED_NB_IoT*)mac_header_ptr)->LCID;
-
-    if(lcid < EXTENDED_POWER_HEADROOM){
-      if (not_done==0) { // last MAC SDU, length is implicit
-        mac_header_ptr++;
-        length = tb_length-(mac_header_ptr-mac_header)-ce_len;
-
-        for(num_sdu_cnt=0; num_sdu_cnt < num_sdus ; num_sdu_cnt++){
-          length -= rx_lengths[num_sdu_cnt];
-        }
-      }else{
-        if(((SCH_SUBHEADER_SHORT_NB_IoT *)mac_header_ptr)->F == 0){
-          length = ((SCH_SUBHEADER_SHORT_NB_IoT *)mac_header_ptr)->L;
-          mac_header_ptr += 2;//sizeof(SCH_SUBHEADER_SHORT);
-        }else{ // F = 1
-          length = ((((SCH_SUBHEADER_LONG_NB_IoT *)mac_header_ptr)->L_MSB & 0x7f ) << 8 ) | (((SCH_SUBHEADER_LONG_NB_IoT *)mac_header_ptr)->L_LSB & 0xff);
-          mac_header_ptr += 3;//sizeof(SCH_SUBHEADER_LONG);
+    if (lcid < EXTENDED_POWER_HEADROOM) { /* SDU */
+      int length;
+      if (num_sdus >= NB_MAX_SUBPDU) goto malo;
+      if (!not_done) { /* la ultima SDU ocupa lo que queda */
+        leidos++;
+        length = tb_length - leidos - contenido;
+      } else {
+        if (leidos + 2 > tb_length) goto malo;
+        if (((const SCH_SUBHEADER_SHORT_NB_IoT *)(mac_header + leidos))->F == 0) {
+          length = ((const SCH_SUBHEADER_SHORT_NB_IoT *)(mac_header + leidos))->L;
+          leidos += 2;
+        } else {
+          if (leidos + 3 > tb_length) goto malo;
+          const SCH_SUBHEADER_LONG_NB_IoT *larga = (const SCH_SUBHEADER_LONG_NB_IoT *)(mac_header + leidos);
+          length = ((larga->L_MSB & 0x7f) << 8) | (larga->L_LSB & 0xff);
+          leidos += 3;
         }
       }
-
+      if (length < 0) goto malo;
       rx_lcids[num_sdus] = lcid;
       rx_lengths[num_sdus] = length;
       num_sdus++;
-    }else{ // This is a control element subheader POWER_HEADROOM, BSR and CRNTI
-      if(lcid == SHORT_PADDING){
-        mac_header_ptr++;
-      }else{
-        rx_ces[num_ces] = lcid;
-        num_ces++;
-        mac_header_ptr++;
-
-        if(lcid==LONG_BSR){
-          ce_len+=3;
-        }else if(lcid==CRNTI){
-          ce_len+=2;
-        }else if((lcid==POWER_HEADROOM) || (lcid==TRUNCATED_BSR)|| (lcid== SHORT_BSR)) {
-          ce_len++;
-        }else{
-          // wrong lcid
-        }
+      contenido += length;
+    } else { /* elemento de control (PHR, BSR, C-RNTI) o relleno */
+      leidos++;
+      if (lcid != SHORT_PADDING) {
+        if (num_ces >= NB_MAX_SUBPDU) goto malo;
+        rx_ces[num_ces++] = lcid;
+        if (lcid == LONG_BSR) contenido += 3;
+        else if (lcid == CRNTI) contenido += 2;
+        else if (lcid == POWER_HEADROOM || lcid == TRUNCATED_BSR || lcid == SHORT_BSR) contenido += 1;
       }
     }
+    if (leidos + contenido > tb_length) goto malo;
   }
 
   *num_ce = num_ces;
   *num_sdu = num_sdus;
+  return mac_header + leidos;
 
-  return(mac_header_ptr);
+malo:
+  LOG_W(MAC, "cabecera MAC de subida incoherente (%d bytes): se ignora el bloque\n", (int)tb_length);
+  return mac_header;
 }
 
 void fill_DCI_N0(DCIFormatN0_t *DCI_N0, UE_TEMPLATE_NB_IoT *UE_info, UE_SCHED_CTRL_NB_IoT_t *UE_sched_ctrl_info)

@@ -624,6 +624,11 @@ f.write("""int
 
 f.write("""int %s_xer__print2sp(const void *buffer, size_t size, void *app_key) {
     char *string = (char *)app_key;
+    /* nextGeNBIot O34: los destinos son de 10000 bytes; lo que no quepa se descarta (es solo para el registro) */
+    size_t libre = 10000 - 1 - %s_string_total_size;
+
+    if (size > libre)
+        size = libre;
 
     /* Copy buffer to the formatted string */
     memcpy(&string[%s_string_total_size], buffer, size);
@@ -633,7 +638,7 @@ f.write("""int %s_xer__print2sp(const void *buffer, size_t size, void *app_key) 
     return 0;
 }
 
-""" % (fileprefix.lower(), fileprefix.lower(), fileprefix.lower()))
+""" % (fileprefix.lower(), fileprefix.lower(), fileprefix.lower(), fileprefix.lower()))
 
 f.write("""static asn_enc_rval_t
 xer_encode_local(asn_TYPE_descriptor_t *td, void *sptr,

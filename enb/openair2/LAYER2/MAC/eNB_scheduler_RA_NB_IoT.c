@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9, O10, O21, O22 y O23 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O9, O10, O21-O23 y O37 (docs/correcciones.md). */
 /* Modified for Narrowcast-NB (2026-12): random access response timing and resources. */
 
 /*! \file eNB_scheduler_RA_NB_IoT.c
@@ -53,6 +53,19 @@ static int recycle_oldest_ra(eNB_MAC_INST_NB_IoT *mac_inst){
 	}
 	memset(node, 0, sizeof(*node));
 	return oldest;
+}
+
+/* nextGeNBIot O37: un acceso con C-RNTI no llega a Msg4; su plantilla se suelta aqui para que el Msg3 siguiente no la
+ * tome por la suya. */
+void nbiot_ra_libera_msg3(eNB_MAC_INST_NB_IoT *mac_inst, rnti_t rnti){
+	RA_TEMPLATE_NB_IoT *q = mac_inst->RA_msg3_list.head, *qn;
+	for (; q != (RA_TEMPLATE_NB_IoT *)0; q = qn) {
+		qn = q->next;
+		if (q->ue_rnti != rnti) continue;
+		if (q->prev) q->prev->next = q->next; else mac_inst->RA_msg3_list.head = q->next;
+		if (q->next) q->next->prev = q->prev; else mac_inst->RA_msg3_list.tail = q->prev;
+		memset(q, 0, sizeof(*q));
+	}
 }
 
 void init_RA_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst, uint8_t preamble_index, ce_level_t ce_level, uint32_t sfn_id, uint16_t ta){
@@ -864,6 +877,7 @@ void schedule_RA_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst){
     schedule_msg3_retransimission_NB_IoT(mac_inst, schedule_subframe);
     schedule_rar_NB_IoT(mac_inst, schedule_subframe);
 	schedule_msg4_NB_IoT(mac_inst, schedule_subframe);
+	nbiot_resolver_contencion(mac_inst, schedule_subframe); /* nextGeNBIot O37 */
 	return ;
 }
 

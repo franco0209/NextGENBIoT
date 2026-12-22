@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT; O39 y O40 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -696,7 +696,7 @@ rrc_eNB_process_S1AP_DOWNLINK_NAS(
   uint16_t ue_initial_id;
   uint32_t eNB_ue_s1ap_id;
   uint32_t length;
-  uint8_t *buffer;
+  uint8_t *buffer = NULL;
   uint8_t srb_id; 
   
   struct rrc_eNB_ue_context_s* ue_context_p = NULL;
@@ -780,6 +780,12 @@ rrc_eNB_process_S1AP_DOWNLINK_NAS(
                S1AP_DOWNLINK_NAS (msg_p).nas_pdu.length,
                S1AP_DOWNLINK_NAS (msg_p).nas_pdu.buffer);
 
+    if (length == 0 || length > 1600) {   /* 1600: SDU máxima de PDCP en NB-IoT; con más de 4096, PDCP paraba el eNB */
+      LOG_E(RRC, "NAS de bajada de %d bytes: no se puede mandar\n", (int)S1AP_DOWNLINK_NAS (msg_p).nas_pdu.length);
+      free(buffer);
+      return (-1);
+    }
+
     /* 
      * switch UL or DL NAS message without RRC piggybacked to SRB2 if active. 
      */
@@ -798,6 +804,7 @@ rrc_eNB_process_S1AP_DOWNLINK_NAS(
 		  length,
 		  buffer,
 		  PDCP_TRANSMISSION_MODE_TRANSPARENT); //use pdcp transparent mode
+    free(buffer); /* nextGeNBIot: rrc_data_req copia; antes se perdia en cada NAS de bajada */
     
     return (0);
   }
@@ -881,8 +888,16 @@ int rrc_eNB_process_S1AP_INITIAL_CONTEXT_SETUP_REQ(MessageDef *msg_p, const char
           uint8_t *buf = NULL;
           uint32_t n = do_DLInformationTransfer_NB_IoT (instance, &buf, rrc_eNB_get_next_transaction_identifier (instance),
                                                          p->nas_pdu.length, p->nas_pdu.buffer);
-          LOG_N(RRC, "CP-CIoT: NAS del Initial Context Setup (%d bytes) por SRB1bis\n", (int)p->nas_pdu.length);
-          rrc_data_req (&ctxt, 3, rrc_eNB_mui++, SDU_CONFIRM_NO, n, buf, PDCP_TRANSMISSION_MODE_TRANSPARENT);
+          if (n == 0 || n > 1600) { /* O39: como en el Downlink NAS; 1600 es la SDU maxima de PDCP en NB-IoT */
+            LOG_E(RRC, "NAS de %d bytes en el Initial Context Setup: no se puede mandar\n", (int)p->nas_pdu.length);
+          } else {
+            LOG_N(RRC, "CP-CIoT: NAS del Initial Context Setup (%d bytes) por SRB1bis\n", (int)p->nas_pdu.length);
+            rrc_data_req (&ctxt, 3, rrc_eNB_mui++, SDU_CONFIRM_NO, n, buf, PDCP_TRANSMISSION_MODE_TRANSPARENT);
+          }
+          free(buf); /* rrc_data_req copia; el NAS copiado por S1AP ya no hace falta */
+          free(p->nas_pdu.buffer);
+          p->nas_pdu.buffer = NULL;
+          p->nas_pdu.length = 0;
         }
         ue_context_p->ue_context.e_rab[i].status = E_RAB_STATUS_DONE;
       }
@@ -1156,6 +1171,11 @@ int rrc_eNB_process_S1AP_UE_CONTEXT_RELEASE_COMMAND (MessageDef *msg_p, const ch
         memset(&ue_context_p->ue_context.enb_gtp_addrs[e_rab], 0, sizeof(ue_context_p->ue_context.enb_gtp_addrs[e_rab]));
         ue_context_p->ue_context.enb_gtp_ebi[e_rab]  = 0;
       }
+
+      /* nextGeNBIot O40: sin portadores. El contexto se reaprovecha en la conexion siguiente, que si no guardaba su tunel
+       * detras del viejo y al liberarse borraba el portador 0, fuera de la tabla de GTP-U */
+      ue_context_p->ue_context.nb_of_e_rabs = 0;
+      ue_context_p->ue_context.setup_e_rabs = 0;
 
       itti_send_msg_to_task(TASK_GTPV1_U, instance, msg_delete_tunnels_p);
 

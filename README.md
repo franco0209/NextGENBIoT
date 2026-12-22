@@ -38,7 +38,7 @@ Lo que funcionó, lo que falló y la configuración exacta de campo están en la
 
 ## Regresión sin radio
 
-Con las capturas de referencia `oraculo/dl/o8-22-{reposo,acceso}` y las imágenes de ejecución y compilación de la misma revisión, ejecutar desde la raíz del proyecto
+Con las capturas de referencia `oraculo/dl/o8-22-reposo` y `oraculo/dl/o24-acceso` y las imágenes de ejecución y compilación de la misma revisión, ejecutar desde la raíz del proyecto
 
 ```bash
 python3 tests/test_herramientas.py
@@ -46,6 +46,12 @@ tools/verificar-imagen.sh e7 nextgenbiot/ejecucion:e7 nextgenbiot/compilacion:e7
 ```
 
 Sustituir las etiquetas por las imágenes locales que se quieran verificar. La prueba ejecuta en serie reposo, acceso hasta el ACK simulado del Msg4, X300 simulado y dos desbordamientos. Después exige que ambos receptores decodifiquen 170 bloques limpios cada uno sin errores. Guarda una carpeta nueva en `oraculo/` por ejecución. Para medir sensibilidad se necesita el [barrido de subida](docs/subida.md).
+
+El recorrido completo de un módem (acceso, NAS en los dos sentidos y liberación) se prueba con el [UE simulado](docs/ue-simulado.md):
+
+```bash
+tools/ue-simulado.sh nextgenbiot/compilacion:22.04 /tmp/ue
+```
 
 ## Estructura
 
@@ -70,12 +76,15 @@ tools/comparar_dl.py       compara dos capturas bit a bit (oráculo DL)
 tools/lista_compilada.py   lista exacta de archivos y macros que compila la referencia (para E2)
 tools/e1-*.sh              ejecutan E1: construir la referencia y grabar el oráculo DL
 tools/candidata.sh         compila el árbol actual y lo compara con la última versión aceptada (1-2 minutos)
-tools/mme-minimo/          contesta el S1 Setup para que el eNB emita en las pruebas sin radio
+tools/mme-minimo/          MME de prueba: el S1 Setup para que el eNB emita sin radio y, para el UE simulado, NAS y liberación
+tools/ue-simulado.sh       el eNB entero contra un UE de prueba, sin radio
+tools/ue-bateria.sh        todos los casos del UE simulado, uno tras otro
 tools/comparar_generado.py compara el código S1AP generado por dos versiones del generador
-tests/                     pruebas de las herramientas (python3 tests/test_herramientas.py)
+tests/                     pruebas de las herramientas (test_herramientas.py) y, con datos al azar, de los analizadores MAC y RLC (fuzz_*.py)
 docs/plan.md               etapas y cómo se comprueba cada una
 docs/configuracion.md      sección NB_IoT_ajustes del .conf (sustituye las variables OAI_NB_*)
-docs/correcciones.md       correcciones propias (O8 a O11)
+docs/correcciones.md       correcciones propias (O8 a O40)
+docs/ue-simulado.md        UE simulado: qué recorre, casos y qué no prueba
 docs/subida.md             receptor NPUSCH nuevo: resultados, por qué y cómo se prueba
 docs/radio.md              controlador del USRP, UHD 4.10 y RX OVERFLOW
 docs/rendimiento.md        tiempo real: cómo se mide, qué se aceleró y qué no demuestra

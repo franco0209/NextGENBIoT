@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""MME de prueba para el UE simulado (docs/ue-simulado.md).
+
+Contesta el S1 Setup, responde al Initial UE Message con un Downlink NAS Transport (una petición de identidad fija) o,
+con «ics», con un Initial Context Setup Request que lleva ese NAS, y anota el NAS de cada Initial UE Message y Uplink
+NAS Transport, para comprobar que llega intacto, y que el eNB-UE-S1AP-ID de los siguientes mensajes sea el del Initial
+UE de esa conexión (si no, escribe ERROR). No es un MME: no autentica ni crea sesiones. Solo usa la biblioteca estándar.
+
+Uso: mme_nas.py [IP] [registro] [bytes del NAS de bajada] [1 o 2: liberar] [ics]
+Un NAS de bajada largo obliga al eNB a partirlo en varios bloques. Con «1», tras el NAS de subida pide liberar el
+contexto del UE; con «2», justo detrás del NAS de bajada, sin esperar respuesta.
+"""
+import os
+import socket
+import struct
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mme_minimo import S1_SETUP_REQUEST, S1_SETUP_RESPONSE  # noqa: E402
+
+NAS_BAJADA = bytes.fromhex("075501")  # IDENTITY REQUEST (IMSI)
+ID_MME, ID_ENB, ID_NAS = 0, 8, 26
+CONTEXTO_INICIAL, DOWNLINK_NAS, INITIAL_UE, UPLINK_NAS, LIBERAR = 9, 11, 12, 13, 23
+
+
+def longitud(n):
+    return bytes([n]) if n < 128 else bytes([0x80 | (n >> 8), n & 0xFF])
+
+
+def leer_longitud(datos, p):
+    n = datos[p]
+    if n & 0x80:
+        return ((n & 0x3F) << 8) | datos[p + 1], p + 2
+    return n, p + 1
+
+
+def elementos(datos):
+    """{id: valor} de los IE de un PDU S1AP (APER) de tipo initiatingMessage."""
+    n, p = leer_longitud(datos, 3)
+    p += 1  # preámbulo de la SEQUENCE (bit de extensión)
+    total = int.from_bytes(datos[p:p + 2], "big")
+    p += 2
+    r = {}
+    for _ in range(total):
+        ident = int.from_bytes(datos[p:p + 2], "big")
+        n, p = leer_longitud(datos, p + 3)
+        r[ident] = datos[p:p + n]
+        p += n
+    return r
+
+
+def comprobar_id(registro, llega, esperado, mensaje):
+    if llega != esperado:
+        registro.write("%.3f ERROR %s con eNB-UE-S1AP-ID %s; el de esta conexion es %s\n"
+                       % (time.time(), mensaje, llega.hex() if llega else None, esperado.hex() if esperado else None))
+
+
+def nas_de(valor):
+    n, p = leer_longitud(valor, 0)
+    return valor[p:p + n]
+
+
+def enviar_de_ue(conn, datos):
+    """La señalización de un UE va por un flujo SCTP distinto del 0 (TS 36.412 7); el eNB descarta la del 0."""
+    info = struct.pack("=HHIIi", 1, 0, socket.htonl(18), 0, 0)  # struct sctp_sndinfo: flujo 1, PPID de S1AP
+    conn.sendmsg([datos], [(socket.IPPROTO_SCTP, 2, info)])  # 2 = SCTP_SNDINFO
+
+
+def bajada_nas(enb_id, nas):
+    cuerpo = b"\x00" + (3).to_bytes(2, "big")
+    for ident, valor in ((ID_MME, b"\x00\x01"), (ID_ENB, enb_id), (ID_NAS, longitud(len(nas)) + nas)):
+        cuerpo += ident.to_bytes(2, "big") + b"\x00" + longitud(len(valor)) + valor
+    return bytes([0x00, DOWNLINK_NAS, 0x40]) + longitud(len(cuerpo)) + cuerpo
+
+
+def bits(cadena):
+    """Octetos de un campo de bits APER, rellenado hasta el siguiente octeto."""
+    cadena += "0" * (-len(cadena) % 8)
+    return int(cadena, 2).to_bytes(len(cadena) // 8, "big")
+
+
+def ies(lista):
+    """ProtocolIE-Container con criticidad reject."""
+    cuerpo = b"\x00" + len(lista).to_bytes(2, "big")
+    for ident, valor in lista:
+        cuerpo += ident.to_bytes(2, "big") + b"\x00" + longitud(len(valor)) + valor
+    return cuerpo
+
+
+def contexto_inicial(enb_id, nas):
+    """INITIAL CONTEXT SETUP REQUEST con un E-RAB (5) que lleva el NAS, como hace un núcleo con el Attach Accept."""
+    # E-RABToBeSetupItemCtxtSUReq: preámbulo (con NAS-PDU), e-RAB-ID 5, QCI 9, ARP 8, SGW 127.0.0.2, TEID 1 y el NAS
+    portador = (bits("010" "0" "0101" "000") + bytes([9]) + bits("00" "1000" "0" "0") + bits("0" "00011111")
+                + bytes([127, 0, 0, 2]) + (1).to_bytes(4, "big") + longitud(len(nas)) + nas)
+    lista = b"\x00" + (52).to_bytes(2, "big") + b"\x00" + longitud(len(portador)) + portador
+    ambr = bits("00" "010") + (1000000).to_bytes(3, "big") + bits("010") + (1000000).to_bytes(3, "big")
+    seguridad = bits("00" + 2 * ("0" + "1100000000000000"))
+    cuerpo = ies([(ID_MME, b"\x00\x01"), (ID_ENB, enb_id), (66, ambr), (24, lista), (107, seguridad),
+                  (73, bytes(range(32)))])
+    return bytes([0x00, CONTEXTO_INICIAL, 0x00]) + longitud(len(cuerpo)) + cuerpo
+
+
+def liberar_contexto(enb_id):
+    """UE CONTEXT RELEASE COMMAND con el par de identidades (MME 1, eNB) y causa NAS normal-release."""
+    cuerpo = b"\x00" + (2).to_bytes(2, "big")
+    for ident, crit, valor in ((99, 0x00, b"\x00\x01" + enb_id), (2, 0x40, b"\x20")):
+        cuerpo += ident.to_bytes(2, "big") + bytes([crit]) + longitud(len(valor)) + valor
+    return bytes([0x00, LIBERAR, 0x00]) + longitud(len(cuerpo)) + cuerpo
+
+
+def main():
+    ip = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.2"
+    registro = open(sys.argv[2] if len(sys.argv) > 2 else "/dev/stderr", "a", buffering=1, encoding="ascii")
+    largo = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+    libera = sys.argv[4] if len(sys.argv) > 4 else "0"
+    ics = len(sys.argv) > 5 and sys.argv[5] == "ics"
+    nas_bajada = NAS_BAJADA + bytes((i * 11 + 5) & 0xFF for i in range(len(NAS_BAJADA), largo))
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_SCTP)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind((ip, 36412))
+    srv.listen(1)
+    registro.write("%.3f escuchando en %s:36412\n" % (time.time(), ip))
+    enb_actual = None
+    while True:
+        conn, origen = srv.accept()
+        registro.write("%.3f asociacion SCTP desde %s\n" % (time.time(), origen[0]))
+        while True:
+            datos = conn.recv(65536)
+            if not datos:
+                registro.write("%.3f asociacion cerrada\n" % time.time())
+                conn.close()
+                break
+            registro.write("%.3f recibido %d bytes: %s\n" % (time.time(), len(datos), datos.hex()))
+            if datos[:2] == S1_SETUP_REQUEST:
+                conn.send(S1_SETUP_RESPONSE)
+                registro.write("%.3f S1 Setup Response enviado\n" % time.time())
+                continue
+            if datos[:2] == bytes([0x20, LIBERAR]):
+                registro.write("%.3f UE_CONTEXT_RELEASE_COMPLETE\n" % time.time())
+                comprobar_id(registro, elementos(datos).get(ID_ENB), enb_actual, "Release Complete")
+                continue
+            if datos[:2] == bytes([0x20, CONTEXTO_INICIAL]):
+                registro.write("%.3f INITIAL_CONTEXT_SETUP_RESPONSE\n" % time.time())
+                comprobar_id(registro, elementos(datos).get(ID_ENB), enb_actual, "Initial Context Setup Response")
+                continue
+            if datos[:2] == bytes([0x40, CONTEXTO_INICIAL]):
+                registro.write("%.3f ERROR Initial Context Setup Failure\n" % time.time())
+                continue
+            if len(datos) < 3 or datos[0] != 0x00:
+                continue
+            try:
+                ie = elementos(datos)
+                if datos[1] == INITIAL_UE:
+                    enb_actual = ie[ID_ENB]
+                    registro.write("%.3f INITIAL_UE_NAS %s\n" % (time.time(), nas_de(ie[ID_NAS]).hex()))
+                    enviar_de_ue(conn, (contexto_inicial if ics else bajada_nas)(ie[ID_ENB], nas_bajada))
+                    registro.write("%.3f DOWNLINK_NAS %s enviado\n" % (time.time(), nas_bajada.hex()))
+                    if libera == "2":
+                        enviar_de_ue(conn, liberar_contexto(ie[ID_ENB]))
+                        registro.write("%.3f UE_CONTEXT_RELEASE_COMMAND enviado\n" % time.time())
+                elif datos[1] == UPLINK_NAS:
+                    comprobar_id(registro, ie[ID_ENB], enb_actual, "Uplink NAS")
+                    registro.write("%.3f UPLINK_NAS %s\n" % (time.time(), nas_de(ie[ID_NAS]).hex()))
+                    if libera == "1":
+                        enviar_de_ue(conn, liberar_contexto(ie[ID_ENB]))
+                        registro.write("%.3f UE_CONTEXT_RELEASE_COMMAND enviado\n" % time.time())
+                else:
+                    registro.write("%.3f procedimiento %d sin atender\n" % (time.time(), datos[1]))
+            except (IndexError, KeyError) as e:
+                registro.write("%.3f ERROR al leer el PDU: %r\n" % (time.time(), e))
+
+
+if __name__ == "__main__":
+    main()

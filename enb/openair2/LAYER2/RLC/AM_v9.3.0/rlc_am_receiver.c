@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT; O39 (docs/correcciones.md). */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -44,7 +44,13 @@ rlc_am_get_data_pdu_infos(
 {
     memset(pdu_info_pP, 0, sizeof (rlc_am_pdu_info_t));
 
-    int16_t          sum_li = 0;
+    /* nextGeNBIot O39: el PDU lo escribe el modem: nada se lee ni se copia sin comprobarlo antes contra total_sizeP */
+    int              sum_li = 0;
+
+    if (total_sizeP < 2) {
+      return -3;
+    }
+
     pdu_info_pP->d_c = header_pP->b1 >> 7;
     pdu_info_pP->num_li = 0;
 
@@ -60,6 +66,10 @@ rlc_am_get_data_pdu_infos(
     pdu_info_pP->header_size  = 2;
 
     if (pdu_info_pP->rf) {
+      if (total_sizeP < 4) {
+        return -3;
+      }
+
       pdu_info_pP->lsf = (header_pP->data[0] >> 7) & 0x01;
       pdu_info_pP->so  = header_pP->data[1] +  (((uint16_t)(header_pP->data[0] & 0x7F)) << 8);
       pdu_info_pP->payload = &header_pP->data[2];
@@ -82,6 +92,12 @@ rlc_am_get_data_pdu_infos(
       while (li_to_read)  {
         li_length_in_bytes = li_length_in_bytes ^ 3;
 
+        /* O39: el LI tiene que caber en el PDU y en li_list */
+        if (pdu_info_pP->num_li >= RLC_AM_MAX_SDU_IN_PDU ||
+            pdu_info_pP->header_size + (int)li_length_in_bytes > total_sizeP) {
+          return -2;
+        }
+
         if (li_length_in_bytes  == 2) {
           pdu_info_pP->li_list[pdu_info_pP->num_li] = ((uint16_t)(e_li->b1 << 4)) & 0x07F0;
           pdu_info_pP->li_list[pdu_info_pP->num_li] |= (((uint8_t)(e_li->b2 >> 4)) & 0x000F);
@@ -95,15 +111,12 @@ rlc_am_get_data_pdu_infos(
           pdu_info_pP->header_size  += 1;
         }
 
+        if (pdu_info_pP->li_list[pdu_info_pP->num_li] == 0) {   /* reservado (TS 36.322 6.2.2.5) */
+          return -3;
+        }
+
         sum_li += pdu_info_pP->li_list[pdu_info_pP->num_li];
         pdu_info_pP->num_li = pdu_info_pP->num_li + 1;
-
-        if (pdu_info_pP->num_li > RLC_AM_MAX_SDU_IN_PDU) {
-          LOG_E(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[GET PDU INFO]  SN %04d TOO MANY LIs ",
-                PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP),
-                pdu_info_pP->sn);
-          return -2;
-        }
       }
 
       if (li_length_in_bytes  == 2) {
@@ -111,6 +124,12 @@ rlc_am_get_data_pdu_infos(
       } else {
         pdu_info_pP->payload = &e_li->b1;
       }
+    }
+
+    /* O39: sin datos, con LI que suman mas que los datos o con un tramo que no cabe en los 15 bits de SO */
+    if (total_sizeP <= pdu_info_pP->header_size || sum_li > total_sizeP - pdu_info_pP->header_size ||
+        (pdu_info_pP->rf && pdu_info_pP->so + total_sizeP - pdu_info_pP->header_size > 0x7FFF)) {
+      return -3;
     }
 
     pdu_info_pP->payload_size = total_sizeP - pdu_info_pP->header_size;
@@ -251,10 +270,11 @@ rlc_am_receive_routing (
         rlc_pP->stat_rx_control_bytes += tb_size_in_bytes;
         rlc_pP->stat_rx_control_pdu += 1;
         rlc_am_receive_process_control_pdu (ctxt_pP, rlc_pP, tb_p, &first_byte_p, &tb_size_in_bytes);
-        // Test if remaining bytes not processed (up to know, highest probability is bug in MAC)
-        AssertFatal( tb_size_in_bytes == 0,
-                     "Remaining %d bytes following a control PDU",
-                     tb_size_in_bytes);
+        /* nextGeNBIot O39: lo que sobre tras el STATUS se ignora; un AssertFatal paraba el eNB */
+        if (tb_size_in_bytes != 0) {
+          LOG_W(RLC, PROTOCOL_RLC_AM_CTXT_FMT"PDU RLC: sobran %d bytes tras el STATUS\n",
+                PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP), tb_size_in_bytes);
+        }
       }
 
       LOG_D(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[RX ROUTING] VR(R)=%03d VR(MR)=%03d\n",
@@ -477,8 +497,8 @@ rlc_am_receive_process_data_pdu (
 
   } else {
 	  pdu_status = RLC_AM_DATA_PDU_STATUS_HEADER_ERROR;
-      LOG_D(RLC, PROTOCOL_RLC_AM_CTXT_FMT"[PROCESS RX PDU]  PDU DISCARDED BAD HEADER FORMAT SN=%d\n",
-            PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP),pdu_info_p->sn);
+      LOG_W(RLC, PROTOCOL_RLC_AM_CTXT_FMT"PDU RLC descartada: datos con cabecera mal formada (%d bytes)\n",
+            PROTOCOL_RLC_AM_CTXT_ARGS(ctxt_pP,rlc_pP), tb_size_in_bytesP);
   }
 
   if (pdu_status != RLC_AM_DATA_PDU_STATUS_OK) {

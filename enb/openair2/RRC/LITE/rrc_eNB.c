@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): O9 y O10 (docs/correcciones.md). */
+/* Modificado para nextGeNBIot (2026-12): O9, O10, O25, O26, O28, O29, O32, O36 y O40 (docs/correcciones.md). */
 #include "ccch_nb.h"
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
@@ -151,6 +151,7 @@ uint8_t* mac_rrc_msg3_ind_NB_IoT(uint8_t *payload_ptr, uint16_t rnti, uint32_t l
   uint8_t* msg4_rrc_sdu = NULL;
   SRB_INFO_NB_IoT *srb_info = NULL;
   srb_info = &eNB_rrc_inst_NB_IoT->carrier[0].Srb0;
+  if (length == 0 || length > sizeof(srb_info->Rx_buffer.Payload)) { Valid_msg3 = 0; return NULL; } /* O36 */
   memcpy(srb_info->Rx_buffer.Payload,payload_ptr,length);
   srb_info->Rx_buffer.payload_size = length;
   LOG_D(RRC,"Decoding UL CCCH %x.%x.%x.%x.%x.%x.%x.%x.%x (%p)\n",
@@ -172,7 +173,7 @@ uint8_t* mac_rrc_msg3_ind_NB_IoT(uint8_t *payload_ptr, uint16_t rnti, uint32_t l
                &asn_DEF_UL_CCCH_Message_NB,
                (void**)&ul_ccch_msg_NB,
                payload_ptr,
-               100,
+               length, /* O36: era 100, más allá del bloque recibido */
                0,
                0);
   dec_rval = dec_rval;
@@ -899,51 +900,23 @@ rrc_eNB_generate_RRCConnectionRelease(
 )
 //-----------------------------------------------------------------------------
 {
-
-  uint8_t                             buffer[RRC_BUF_SIZE];
-  uint16_t                            size;
+  /* nextGeNBIot O29: RRCConnectionRelease-NB por SRB1bis, como el NAS de bajada. El MAC lo entrega y, cuando el módem
+     lo ha confirmado, deja de darle turnos (IF_Module_L2_primitives_NB_IoT.c). */
+  uint8_t buffer[RRC_BUF_SIZE];
+  uint8_t size;
 
   T(T_ENB_RRC_CONNECTION_RELEASE, T_INT(ctxt_pP->module_id), T_INT(ctxt_pP->frame),
     T_INT(ctxt_pP->subframe), T_INT(ctxt_pP->rnti));
 
   memset(buffer, 0, RRC_BUF_SIZE);
+  size = do_RRCConnectionRelease_NB_IoT(ctxt_pP->module_id, buffer,
+                                        rrc_eNB_get_next_transaction_identifier(ctxt_pP->module_id));
+  if (size == 0) return;
+  LOG_I(RRC, PROTOCOL_RRC_CTXT_UE_FMT" Logical Channel DL-DCCH, Generate RRCConnectionRelease-NB (bytes %d)\n",
+        PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP), size);
 
-  size = do_RRCConnectionRelease(ctxt_pP->module_id, buffer,rrc_eNB_get_next_transaction_identifier(ctxt_pP->module_id));
-  // set release timer
-  ue_context_pP->ue_context.ue_release_timer=1;
-  // remove UE after 10 frames after RRCConnectionRelease is triggered
-  ue_context_pP->ue_context.ue_release_timer_thres=100;
-  LOG_I(RRC,
-        PROTOCOL_RRC_CTXT_UE_FMT" Logical Channel DL-DCCH, Generate RRCConnectionRelease (bytes %d)\n",
-        PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP),
-        size);
-
-  LOG_D(RRC,
-        PROTOCOL_RRC_CTXT_UE_FMT" --- PDCP_DATA_REQ/%d Bytes (rrcConnectionRelease MUI %d) --->[PDCP][RB %u]\n",
-        PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP),
-        size,
-        rrc_eNB_mui,
-        DCCH);
-
-  MSC_LOG_TX_MESSAGE(
-    MSC_RRC_ENB,
-    MSC_RRC_UE,
-    buffer,
-    size,
-    MSC_AS_TIME_FMT" rrcConnectionRelease UE %x MUI %d size %u",
-    MSC_AS_TIME_ARGS(ctxt_pP),
-    ue_context_pP->ue_context.rnti,
-    rrc_eNB_mui,
-    size);
-
-  rrc_data_req(
-	       ctxt_pP,
-	       DCCH,
-	       rrc_eNB_mui++,
-	       SDU_CONFIRM_NO,
-	       size,
-	       buffer,
-	       PDCP_TRANSMISSION_MODE_CONTROL);
+  rrc_data_req(ctxt_pP, 3 /* SRB1bis */, rrc_eNB_mui++, SDU_CONFIRM_NO, size, buffer, PDCP_TRANSMISSION_MODE_TRANSPARENT);
+  { extern void nbiot_mac_liberar(void); nbiot_mac_liberar(); } /* después de encolarlo */
 }
 
 uint8_t qci_to_priority[9]={2,4,3,5,1,6,7,8,9};
@@ -3424,6 +3397,20 @@ rrc_eNB_decode_ccch_NB_IoT(
       if (ue_context_p != NULL) {
         // erase content
         rrc_eNB_free_mem_UE_context(ctxt_pP, ue_context_p);
+#if defined(ENABLE_USE_MME)
+        /* nextGeNBIot O28: aquí acaba la conexión anterior. El módem único usa siempre el mismo RNTI y su contexto se
+           reaprovecha: sin esto, las subidas NAS de la conexión nueva llegaban al MME con el eNB-UE-S1AP-ID de la vieja,
+           y una orden de liberar la vieja habría tirado la nueva. */
+        if (ue_context_p->ue_context.eNB_ue_s1ap_id != 0) {
+          rrc_ue_s1ap_ids_t *viejo = rrc_eNB_S1AP_get_ue_ids(&eNB_rrc_inst[ctxt_pP->module_id], 0,
+                                                             ue_context_p->ue_context.eNB_ue_s1ap_id);
+          if (viejo != NULL) rrc_eNB_S1AP_remove_ue_ids(&eNB_rrc_inst[ctxt_pP->module_id], viejo);
+          ue_context_p->ue_context.eNB_ue_s1ap_id = 0;
+        }
+        /* nextGeNBIot O40: tampoco sus portadores, aunque la anterior acabara sin orden de liberar */
+        ue_context_p->ue_context.nb_of_e_rabs = 0;
+        ue_context_p->ue_context.setup_e_rabs = 0;
+#endif
 
         MSC_LOG_RX_DISCARDED_MESSAGE(
           MSC_RRC_ENB,
@@ -3598,6 +3585,17 @@ rrc_eNB_decode_ccch_NB_IoT(
                                , (PMCH_InfoList_r9_t *) NULL
                                ,NULL);
 
+      /* nextGeNBIot O26: sondeo RLC de los SRB de al menos 500 ms. Con los 80 ms del .conf de campo (valor de LTE) la
+         retransmisión salta antes de que el UE pueda mandar su estado, la bajada no deja turno a la subida y la
+         conexión muere al llegar al máximo de retransmisiones. Solo pasaba con mensajes de dos o más bloques. */
+      for (int s = 0; ue_context_p->ue_context.SRB_configList && s < ue_context_p->ue_context.SRB_configList->list.count; s++) {
+        struct SRB_ToAddMod__rlc_Config *c = ue_context_p->ue_context.SRB_configList->list.array[s]->rlc_Config;
+        if (c && c->present == SRB_ToAddMod__rlc_Config_PR_explicitValue && c->choice.explicitValue.present == RLC_Config_PR_am &&
+            c->choice.explicitValue.choice.am.ul_AM_RLC.t_PollRetransmit < T_PollRetransmit_ms500) {
+          LOG_W(RRC, "srb1_parameters.timer_poll_retransmit es corto para NB-IoT: se usan 500 ms (O26)\n");
+          c->choice.explicitValue.choice.am.ul_AM_RLC.t_PollRetransmit = T_PollRetransmit_ms500;
+        }
+      }
       { extern int nbiot_rlc_reset; nbiot_rlc_reset = 1; } /* Narrowcast-NB */
       rrc_rlc_config_asn1_req(ctxt_pP,
                               ue_context_p->ue_context.SRB_configList,
@@ -3980,12 +3978,14 @@ int rrc_eNB_decode_dcch_NB_IoT(
 
   LOG_D(RRC, PROTOCOL_RRC_CTXT_UE_FMT" Decoding UL-DCCH Message-NB\n",
         PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP));
+  /* nextGeNBIot O25: con el tamaño del SDU, y un mensaje que no se decodifica entero se descarta. Antes se
+     decodificaban 100 bytes fijos: los mensajes más largos (NAS con datos, CP-CIoT) se perdían. */
   dec_rval = uper_decode(
                NULL,
                &asn_DEF_UL_DCCH_Message_NB,
                (void**)&ul_dcch_msg_NB_IoT,
                Rx_sdu,
-               100,
+               sdu_sizeP,
                0,
                0);
 
@@ -4004,10 +4004,11 @@ int rrc_eNB_decode_dcch_NB_IoT(
 
     printf("\n");
 
-if ((dec_rval.code != RC_OK) && (dec_rval.consumed == 0)) {
-    LOG_E(RRC, PROTOCOL_RRC_CTXT_UE_FMT" Failed to decode UL-DCCH (%zu bytes)\n",
+if (dec_rval.code != RC_OK) {
+    LOG_E(RRC, PROTOCOL_RRC_CTXT_UE_FMT" Failed to decode UL-DCCH (%d bytes)\n",
           PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP),
-          dec_rval.consumed);
+          sdu_sizeP);
+    ASN_STRUCT_FREE(asn_DEF_UL_DCCH_Message_NB, ul_dcch_msg_NB_IoT);
     return -1;
   }
 
@@ -4195,39 +4196,9 @@ if ((dec_rval.code != RC_OK) && (dec_rval.consumed == 0)) {
               PROTOCOL_RRC_CTXT_UE_ARGS(ctxt_pP),
               DCCH,
               sdu_sizeP);
-        LOG_I(RRC, "got UE capabilities for UE %x\n", ctxt_pP->rnti);
-        //dec_rval = uper_decode(NULL,
-        //                       &asn_DEF_UE_EUTRA_Capability,
-        //                       (void **)&UE_Capability_NB,
-        //                       ul_dcch_msg_NB_IoT->message.choice.c1.choice.ueCapabilityInformation_r13.criticalExtensions.
-        //                       choice.ueCapabilityInformation_r13.ue_Capability_Container_r13.rf_Parameters_r13.
-        //                       supportedBandList_r13.list.array[0]->SupportedBand_NB_r13.buf,
-        //                       ul_dcch_msg_NB_IoT->message.choice.c1.choice.ueCapabilityInformation_r13.criticalExtensions.
-        //                       choice.ueCapabilityInformation_r13.ue_Capability_Container_r13.rf_Parameters_r13.
-        //                       supportedBandList_r13.list.array[0]->SupportedBand_NB_r13.size, 0, 0);
-        //FIXME
-        dec_rval = uper_decode(
-               NULL,
-               &asn_DEF_UL_DCCH_Message_NB,
-               (void**)&ul_dcch_msg_NB_IoT,
-               Rx_sdu,
-               sdu_sizeP,
-               0,
-               0);
-
-        //#ifdef XER_PRINT
-        //xer_fprint(stdout, &asn_DEF_UE_EUTRA_Capability, (void *)UE_EUTRA_Capability);
-        //#endif
-
-        if (EPC_MODE_ENABLED == 1) {
-          rrc_eNB_send_S1AP_UE_CAPABILITIES_IND(ctxt_pP,
-                                                ue_context_p,
-                                                ul_dcch_msg_NB_IoT);
-        }
-
-        rrc_eNB_generate_defaultRRCConnectionReconfiguration(ctxt_pP,
-            ue_context_p,
-            eNB_rrc_inst[ctxt_pP->module_id].HO_flag);
+        /* nextGeNBIot O32: no se procesa. Las funciones de LTE que había aquí leían el mensaje de NB-IoT como si fuera de
+           LTE (memoria ajena, con un mensaje que llega por radio). Con CP-CIoT no se piden capacidades. */
+        LOG_W(RRC, "UE %x: UECapabilityInformation-NB sin atender\n", ctxt_pP->rnti);
 
       break;
 

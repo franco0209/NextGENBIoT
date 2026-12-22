@@ -152,7 +152,8 @@ eNBs =
     srb1_parameters :
     {
         # timer_poll_retransmit = (ms) [5, 10, 15, 20,... 250, 300, 350, ... 500]
-        timer_poll_retransmit    = 80;
+        # NB-IoT: el eNB usa al menos 500 (O26); el 80 de LTE mataba la conexion con mensajes de dos bloques.
+        timer_poll_retransmit    = 500;
 
         # timer_reordering = (ms) [0,5, ... 100, 110, 120, ... ,200]
         timer_reordering         = 35;
