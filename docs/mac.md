@@ -57,6 +57,8 @@ La celda no da más kbit/s por tener más módems: el receptor atiende una subid
 - **El módem que desaparece deja libre su sitio.** Tras 12 turnos perdidos se le pregunta cada 5 s; a los 30 s sin oírlo se pide al MME que lo libere (`radio-connection-with-ue-lost`). Un corte de señal más corto no tira la conexión.
 - **El que está callado pero sigue ahí no se libera.** Pasados los primeros 200 turnos se le pregunta una vez por minuto. No hay liberación por inactividad a propósito: sin aviso (paging), que el eNB no hace, no se le podría mandar nada.
 
+Comprobado: 160 de 160 pasadas del UE simulado (40 casos, 25 y 6 PRB, mejoras apagadas y encendidas); construcción desde cero con todas las pruebas; bajada idéntica bit a bit en reposo, y con accesos salvo los turnos que ya no se dan a un módem ausente; vuelta de la hipertrama. Con un solo módem los mensajes hacia el MME son los de antes, menos en un caso: si el módem se reinicia, ahora se pide liberar su conexión vieja.
+
 Fallos que aparecieron por el camino:
 
 - **El retardo de la bajada se contaba mal** cuando había que esperar: en subtramas seguidas, no en subtramas NB-IoT (TS 36.213 16.4.1). Con un módem casi siempre era cero. Tampoco se manda ya nada con un SIB2 entre la orden y los datos, porque no está claro si el módem lo cuenta. Coste: algún reenvío del Msg4 sale 256 ms después.
