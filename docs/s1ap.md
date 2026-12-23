@@ -45,10 +45,10 @@ Parado --cada 2 s--> Conectando --> EsperaSetup --respuesta--> Servicio --caída
 - Los sucesos de la tabla están en `tools/ue-bateria.sh` (`SUCESO=`), menos los cortes de red.
 - `tests/fuzz_s1ap.py`: vectores fijos y 2 millones de mensajes al azar, sin accesos fuera de sitio ni fugas.
 - `nb/pruebas/s1ap.cpp`, en cada construcción.
+- Con la versión final (23-12-2026): construcción desde cero con la bajada idéntica bit a bit, y los 51 casos de la batería a 25 y 6 PRB, también con el eNB entero bajo AddressSanitizer. Pasan `fuzz_asn1.py` y `fuzz_rlc.py`. Los cortes de red no entran en la batería: sus cifras son del 22-12-2026.
 
 ## Sin probar
 
-- Pendiente de repetir con la versión final: construcción desde cero con el oráculo de bajada, batería completa (los 160 casos pasaron antes de alargar los plazos de SCTP) y eNB entero con AddressSanitizer.
 - Con el SIM7000G, al aire, y con un Open5GS de verdad: todo lo de arriba es con `tools/mme-minimo`.
 - Una conexión S1 completa por IPv6.
 
