@@ -404,7 +404,7 @@ uint8_t do_SIB23_NB_IoT(uint8_t Mod_id,
   SystemInformationBlockType3_NB_r13_t *sib3_NB_IoT;
 
   asn_enc_rval_t enc_rval;
-  RACH_Info_NB_r13_t rach_Info_NB_IoT;
+  static RACH_Info_NB_r13_t rach_Info_NB_IoT;   /* el SIB2 las guarda por puntero y el MAC las lee despues */
   NPRACH_Parameters_NB_r13_t *nprach_parameters;
 
   //optional
@@ -414,7 +414,7 @@ uint8_t do_SIB23_NB_IoT(uint8_t Mod_id,
 //  RSRP_ThresholdsNPRACH_InfoList_NB_r13_t *rsrp_ThresholdsPrachInfoList;
 //  RSRP_Range_t rsrp_range;
 
-  ACK_NACK_NumRepetitions_NB_r13_t ack_nack_repetition;
+  static ACK_NACK_NumRepetitions_NB_r13_t ack_nack_repetition;
   struct NPUSCH_ConfigCommon_NB_r13__dmrs_Config_r13 *dmrs_config;
   struct DL_GapConfig_NB_r13  *dl_Gap;
 

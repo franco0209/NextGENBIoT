@@ -60,7 +60,7 @@ class Mac {
   void preambulo(int indice, int ce, int sfn, int avance) {
     if (accesos_.size() == 50) accesos_.erase(std::ranges::min_element(accesos_, {}, &Acceso::orden));
     accesos_.push_back({.orden = ++n_accesos_, .preambulo = indice, .ce = std::clamp(ce, 0, 2), .avance = avance,
-                        .ra_rnti = std::uint16_t((sfn >> 2) + 1)});
+                        .ra_rnti = std::uint16_t((sfn >> 2) + 1), .hasta = ahora_ + c_.rar_ventana});
   }
   // Tras un preámbulo el módem está a lo del acceso: no se le pregunta nada hasta que llegue algo o pase un rato
   void acceso_en_curso() { pausa_ = ahora_ + 596; }
@@ -109,6 +109,7 @@ class Mac {
       if (liberar) u.liberacion = PEDIDA;
       decidir(u);
     }
+    accesos_.remove_if([&](const Acceso &a) { return ahora_ > a.hasta + (a.fase == ACK_MSG4 ? 64 : 0); });
     dl_.olvidar(ahora_);
     ul_.olvidar(ahora_);
     const Sf k0 = ahora_ + 1;
@@ -116,8 +117,8 @@ class Mac {
     const bool uss = k0 % t_uss == t_uss / 4;
     if (toca_comun()) {
       ampliar(k0 + 256);
+      for (Acceso &a : accesos_) if (a.fase == MSG4) resolver(a, k0);   // antes que los RAR: está más cerca de entrar
       for (auto i = accesos_.begin(); i != accesos_.end();) { const auto a = i++; if (a->fase == RAR) responder(a, k0); }
-      for (Acceso &a : accesos_) if (a.fase == MSG4) resolver(a, k0);
       for (Ue &u : ues_) if (u.contencion && u.conectado) turno_comun(u, k0);
     }
     if (uss) {
@@ -166,6 +167,7 @@ class Mac {
     std::uint16_t ra_rnti, rnti = 0;
     std::array<std::uint8_t, 18> msg4{};
     int envios = 0;
+    Sf hasta = 0;                                                    // cuándo deja de esperar el módem
   };
   using Pdu = std::vector<std::uint8_t>;
   struct Emision { Sf t; nb_mac_bajada_t que; Pdu pdu; };
@@ -230,6 +232,7 @@ class Mac {
     std::copy_n(msg4, 10, a->msg4.begin() + 8);
     a->fase = MSG4;
     a->envios = 0;
+    a->hasta = ahora_ + c_.contencion;
     accesos_.splice(accesos_.end(), accesos_, a);
   }
 
@@ -276,6 +279,8 @@ class Mac {
         di("SUBIDA perdida, se repite el turno (%d)", u.perdidas);
         if (u.por_subir <= 0) u.por_subir = 60;
         u.hace = SUBIR;
+      } else if (u.perdidas > 12) {
+        u.por_subir = 0;                                             // no está: si vuelve, será con un acceso
       }
       return;
     }
@@ -364,6 +369,7 @@ class Mac {
     escuchas_.push_back({msg3->ini + ESPERA_RX, {.ack = 0, .rnti = a->rnti, .bytes = 11,
         .dci = {.retardo = std::uint8_t(retardo), .mcs = std::uint8_t(c_.msg3_mcs), .ndi = 1, .dci_rep = 1, .tono = std::uint8_t(msg3->tono)}}});
     a->fase = MSG3;
+    a->hasta = msg3->fin + c_.css_rmax[0] * c_.css_g + 16;
     accesos_.splice(accesos_.end(), accesos_, a);
   }
 

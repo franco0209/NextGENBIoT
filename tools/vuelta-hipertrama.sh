@@ -2,7 +2,8 @@
 # La hipertrama da la vuelta a las 2 h 55 min (O23, docs/correcciones.md). Para no esperar, el eNB arranca con el H-SFN en
 # 1021 y la cruza a los 30 s de señal; a la vez, otro igual arranca en 509, donde no hay vuelta. Con la misma radio falsa
 # tienen que emitir lo mismo, salvo el SIB1, que lleva los bits altos del H-SFN (los 2 bajos, en el MIB, coinciden).
-# Dos casos: un UE conectado de antes que sigue recibiendo turnos de subida, y otro que entra justo en la vuelta.
+# Dos casos: un UE que entra 1,3 s antes y al que la vuelta le pilla en mitad de sus 13 turnos de subida (no contesta: a
+# partir de ahí el MAC lo deja), y otro que entra justo en la vuelta.
 #   tools/vuelta-hipertrama.sh IMAGEN [SEGUNDOS]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,7 +11,7 @@ export HERRAMIENTAS=${HERRAMIENTAS:-nextgenbiot/compilacion:22.04}   # con compi
 IMG=${1:?imagen}; SEG=${2:-30}; SAL=oraculo/dl/vuelta; VUELTA=$((3 * 10240))
 rm -rf "$SAL"; mkdir -p "$SAL"
 pids=()
-for caso in antes:15000 justo:$((VUELTA - 5)); do
+for caso in antes:$((VUELTA - 1300)) justo:$((VUELTA - 5)); do
   for h in 1021 509; do
     HSFN=$h MSG1=$((h * 10240 + ${caso#*:})) SIN_RITMO=1 tools/e1-oraculo-dl.sh "$IMG" "$SAL/${caso%:*}-$h" "$SEG" acceso \
       > "$SAL/${caso%:*}-$h.txt" 2>&1 & pids+=($!)
@@ -47,9 +48,10 @@ for caso in ("antes", "justo"):
     # Cuándo escucha el eNB cada NPUSCH (trama y subtrama), en los dos: la radio falsa no trae señal, pero sí el momento
     u1, u2 = (re.findall(r"NPUSCH-P fr (\d+) sf (\d+)", r) for r in (r1, r2))
     n = min(len(u1), len(u2)) - 1
-    subida = n > 50 and u1[:n] == u2[:n]
+    tramas = [int(f) for f, _ in u1]
+    subida = n > 50 and u1[:n] == u2[:n] and (caso != "antes" or (any(f > 900 for f in tramas) and any(f < 100 for f in tramas)))
     ack, dci = r1.count("MSG4 ACK"), r1.count("DCI N0 content")
-    ok = not otras and len(paridad) == 1 and subida and tras >= MIN and ack == 1 and dci > 20 and r1.count("vuelta de la hipertrama") == 1 \
+    ok = not otras and len(paridad) == 1 and subida and tras >= MIN and ack == 1 and dci == 13 and r1.count("vuelta de la hipertrama") == 1 \
         and "vuelta de la hipertrama" not in r2
     mal |= not ok
     print(f"{caso}: {len(comun)} subtramas, {tras} tras la vuelta; distintas {len(otras)} y {len(sib1)} de SIB1; "

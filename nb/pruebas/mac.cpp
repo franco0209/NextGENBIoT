@@ -21,7 +21,8 @@ static const std::uint8_t MSG4[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, SI[85] = {
 
 static nb_mac_config_t config(bool mejoras) {
   return {.sib1_periodo = 16, .sib1_inicio = 0, .si_ventana = 160, .si_cada = 4, .si_desfase = 10, .si_repeticion = 40,
-          .si_bits = 680, .si = SI, .css_rmax = {8, 8, 8}, .css_g = mejoras ? 4 : 32, .uss_rmax = 4, .uss_g = 8, .ack_rep = 1,
+          .si_bits = 680, .si = SI, .css_rmax = {8, 8, 8}, .css_g = mejoras ? 4 : 32, .rar_ventana = 512, .contencion = 1024,
+          .uss_rmax = 4, .uss_g = 8, .ack_rep = 1,
           .nprach_periodo = 320, .nprach_ocupa = 20, .msg3_mcs = 2, .un_receptor = mejoras, .tono_apartado = mejoras ? 11 : -1,
           .ul_adaptativa = mejoras};
 }
@@ -127,12 +128,12 @@ static void dirigidas(bool mejoras) {
   {  // 200 preámbulos sin Msg3: no se quedan los recursos ni crece la lista, y uno normal sigue entrando
     Banco b(mejoras);
     for (int i = 0; i < 200; i++) { b.mac.preambulo(i % 48, i % 3, i, i); b.sin_nada(20); }
-    b.sin_nada(16000);
+    b.sin_nada(3000);
     b.conecta();
   }
-  {  // Msg4 rechazado: cinco envíos y se deja
+  {  // Msg4 rechazado: cinco envíos, o los que quepan mientras el módem espera (1024 ms), y se deja
     Banco b(mejoras);
-    b.conecta(4);
+    b.conecta(3);
     Banco d(mejoras);
     d.mac.preambulo(7, 0, 0, 0);
     int envios = 0;
@@ -142,7 +143,7 @@ static void dirigidas(bool mejoras) {
       else if (d.o.n_subidas) { envios++; d.sin_nada(3); d.mac.ack(0x101, false); }
     }
     const Sf t = d.t;
-    EXIGE(envios == 5, "%d envios del Msg4", envios);
+    EXIGE(envios == (mejoras ? 5 : 4), "%d envios del Msg4", envios);
   }
   {  // El módem desaparece: 12 repeticiones y silencio
     Banco b(mejoras);
@@ -152,7 +153,7 @@ static void dirigidas(bool mejoras) {
     EXIGE(veces("SUBIDA perdida") == 12, "%d", veces("SUBIDA perdida"));
     const long antes = b.dci;
     b.sin_nada(30000);
-    (void)antes; // PENDIENTE EXIGE(b.dci == antes);
+    EXIGE(b.dci == antes, "%ld DCI a quien no esta", b.dci - antes);
     b.conecta();                                          // y puede volver
     // Se suelta la conexión y nadie confirma: a los 2 s se da por cerrada
     en_rlc = 40;

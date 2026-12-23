@@ -21,12 +21,22 @@
 
 **Sin probar al aire.** Cambios a propósito respecto al de OAI: los resultados de subida que llegan juntos se atienden en orden (antes podía perderse uno) y el tiempo no se reajusta en cada vuelta de la hipertrama.
 
-## Fallos heredados, por corregir
+## Fallos heredados, corregidos
 
-Se copiaron para que la comparación fuera exacta. Van en cambios aparte, con su medida.
+Se copiaron primero para que la comparación fuera exacta, y se quitaron después (22-12-2026).
 
-1. **Un solo RAR por periodo del espacio común, y se contestan preámbulos ya caducados.** Como el RAR va antes que el Msg4, una cola de preámbulos retrasa la conexión de otro módem. Importa con varios módems.
-2. **Un módem que desaparece sigue recibiendo concesiones para siempre**, después de las 12 pérdidas que se anotan.
+| Banco del planificador, configuración de campo | Como OAI | Ahora |
+|---|---|---|
+| Conectar detrás de 5 preámbulos ajenos que llegan a la vez | 2,2 s | 1,0 s |
+| Lo mismo con 10 | 4,0 s | 1,0 s |
+| Lo mismo con 20 | 7,6 s | 1,0 s |
+| Órdenes de radio a un módem que ya no está | 376 por minuto, sin fin | 0, tras 13 turnos sin respuesta |
+
+- **Se contestaban preámbulos caducados.** El módem solo espera el RAR 512 ms con la configuración de campo, y el eNB seguía respondiendo a los viejos por orden. Ahora cada acceso caduca cuando el módem deja de esperar, y el Msg4 va antes que los RAR.
+- **Un módem que desaparecía seguía recibiendo concesiones.** Si vuelve, lo hace con un acceso.
+- De paso: los datos del RACH que el SIB2 guarda por puntero apuntaban a una variable local de una función ya terminada. No afectaba a lo emitido.
+
+El UE simulado da lo mismo que antes: 144 de 144 casos, con los mismos mensajes.
 
 # Punto de partida
 
@@ -130,6 +140,6 @@ Es el mejor caso: en campo, lo que aporte `ul_adaptativa` depende de la señal.
 ## Orden
 
 1. ~~Núcleo propio y sustitución con las mismas decisiones.~~ Hecho.
-2. Corregir los dos [fallos heredados](#fallos-heredados-por-corregir).
+2. ~~Corregir los dos [fallos heredados](#fallos-heredados-corregidos).~~ Hecho.
 3. Una mejora por commit, con su antes y después: repeticiones de bajada configurables.
 4. Varios módems: RNTI propio, inactividad que libere la conexión (hoy un módem que desaparece dejaría su sitio ocupado en el RRC), RLC por RNTI y dos módems en el UE simulado. El receptor de subida es único: al principio, una subida a la vez.
