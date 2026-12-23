@@ -29,278 +29,35 @@
   EMAIL   : Lionel.Gauthier@eurecom.fr and Navid Nikaein
 */
 
-#include <string.h>
-#include <stdio.h>
+#include <stdlib.h>
 
 #include "enb_app.h"
-#include "enb_config.h"
+#include "nb_config_oai.h"
 #include "assertions.h"
-
 #include "log.h"
-#include "NPRACH-Parameters-NB-r13.h"
-#include "PCCH-Config-NB-r13.h"
-
-# include "intertask_interface.h"
-# include "timer.h"
-#   include "gtpv1u_eNB_task.h"
-
-extern unsigned char NB_eNB_INST;
 
 /*------------------------------------------------------------------------------*/
-
-/*------------------------------------------------------------------------------*/
-static void configure_phy(module_id_t enb_id, const Enb_properties_array_t* enb_properties)
+static void configurar_rrc(void)
 {
-  MessageDef *msg_p;
-  int CC_id;
+  MessageDef *msg_p = itti_alloc_new_message(TASK_ENB_APP, RRC_CONFIGURATION_REQ);
 
-  msg_p = itti_alloc_new_message (TASK_ENB_APP, PHY_CONFIGURATION_REQ);
-
-  for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
-    PHY_CONFIGURATION_REQ (msg_p).frame_type[CC_id]              = enb_properties->properties[enb_id]->frame_type[CC_id];
-    PHY_CONFIGURATION_REQ (msg_p).prefix_type[CC_id]             = enb_properties->properties[enb_id]->prefix_type[CC_id];
-    PHY_CONFIGURATION_REQ (msg_p).downlink_frequency[CC_id]      = enb_properties->properties[enb_id]->downlink_frequency[CC_id];
-    PHY_CONFIGURATION_REQ (msg_p).uplink_frequency_offset[CC_id] = enb_properties->properties[enb_id]->uplink_frequency_offset[CC_id];
-    PHY_CONFIGURATION_REQ (msg_p).nb_antennas_tx[CC_id]          = enb_properties->properties[enb_id]->nb_antennas_tx[CC_id];
-    PHY_CONFIGURATION_REQ (msg_p).nb_antennas_rx[CC_id]          = enb_properties->properties[enb_id]->nb_antennas_rx[CC_id];
-    PHY_CONFIGURATION_REQ (msg_p).tx_gain[CC_id]                 = enb_properties->properties[enb_id]->tx_gain[CC_id];
-    PHY_CONFIGURATION_REQ (msg_p).rx_gain[CC_id]                 = enb_properties->properties[enb_id]->rx_gain[CC_id];
-  }
-
-  itti_send_msg_to_task (TASK_PHY_ENB, ENB_MODULE_ID_TO_INSTANCE(enb_id), msg_p);
+  nb_config_para_rrc(&RRC_CONFIGURATION_REQ(msg_p));
+  itti_send_msg_to_task(TASK_RRC_ENB, ENB_MODULE_ID_TO_INSTANCE(0), msg_p);
 }
 
 /*------------------------------------------------------------------------------*/
-static void configure_rrc(uint32_t enb_id, const Enb_properties_array_t *enb_properties)
+static void registrar_en_el_mme(void)
 {
-  MessageDef *msg_p = NULL;
-  int CC_id;
+  MessageDef *msg_p = itti_alloc_new_message(TASK_ENB_APP, S1AP_REGISTER_ENB_REQ);
 
-  msg_p = itti_alloc_new_message (TASK_ENB_APP, RRC_CONFIGURATION_REQ);
-
-  RRC_CONFIGURATION_REQ (msg_p).cell_identity =   enb_properties->properties[enb_id]->eNB_id;
-  RRC_CONFIGURATION_REQ (msg_p).tac =             enb_properties->properties[enb_id]->tac;
-  RRC_CONFIGURATION_REQ (msg_p).mcc =             enb_properties->properties[enb_id]->mcc;
-  RRC_CONFIGURATION_REQ (msg_p).mnc =             enb_properties->properties[enb_id]->mnc;
-  RRC_CONFIGURATION_REQ (msg_p).mnc_digit_length = enb_properties->properties[enb_id]->mnc_digit_length;
-
-  for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
-    RRC_CONFIGURATION_REQ (msg_p).frame_type[CC_id]                               = enb_properties->properties[enb_id]->frame_type[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).tdd_config[CC_id]                               = enb_properties->properties[enb_id]->tdd_config[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).tdd_config_s[CC_id]                             = enb_properties->properties[enb_id]->tdd_config_s[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).eutra_band[CC_id]                               = enb_properties->properties[enb_id]->eutra_band[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).N_RB_DL[CC_id] = enb_properties->properties[enb_id]->N_RB_DL[CC_id]; /* (Narrowcast-NB) */
-
-    // RACH-Config
-    RRC_CONFIGURATION_REQ (msg_p).rach_numberOfRA_Preambles[CC_id]                = enb_properties->properties[enb_id]->rach_numberOfRA_Preambles[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_preamblesGroupAConfig[CC_id]               = enb_properties->properties[enb_id]->rach_preamblesGroupAConfig[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_sizeOfRA_PreamblesGroupA[CC_id]            = enb_properties->properties[enb_id]->rach_sizeOfRA_PreamblesGroupA[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_messageSizeGroupA[CC_id]                   = enb_properties->properties[enb_id]->rach_messageSizeGroupA[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_messagePowerOffsetGroupB[CC_id]            = enb_properties->properties[enb_id]->rach_messagePowerOffsetGroupB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_powerRampingStep[CC_id]                    = enb_properties->properties[enb_id]->rach_powerRampingStep[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_preambleInitialReceivedTargetPower[CC_id]  = enb_properties->properties[enb_id]->rach_preambleInitialReceivedTargetPower[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_preambleTransMax[CC_id]                    = enb_properties->properties[enb_id]->rach_preambleTransMax[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_raResponseWindowSize[CC_id]                = enb_properties->properties[enb_id]->rach_raResponseWindowSize[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_macContentionResolutionTimer[CC_id]        = enb_properties->properties[enb_id]->rach_macContentionResolutionTimer[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_maxHARQ_Msg3Tx[CC_id]                      = enb_properties->properties[enb_id]->rach_maxHARQ_Msg3Tx[CC_id];
-
-    // BCCH-Config
-    RRC_CONFIGURATION_REQ (msg_p).bcch_modificationPeriodCoeff[CC_id]             = enb_properties->properties[enb_id]->bcch_modificationPeriodCoeff[CC_id];
-
-    // PCCH-Config
-    RRC_CONFIGURATION_REQ (msg_p).pcch_defaultPagingCycle[CC_id]                  = enb_properties->properties[enb_id]->pcch_defaultPagingCycle[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pcch_nB[CC_id]                                  = enb_properties->properties[enb_id]->pcch_nB[CC_id];
-
-    // PRACH-Config
-    RRC_CONFIGURATION_REQ (msg_p).prach_root[CC_id]                               = enb_properties->properties[enb_id]->prach_root[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).prach_config_index[CC_id]                       = enb_properties->properties[enb_id]->prach_config_index[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).prach_high_speed[CC_id]                         = enb_properties->properties[enb_id]->prach_high_speed[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).prach_zero_correlation[CC_id]                   = enb_properties->properties[enb_id]->prach_zero_correlation[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).prach_freq_offset[CC_id]                        = enb_properties->properties[enb_id]->prach_freq_offset[CC_id];
-
-    // PDSCH-Config
-    RRC_CONFIGURATION_REQ (msg_p).pdsch_referenceSignalPower[CC_id]               = enb_properties->properties[enb_id]->pdsch_referenceSignalPower[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pdsch_p_b[CC_id]                                = enb_properties->properties[enb_id]->pdsch_p_b[CC_id];
-
-    // PUSCH-Config
-    RRC_CONFIGURATION_REQ (msg_p).pusch_n_SB[CC_id]                               = enb_properties->properties[enb_id]->pusch_n_SB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pusch_hoppingMode[CC_id]                        = enb_properties->properties[enb_id]->pusch_hoppingMode[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pusch_hoppingOffset[CC_id]                      = enb_properties->properties[enb_id]->pusch_hoppingOffset[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pusch_enable64QAM[CC_id]                        = enb_properties->properties[enb_id]->pusch_enable64QAM[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pusch_groupHoppingEnabled[CC_id]                = enb_properties->properties[enb_id]->pusch_groupHoppingEnabled[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pusch_groupAssignment[CC_id]                    = enb_properties->properties[enb_id]->pusch_groupAssignment[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pusch_sequenceHoppingEnabled[CC_id]             = enb_properties->properties[enb_id]->pusch_sequenceHoppingEnabled[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pusch_nDMRS1[CC_id]                             = enb_properties->properties[enb_id]->pusch_nDMRS1[CC_id];
-
-    // PUCCH-Config
-
-    RRC_CONFIGURATION_REQ (msg_p).pucch_delta_shift[CC_id]                        = enb_properties->properties[enb_id]->pucch_delta_shift[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pucch_nRB_CQI[CC_id]                            = enb_properties->properties[enb_id]->pucch_nRB_CQI[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pucch_nCS_AN[CC_id]                             = enb_properties->properties[enb_id]->pucch_nCS_AN[CC_id];
-
-    // SRS Config
-    RRC_CONFIGURATION_REQ (msg_p).srs_enable[CC_id]                               = enb_properties->properties[enb_id]->srs_enable[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).srs_BandwidthConfig[CC_id]                      = enb_properties->properties[enb_id]->srs_BandwidthConfig[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).srs_SubframeConfig[CC_id]                       = enb_properties->properties[enb_id]->srs_SubframeConfig[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).srs_ackNackST[CC_id]                            = enb_properties->properties[enb_id]->srs_ackNackST[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).srs_MaxUpPts[CC_id]                             = enb_properties->properties[enb_id]->srs_MaxUpPts[CC_id];
-
-    // uplinkPowerControlCommon
-
-    RRC_CONFIGURATION_REQ (msg_p).pusch_p0_Nominal[CC_id]                         = enb_properties->properties[enb_id]->pusch_p0_Nominal[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pucch_p0_Nominal[CC_id]                         = enb_properties->properties[enb_id]->pucch_p0_Nominal[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pusch_alpha[CC_id]                              = enb_properties->properties[enb_id]->pusch_alpha[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pucch_deltaF_Format1[CC_id]                     = enb_properties->properties[enb_id]->pucch_deltaF_Format1[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pucch_deltaF_Format1b[CC_id]                    = enb_properties->properties[enb_id]->pucch_deltaF_Format1b[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pucch_deltaF_Format2[CC_id]                     = enb_properties->properties[enb_id]->pucch_deltaF_Format2[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pucch_deltaF_Format2a[CC_id]                    = enb_properties->properties[enb_id]->pucch_deltaF_Format2a[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).pucch_deltaF_Format2b[CC_id]                    = enb_properties->properties[enb_id]->pucch_deltaF_Format2b[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).msg3_delta_Preamble[CC_id]                      = enb_properties->properties[enb_id]->msg3_delta_Preamble[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).ul_CyclicPrefixLength[CC_id]                    = enb_properties->properties[enb_id]->ul_CyclicPrefixLength[CC_id];
-
-    // UE Timers and Constants
-
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_t300[CC_id]               = enb_properties->properties[enb_id]->ue_TimersAndConstants_t300[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_t301[CC_id]               = enb_properties->properties[enb_id]->ue_TimersAndConstants_t301[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_t310[CC_id]               = enb_properties->properties[enb_id]->ue_TimersAndConstants_t310[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_n310[CC_id]               = enb_properties->properties[enb_id]->ue_TimersAndConstants_n310[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_t311[CC_id]               = enb_properties->properties[enb_id]->ue_TimersAndConstants_t311[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_n311[CC_id]               = enb_properties->properties[enb_id]->ue_TimersAndConstants_n311[CC_id];
-
-    RRC_CONFIGURATION_REQ (msg_p).ue_TransmissionMode[CC_id]                      = enb_properties->properties[enb_id]->ue_TransmissionMode[CC_id];
-
-    ///////////////////////////// NB-IoT parameters /////////////////////////////////////
-    
-    //NB-IoT------------------------------------------------------------
-
-  //RACH
-    RRC_CONFIGURATION_REQ (msg_p).rach_raResponseWindowSize_NB[CC_id]                = enb_properties->properties[enb_id]->rach_raResponseWindowSize_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_macContentionResolutionTimer_NB[CC_id]        = enb_properties->properties[enb_id]->rach_macContentionResolutionTimer_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_powerRampingStep_NB[CC_id]                    = enb_properties->properties[enb_id]->rach_powerRampingStep_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_preambleInitialReceivedTargetPower_NB[CC_id]  = enb_properties->properties[enb_id]->rach_preambleInitialReceivedTargetPower_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).rach_preambleTransMax_CE_NB[CC_id]                 = enb_properties->properties[enb_id]->rach_preambleTransMax_CE_NB[CC_id];
-  /* nextGeNBIot O10: estos tres campos no se rellenaban y RRC y MAC leian lo que hubiera en la memoria del mensaje
-   * (cero, por casualidad). Con un PCI distinto de 0 el MAC planificaba mal el SIB1. Las repeticiones se fijan en
-   * los valores que salieron al aire el 16-12-2026 (n1 y r1): el detector NPRACH solo usa la primera repeticion, asi
-   * que numRepetitionsPerPreambleAttempt del .conf se ignora. */
-    RRC_CONFIGURATION_REQ (msg_p).Nid_cell[CC_id]                             = enb_properties->properties[enb_id]->Nid_cell[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).numRepetitionsPerPreambleAttempt_NB[CC_id]  = NPRACH_Parameters_NB_r13__numRepetitionsPerPreambleAttempt_r13_n1;
-    RRC_CONFIGURATION_REQ (msg_p).pcch_npdcch_NumRepetitionPaging_NB[CC_id]   = PCCH_Config_NB_r13__npdcch_NumRepetitionPaging_r13_r1;
-  //BCCH
-    RRC_CONFIGURATION_REQ (msg_p).bcch_modificationPeriodCoeff_NB[CC_id]      = enb_properties->properties[enb_id]->bcch_modificationPeriodCoeff_NB[CC_id];
-  //PCCH
-    RRC_CONFIGURATION_REQ (msg_p).pcch_defaultPagingCycle_NB[CC_id]           = enb_properties->properties[enb_id]->pcch_defaultPagingCycle_NB[CC_id];
-      //NPRACH
-    RRC_CONFIGURATION_REQ (msg_p).nprach_CP_Length[CC_id]                      = enb_properties->properties[enb_id]->nprach_CP_Length[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).nprach_rsrp_range[CC_id]                   = enb_properties->properties[enb_id]->nprach_rsrp_range[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).nprach_Periodicity[CC_id]                  = enb_properties->properties[enb_id]->nprach_Periodicity[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).nprach_StartTime[CC_id]                    = enb_properties->properties[enb_id]->nprach_StartTime[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).nprach_SubcarrierOffset[CC_id]             = enb_properties->properties[enb_id]->nprach_SubcarrierOffset[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).nprach_NumSubcarriers[CC_id]               = enb_properties->properties[enb_id]->nprach_NumSubcarriers[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).nprach_SubcarrierMSG3_RangeStart[CC_id]      = enb_properties->properties[enb_id]->nprach_SubcarrierMSG3_RangeStart[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).maxNumPreambleAttemptCE_NB[CC_id]            = enb_properties->properties[enb_id]->maxNumPreambleAttemptCE_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).npdcch_NumRepetitions_RA[CC_id]              = enb_properties->properties[enb_id]->npdcch_NumRepetitions_RA[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).npdcch_StartSF_CSS_RA[CC_id]                 = enb_properties->properties[enb_id]->npdcch_StartSF_CSS_RA[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).npdcch_Offset_RA[CC_id]                      = enb_properties->properties[enb_id]->npdcch_Offset_RA[CC_id];
-  //NPDSCH
-    RRC_CONFIGURATION_REQ (msg_p).npdsch_nrs_Power[CC_id]                   = enb_properties->properties[enb_id]->npdsch_nrs_Power[CC_id];
-  //NPUSCH
-    RRC_CONFIGURATION_REQ (msg_p).npusch_ack_nack_numRepetitions_NB[CC_id]         = enb_properties->properties[enb_id]->npusch_ack_nack_numRepetitions_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).npusch_srs_SubframeConfig_NB[CC_id]              = enb_properties->properties[enb_id]->npusch_srs_SubframeConfig_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).npusch_threeTone_CyclicShift_r13[CC_id]          = enb_properties->properties[enb_id]->npusch_threeTone_CyclicShift_r13[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).npusch_sixTone_CyclicShift_r13[CC_id]            = enb_properties->properties[enb_id]->npusch_sixTone_CyclicShift_r13[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).npusch_groupHoppingEnabled[CC_id]                = enb_properties->properties[enb_id]->npusch_groupHoppingEnabled[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).npusch_groupAssignmentNPUSCH_r13[CC_id]          = enb_properties->properties[enb_id]->npusch_groupAssignmentNPUSCH_r13[CC_id];
-  //DL_GapConfig
-    RRC_CONFIGURATION_REQ (msg_p).dl_GapThreshold_NB[CC_id]                   = enb_properties->properties[enb_id]->dl_GapThreshold_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).dl_GapPeriodicity_NB[CC_id]                 = enb_properties->properties[enb_id]->dl_GapPeriodicity_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).dl_GapDurationCoeff_NB[CC_id]               = enb_properties->properties[enb_id]->dl_GapDurationCoeff_NB[CC_id];
-  //Uplink power control Common
-    RRC_CONFIGURATION_REQ (msg_p).npusch_p0_NominalNPUSCH[CC_id]              = enb_properties->properties[enb_id]->npusch_p0_NominalNPUSCH[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).npusch_alpha[CC_id]                         = enb_properties->properties[enb_id]->npusch_alpha[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).deltaPreambleMsg3[CC_id]                    = enb_properties->properties[enb_id]->deltaPreambleMsg3[CC_id];
-  //UE timers and constants
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_t300_NB[CC_id]        = enb_properties->properties[enb_id]->ue_TimersAndConstants_t300_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_t301_NB[CC_id]        = enb_properties->properties[enb_id]->ue_TimersAndConstants_t301_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_t310_NB[CC_id]        = enb_properties->properties[enb_id]->ue_TimersAndConstants_t310_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_t311_NB[CC_id]        = enb_properties->properties[enb_id]->ue_TimersAndConstants_t311_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_n310_NB[CC_id]        = enb_properties->properties[enb_id]->ue_TimersAndConstants_n310_NB[CC_id];
-    RRC_CONFIGURATION_REQ (msg_p).ue_TimersAndConstants_n311_NB[CC_id]        = enb_properties->properties[enb_id]->ue_TimersAndConstants_n311_NB[CC_id];
-
-    ////////////////////////////////////////////////////////////////////////////////////
-  }
-
-  itti_send_msg_to_task (TASK_RRC_ENB, ENB_MODULE_ID_TO_INSTANCE(enb_id), msg_p);
-}
-
-/*------------------------------------------------------------------------------*/
-static void eNB_app_register(uint32_t enb_id_start, uint32_t enb_id_end, const Enb_properties_array_t *enb_properties)
-{
-  uint32_t         enb_id;
-  uint32_t         mme_id;
-  MessageDef      *msg_p;
-  char            *str                  = NULL;
-  struct in_addr   addr;
-
-  for (enb_id = enb_id_start; (enb_id < enb_id_end) ; enb_id++) {
-    {
-      s1ap_register_enb_req_t *s1ap_register_eNB;
-
-      /* note:  there is an implicit relationship between the data structure and the message name */
-      msg_p = itti_alloc_new_message (TASK_ENB_APP, S1AP_REGISTER_ENB_REQ);
-
-      s1ap_register_eNB = &S1AP_REGISTER_ENB_REQ(msg_p);
-
-      /* Some default/random parameters */
-      s1ap_register_eNB->eNB_id           = enb_properties->properties[enb_id]->eNB_id;
-      s1ap_register_eNB->cell_type        = enb_properties->properties[enb_id]->cell_type;
-      s1ap_register_eNB->eNB_name         = enb_properties->properties[enb_id]->eNB_name;
-      s1ap_register_eNB->tac              = enb_properties->properties[enb_id]->tac;
-      s1ap_register_eNB->mcc              = enb_properties->properties[enb_id]->mcc;
-      s1ap_register_eNB->mnc              = enb_properties->properties[enb_id]->mnc;
-      s1ap_register_eNB->mnc_digit_length = enb_properties->properties[enb_id]->mnc_digit_length;
-      s1ap_register_eNB->default_drx      = enb_properties->properties[enb_id]->pcch_defaultPagingCycle[0];
-
-      s1ap_register_eNB->nb_mme =         enb_properties->properties[enb_id]->nb_mme;
-      AssertFatal (s1ap_register_eNB->nb_mme <= S1AP_MAX_NB_MME_IP_ADDRESS, "Too many MME for eNB %d (%d/%d)!", enb_id, s1ap_register_eNB->nb_mme,
-                   S1AP_MAX_NB_MME_IP_ADDRESS);
-
-      for (mme_id = 0; mme_id < s1ap_register_eNB->nb_mme; mme_id++) {
-        s1ap_register_eNB->mme_ip_address[mme_id].ipv4 = enb_properties->properties[enb_id]->mme_ip_address[mme_id].ipv4;
-        s1ap_register_eNB->mme_ip_address[mme_id].ipv6 = enb_properties->properties[enb_id]->mme_ip_address[mme_id].ipv6;
-        strncpy (s1ap_register_eNB->mme_ip_address[mme_id].ipv4_address,
-                 enb_properties->properties[enb_id]->mme_ip_address[mme_id].ipv4_address,
-                 sizeof(s1ap_register_eNB->mme_ip_address[0].ipv4_address));
-        strncpy (s1ap_register_eNB->mme_ip_address[mme_id].ipv6_address,
-                 enb_properties->properties[enb_id]->mme_ip_address[mme_id].ipv6_address,
-                 sizeof(s1ap_register_eNB->mme_ip_address[0].ipv6_address));
-      }
-
-      s1ap_register_eNB->sctp_in_streams       = enb_properties->properties[enb_id]->sctp_in_streams;
-      s1ap_register_eNB->sctp_out_streams      = enb_properties->properties[enb_id]->sctp_out_streams;
-
-
-      s1ap_register_eNB->enb_ip_address.ipv6 = 0;
-      s1ap_register_eNB->enb_ip_address.ipv4 = 1;
-      addr.s_addr = enb_properties->properties[enb_id]->enb_ipv4_address_for_S1_MME;
-      str = inet_ntoa(addr);
-      strcpy(s1ap_register_eNB->enb_ip_address.ipv4_address, str);
-
-      LOG_I(ENB_APP,"[eNB %d] eNB_app_register for instance %d\n", enb_id, ENB_MODULE_ID_TO_INSTANCE(enb_id));
-
-      itti_send_msg_to_task (TASK_S1AP, ENB_MODULE_ID_TO_INSTANCE(enb_id), msg_p);
-    }
-  }
+  nb_config_para_s1ap(&S1AP_REGISTER_ENB_REQ(msg_p));
+  LOG_I(ENB_APP, "[eNB 0] eNB_app_register for instance %d\n", ENB_MODULE_ID_TO_INSTANCE(0));
+  itti_send_msg_to_task(TASK_S1AP, ENB_MODULE_ID_TO_INSTANCE(0), msg_p);
 }
 
 /*------------------------------------------------------------------------------*/
 void *eNB_app_task(void *args_p)
 {
-  const Enb_properties_array_t   *enb_properties_p  = NULL;
-  uint32_t                        enb_nb = 1; /* Default number of eNB is 1 */
-  uint32_t                        enb_id_start = 0;
-  uint32_t                        enb_id_end = enb_id_start + enb_nb;
-  uint32_t                        enb_id;
   MessageDef                     *msg_p           = NULL;
   const char                     *msg_name        = NULL;
   instance_t                      instance;
@@ -311,19 +68,8 @@ void *eNB_app_task(void *args_p)
 
   itti_mark_task_ready (TASK_ENB_APP);
 
-  enb_properties_p = enb_config_get();
-
-  AssertFatal (enb_nb <= enb_properties_p->number,
-               "Number of eNB is greater than eNB defined in configuration file (%d/%d)!",
-               enb_nb, enb_properties_p->number);
-
-  for (enb_id = enb_id_start; (enb_id < enb_id_end) ; enb_id++) {
-    configure_phy(enb_id, enb_properties_p);
-    configure_rrc(enb_id, enb_properties_p);
-  }
-
-  /* Try to register each eNB */
-  eNB_app_register (enb_id_start, enb_id_end, enb_properties_p);
+  configurar_rrc();
+  registrar_en_el_mme();
 
   do {
     // Wait for a message
@@ -357,9 +103,6 @@ void *eNB_app_task(void *args_p)
     result = itti_free (ITTI_MSG_ORIGIN_ID(msg_p), msg_p);
     AssertFatal (result == EXIT_SUCCESS, "Failed to free memory (%d)!\n", result);
   } while (1);
-
-  /* for no gcc warnings */
-  (void)enb_properties_p;
 
   return NULL;
 }

@@ -16,7 +16,7 @@ mkdir -p "$SALIDA"
 SALIDA=$(realpath "$SALIDA")
 docker run --rm "$BASE" tar -C /opt -cf - oai | \
 docker run -i --rm --network none --tmpfs /opt/oai:exec,size=4g --tmpfs /tmp:exec,size=2g \
-  -v "$PWD/enb:/n/enb:ro" -v "$PWD/nb:/n/nb:ro" -v "$SALIDA:/salida" --entrypoint bash "$BASE" -ec '
+  -v "$PWD/enb:/n/enb:ro" -v "$PWD/nb:/n/nb:ro" -v "$PWD/config:/n/config:ro" -v "$SALIDA:/salida" --entrypoint bash "$BASE" -ec '
   tar -C /opt -xf -
   cp -a /n/nb/. /opt/nb/
   cd /n/enb
@@ -31,8 +31,11 @@ docker run -i --rm --network none --tmpfs /opt/oai:exec,size=4g --tmpfs /tmp:exe
     grep -m30 -B2 -A6 "error" /salida/make.log; tail -n 30 /salida/make.log; exit 1; }
   grep -cE "Building C(XX)? object" /salida/make.log | sed "s/^/objetos recompilados: /"
   ./narrowcast_sib1
+  gcc -c /opt/oai/common/utils/nb_ajustes.c -o /tmp/ajustes.o
+  g++ -std=c++20 -O1 -I/opt/oai/common/utils /opt/nb/pruebas/config.cpp /opt/nb/config/nb_config.cpp /tmp/ajustes.o -lconfig -o /tmp/config
+  /tmp/config /n/config/enb.fix21.conf.tmpl
   fallo=0
-  for p in run ajustes exactitud memoria bajada planificador; do
+  for p in run exactitud memoria bajada planificador; do
     [ -f /opt/oai/tests/narrowcast/$p.py ] || continue
     python3 /opt/oai/tests/narrowcast/$p.py > /salida/$p.txt 2>&1 || fallo=1
     grep -v "note:\|^ *[0-9]* |\|^ *|\|In file included\|from /" /salida/$p.txt | tail -n 2

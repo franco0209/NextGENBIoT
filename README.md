@@ -28,9 +28,10 @@ eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu act
 | E2: solo el eNB NB-IoT, con un CMake nuevo | **Hecho**: de 2828 a 1196 archivos; 2784 de 2785 objetos idénticos a la compilación de OAI y DL bit a bit |
 | E6b: subida nueva en C++20 | **Hecho sin radio**: entre 4 y 12 dB menos de señal que el receptor de campo, y combina retransmisiones ([subida](docs/subida.md)). Falta el campo |
 | E6c: seguir tras un RX OVERFLOW | **Hecho sin radio**: antes apagaba el eNB (9 de 23 sesiones); ahora son 50 ms sin subida ([radio](docs/radio.md)). Falta el campo |
-| Retirada de OAI | Integrada en `integracion-e7`. El arranque prescinde de SIB, MBMS y búferes de transporte de LTE. En acceso simulado el RSS bajó de 1008 a 326 MiB ([mediciones](docs/rendimiento.md)). MAC, RRC y S1AP ya son propios; quedan RLC, PDCP, la configuración y la capa de radio. |
+| Retirada de OAI | Integrada en `integracion-e7`. El arranque prescinde de SIB, MBMS y búferes de transporte de LTE. En acceso simulado el RSS bajó de 1008 a 326 MiB ([mediciones](docs/rendimiento.md)). MAC, RRC, S1AP y la lectura del `.conf` ya son propios; quedan RLC, PDCP y la capa de radio. |
 | E8: bajada propia | **Hecho sin radio**, también desde cero: `nb/phy/dl` sustituye a la bajada de OAI (NPSS, NSSS, NRS, NPBCH, NPDCCH, NPDSCH y giro) y a su máquina de estados: decide qué va en cada subtrama según las órdenes del MAC. Idéntica bit a bit a OAI en todas las celdas posibles, salvo cuatro errores de OAI que ya no están: la NSSS de algunas PCI, el SIB1 sin codificar y los envíos con más de 4 repeticiones ([O15 a O18](docs/correcciones.md)), y al oráculo en reposo, acceso, X300 simulado y desbordes. Fuera 3,4 MB de OAI |
 | E8: S1AP propio | **Hecho sin radio**: si el MME se cae, se reinicia o arranca tarde, el eNB vuelve a dar servicio solo, 1 s después; antes había que reiniciarlo, y un Reset o un Error Indication lo tumbaban ([S1AP](docs/s1ap.md)). Falta el campo |
+| E8: configuración propia | **Hecho sin radio**: un `.conf` equivocado detiene el arranque y dice en una línea qué clave corregir; antes algunos errores pasaban sin aviso y otros daban una aserción. Con la configuración de campo el eNB hace lo mismo que antes ([configuración](docs/configuracion.md)) |
 | E5, resto de E6, E7 y E8 | Pendientes de campo o desarrollo. Detalle y comprobaciones en el [plan](docs/plan.md) |
 
 Lo que funcionó, lo que falló y la configuración exacta de campo están en la [referencia](docs/referencia-campo.md). Es la vara con la que se mide cada cambio.
@@ -59,7 +60,7 @@ tools/ue-simulado.sh nextgenbiot/compilacion:22.04 /tmp/ue
 ```
 enb/                       código del eNB (deriva de OAI; OAI Public License V1.0), solo lo que compila el eNB
 nb/                        núcleo propio en C++20, que va sustituyendo a OAI: comun/, phy/dl/ (bajada), phy/ul/
-                           (receptor NPUSCH), rrc/ (conexiones RRC), mac/ (planificador), sim/ (módem simulado y banco de subida) y pruebas/
+                           (receptor NPUSCH), rrc/ (conexiones RRC), mac/ (planificador), s1ap/ (enlace con el MME), config/ (el .conf), sim/ (módem simulado y banco de subida) y pruebas/
 enb/CMakeLists.txt         construcción del eNB (sustituye al CMake de OAI y a build_oai)
 config/enb.fix21.conf.tmpl configuración del eNB usada en campo el 16-12 (de Narrowcast-NB)
 docker/referencia/         construcción de referencia de 8bb4c94 (E1): la vara de medir
@@ -83,8 +84,8 @@ tools/ue-bateria.sh        todos los casos del UE simulado, uno tras otro
 tools/comparar_generado.py compara el código S1AP generado por dos versiones del generador
 tests/                     pruebas de las herramientas (test_herramientas.py) y, con datos al azar, del analizador RLC y del códec RRC (fuzz_*.py)
 docs/plan.md               etapas y cómo se comprueba cada una
-docs/configuracion.md      sección NB_IoT_ajustes del .conf (sustituye las variables OAI_NB_*)
-docs/correcciones.md       correcciones propias (O8 a O44)
+docs/configuracion.md      el .conf: qué lo detiene, qué no hace nada y la sección NB_IoT_ajustes
+docs/correcciones.md       correcciones propias (O8 a O45)
 docs/ue-simulado.md        UE simulado: qué recorre, casos y qué no prueba
 docs/rrc.md                RRC propio: qué hace, qué ya no existe y qué pide a las capas siguientes
 docs/mac.md                MAC propio: cómo se comprobó, qué le falta, y mejoras de subida y de acceso con sus medidas

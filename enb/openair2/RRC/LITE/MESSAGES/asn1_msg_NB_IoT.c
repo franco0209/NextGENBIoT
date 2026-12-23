@@ -72,7 +72,6 @@
 //----------------------------------------
 
 //#include "PHY/defs.h"
-#include "enb_config.h"
 
 # include "intertask_interface.h"
 

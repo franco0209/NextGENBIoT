@@ -10,6 +10,7 @@ FROM ${BASE}
 ARG JOBS=4
 COPY enb /opt/oai-nuevo
 COPY nb /opt/nb
+COPY config/enb.fix21.conf.tmpl /opt/config/
 WORKDIR /opt/oai/cmake_targets/lte_build_oai/build
 RUN rm -f /tmp/reconfigurar && cd /opt/oai-nuevo \
     && find . -type f | sort | while read -r f; do \
@@ -24,8 +25,11 @@ RUN rm -f /tmp/reconfigurar && cd /opt/oai-nuevo \
     && (make -j"${JOBS}" lte-softmodem oai_usrpdevif narrowcast_sib1 > /tmp/make.log 2>&1 || { grep -m30 -B2 -A6 "error" /tmp/make.log; tail -n 30 /tmp/make.log; exit 1; }) \
     && grep -cE "Building C(XX)? object" /tmp/make.log | sed 's/^/objetos recompilados: /' \
     && { grep -E "warning:" /tmp/make.log | grep -E "implicit-function|int-conversion|incompatible-pointer|uninitialized|array-bounds" | sort -u || true; } \
-    && ./narrowcast_sib1 && for p in run ajustes exactitud memoria bajada; do \
+    && ./narrowcast_sib1 && for p in run exactitud memoria bajada; do \
          if [ -f /opt/oai/tests/narrowcast/$p.py ]; then python3 /opt/oai/tests/narrowcast/$p.py; fi; done \
+    && gcc -c /opt/oai/common/utils/nb_ajustes.c -o /tmp/ajustes.o \
+    && g++ -std=c++20 -O1 -I/opt/oai/common/utils /opt/nb/pruebas/config.cpp /opt/nb/config/nb_config.cpp /tmp/ajustes.o -lconfig -o /tmp/config \
+    && /tmp/config /opt/config/enb.fix21.conf.tmpl \
     && mkdir -p /opt/nextgenbiot \
     && objcopy --only-keep-debug lte-softmodem /opt/nextgenbiot/lte-softmodem.debug \
     && strip --strip-debug -o /opt/nextgenbiot/lte-softmodem lte-softmodem \

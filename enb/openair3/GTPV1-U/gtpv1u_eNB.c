@@ -45,6 +45,7 @@
 #include "gtpv1u_eNB_defs.h"
 #include "gtpv1_u_messages_types.h"
 #include "udp_eNB_task.h"
+#include "nb_config.h"
 #include "UTIL/LOG/log.h"
 #include "COMMON/platform_types.h"
 #include "COMMON/platform_constants.h"
@@ -846,10 +847,6 @@ static int gtpv1u_eNB_init(void)
   NwGtpv1uUdpEntityT      udp;
   NwGtpv1uLogMgrEntityT   log;
   NwGtpv1uTimerMgrEntityT tmr;
-  Enb_properties_t       *enb_properties_p  = NULL;
-
-  enb_properties_p = enb_config_get()->properties[0];
-
 
   memset(&gtpv1u_data_g, 0, sizeof(gtpv1u_data_g));
 
@@ -860,9 +857,9 @@ static int gtpv1u_eNB_init(void)
   AssertFatal(gtpv1u_data_g.ue_mapping != NULL, " ERROR Initializing TASK_GTPV1_U task interface: in hashtable_create returned %p\n", gtpv1u_data_g.ue_mapping);
   gtpv1u_data_g.teid_mapping    = hashtable_create (256, NULL, NULL);
   AssertFatal(gtpv1u_data_g.teid_mapping != NULL, " ERROR Initializing TASK_GTPV1_U task interface: in hashtable_create\n");
-  gtpv1u_data_g.enb_ip_address_for_S1u_S12_S4_up         = enb_properties_p->enb_ipv4_address_for_S1U;
+  gtpv1u_data_g.enb_ip_address_for_S1u_S12_S4_up         = nb_config()->ip_s1u;
   gtpv1u_data_g.ip_addr         = NULL;
-  gtpv1u_data_g.enb_port_for_S1u_S12_S4_up = enb_properties_p->enb_port_for_S1U;
+  gtpv1u_data_g.enb_port_for_S1u_S12_S4_up = nb_config()->puerto_s1u;
   //gtpv1u_data_g.udp_data;
   gtpv1u_data_g.seq_num         = 0;
   gtpv1u_data_g.restart_counter = 0;

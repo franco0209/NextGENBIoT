@@ -91,7 +91,6 @@
 #include "UTIL/MATH/oml.h"
 #include "UTIL/LOG/vcd_signal_dumper.h"
 #include "UTIL/OPT/opt.h"
-#include "enb_config.h"
 //#include "PHY/TOOLS/time_meas.h"
 
 

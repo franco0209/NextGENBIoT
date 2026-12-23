@@ -226,7 +226,7 @@ add_custom_command(OUTPUT ${GEN}/messages_xml.h
 if(NOT CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 10)
   message(FATAL_ERROR "nextGeNBIot necesita g++ >= 10: la bajada (nb/phy/dl) y la subida nueva son C++20")
 endif()
-list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/rrc ${OAI}/../nb/mac ${OAI}/../nb/s1ap)
+list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/rrc ${OAI}/../nb/mac ${OAI}/../nb/s1ap ${OAI}/../nb/config)
 # Subida: -ffast-math solo aquí y solo al compilar; al enlazar cambiaría el redondeo de todo el eNB.
 add_library(nb_phy STATIC ${OAI}/../nb/phy/ul/nb_ul.cpp)
 set_target_properties(nb_phy PROPERTIES COMPILE_FLAGS
@@ -245,7 +245,11 @@ set_target_properties(nb_mac PROPERTIES COMPILE_FLAGS
 # Enlace S1 con el MME
 add_library(nb_s1ap STATIC ${OAI}/../nb/s1ap/nb_s1ap.cpp)
 set_target_properties(nb_s1ap PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
-set(NB_NUCLEO_LIBS nb_phy nb_dl nb_rrc nb_mac nb_s1ap stdc++)
+# El .conf
+add_library(nb_config STATIC ${OAI}/../nb/config/nb_config.cpp)
+target_include_directories(nb_config PRIVATE ${OAI}/common/utils)
+set_target_properties(nb_config PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
+set(NB_NUCLEO_LIBS nb_phy nb_dl nb_rrc nb_mac nb_s1ap nb_config stdc++)
 
 # ---------------------------------------------------------------- bibliotecas
 function(nb_biblioteca nombre)
@@ -419,7 +423,7 @@ nb_biblioteca(L2
   ${OAI}/openair2/MAC_NB/config_nb.c
   ${OAI}/openair2/MAC_NB/mac_nb.c
   ${OAI}/openair2/ENB_APP/enb_app.c
-  ${OAI}/openair2/ENB_APP/enb_config.c
+  ${OAI}/openair2/ENB_APP/nb_config_oai.c
 )
 nb_biblioteca(ITTI
   ${OAI}/common/utils/itti/intertask_interface.c

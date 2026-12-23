@@ -33,8 +33,6 @@
 #include "PHY/impl_defs_lte.h"
 //-------------------------------------------------------------------------------------------//
 // Defines to access message fields.
-#define PHY_CONFIGURATION_REQ(mSGpTR)       (mSGpTR)->ittiMsg.phy_configuration_req
-
 #define PHY_DEACTIVATE_REQ(mSGpTR)          (mSGpTR)->ittiMsg.phy_deactivate_req
 
 #define PHY_FIND_CELL_REQ(mSGpTR)           (mSGpTR)->ittiMsg.phy_find_cell_req
@@ -68,18 +66,6 @@ typedef struct CellInfo_s {
 } CellInfo;
 
 //-------------------------------------------------------------------------------------------//
-// eNB: ENB_APP -> PHY messages
-typedef struct PhyConfigurationReq_s {
-  lte_frame_type_t        frame_type[MAX_NUM_CCs];
-  lte_prefix_type_t       prefix_type[MAX_NUM_CCs];
-  uint32_t                downlink_frequency[MAX_NUM_CCs];
-  int32_t                 uplink_frequency_offset[MAX_NUM_CCs];
-  int32_t                 nb_antennas_tx[MAX_NUM_CCs];
-  int32_t                 nb_antennas_rx[MAX_NUM_CCs];
-  int32_t                 tx_gain[MAX_NUM_CCs];
-  int32_t                 rx_gain[MAX_NUM_CCs];
-} PhyConfigurationReq;
-
 // UE: RRC -> PHY messages
 typedef struct PhyDeactivateReq_s {
 } PhyDeactivateReq;

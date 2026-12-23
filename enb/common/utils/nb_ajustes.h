@@ -5,7 +5,7 @@
  * RRC y la radio (docs/plan.md, E4).
  *  - Valores por defecto: los usados en campo el 16-12-2026 con el SIM7000G (compose.fix21.yaml),
  *    en nb_ajustes.c. Ver docs/referencia-campo.md, §3.
- *  - Se pueden cambiar en el .conf, en la sección opcional NB_IoT_ajustes (enb_config.c la lee al arrancar,
+ *  - Se pueden cambiar en el .conf, en la sección opcional NB_IoT_ajustes (nb/config la lee al arrancar,
  *    antes de que empiecen los hilos de PHY y MAC). Las variables de entorno OAI_NB_* ya no se leen.
  *  - Desde E4c, lo que en campo siempre estuvo activo (fix16 y su supervisor) ya no es opcional, y los
  *    experimentos que nunca se usaron (NPDCCH por subtrama, variantes del RAR) se quitaron del código.
@@ -42,7 +42,7 @@ typedef struct {
   int fake_msg3;       /* inyectar el Msg3 y dar por recibido el ACK del Msg4 */
 } nb_ajustes_t;
 
-/* Ajustes vigentes. Solo enb_config.c los modifica, al arrancar. */
+/* Ajustes vigentes. Solo nb_config_arrancar() los modifica, antes de crear los hilos. */
 extern nb_ajustes_t nb_ajustes_vigentes;
 
 static inline const nb_ajustes_t *nb_ajustes(void) { return &nb_ajustes_vigentes; }

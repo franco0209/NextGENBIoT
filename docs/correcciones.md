@@ -430,3 +430,9 @@ El contexto RRC se reaprovecha entre conexiones (RNTI fijo) y en ese camino no s
 **Estado: corregido (22-12-2026).** Base: [Medido] con `tests/fuzz_asn1.py`.
 
 El código que genera asn1c no liberaba el mapa de extensiones si el mensaje se cortaba en él: unos 800 bytes por mensaje. Se corrige con un parche del código generado de RRC (`fix_asn1`). Con él, 4 millones de mensajes al azar no dan accesos fuera de sitio ni fugas. El de S1AP, que solo recibe del MME, no se ha tocado.
+
+## O45 — El SIB2 anunciaba valores distintos de los del `.conf`
+
+**Estado: corregido (23-12-2026)** con el lector propio. Base: [Medido], comparando los dos lectores.
+
+El lector de OAI convertía `bcch_modificationPeriodCoeff_NB` = 32, 64 y 128 en 16, y `npdcch_StartSF_CSS_RA` = 64 en 48 (con 48 no arrancaba). La configuración de campo usa 16 y 16, así que lo que salió al aire no estaba afectado.

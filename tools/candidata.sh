@@ -26,6 +26,7 @@ libre_mb=$(( $(df --output=avail -k / | tail -1) / 1024 ))
 # tanto no mezcle versiones.
 ctx=$(mktemp -d); trap 'rm -rf "$ctx"' EXIT
 cp -a enb nb docker .dockerignore "$ctx"/
+mkdir "$ctx/config" && cp config/enb.fix21.conf.tmpl "$ctx/config/"
 
 if [[ ${DESDE_CERO:-0} == 1 ]]; then
   export HERRAMIENTAS=nextgenbiot/compilacion:22.04

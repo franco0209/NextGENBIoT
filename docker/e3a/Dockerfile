@@ -27,6 +27,7 @@ COPY --from=uhd /opt/uhd /usr/local
 RUN ldconfig
 COPY enb /opt/oai
 COPY nb /opt/nb
+COPY config/enb.fix21.conf.tmpl /opt/config/
 WORKDIR /opt/oai/cmake_targets/lte_build_oai/build
 # gcc 11 usa -fno-common por defecto; el código de OAI define variables globales en cabeceras.
 # Una función sin declarar o un entero usado como puntero son errores: con punteros de 64 bits recortan la dirección
@@ -38,7 +39,7 @@ RUN --mount=type=cache,target=/ccache,id=nextgenbiot-ccache \
          > /tmp/cmake.log 2>&1 || { tail -n 60 /tmp/cmake.log; exit 1; }) \
     && (make -j"${JOBS}" lte-softmodem oai_usrpdevif narrowcast_sib1 > /tmp/make.log 2>&1 || { grep -m30 -E "error" /tmp/make.log; tail -n 40 /tmp/make.log; exit 1; }) \
     && grep -c "warning:" /tmp/make.log | sed 's/^/avisos del compilador: /' \
-    && ./narrowcast_sib1 && python3 /opt/oai/tests/narrowcast/run.py && python3 /opt/oai/tests/narrowcast/ajustes.py \
+    && ./narrowcast_sib1 && python3 /opt/oai/tests/narrowcast/run.py \
     && python3 /opt/oai/tests/narrowcast/exactitud.py \
     && python3 /opt/oai/tests/narrowcast/memoria.py \
     && python3 /opt/oai/tests/narrowcast/bajada.py \
@@ -48,7 +49,10 @@ RUN --mount=type=cache,target=/ccache,id=nextgenbiot-ccache \
     && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Wno-missing-field-initializers -Werror /opt/nb/pruebas/mac.cpp -o /tmp/mac && /tmp/mac \
     && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror /opt/nb/pruebas/rrc.cpp /opt/nb/rrc/nb_rrc.cpp -o /tmp/rrc \
     && ASAN_OPTIONS=detect_leaks=0 /tmp/rrc \
-    && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror /opt/nb/pruebas/s1ap.cpp /opt/nb/s1ap/nb_s1ap.cpp -o /tmp/s1ap && /tmp/s1ap
+    && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror /opt/nb/pruebas/s1ap.cpp /opt/nb/s1ap/nb_s1ap.cpp -o /tmp/s1ap && /tmp/s1ap \
+    && gcc -Wall -Wextra -Werror -c /opt/oai/common/utils/nb_ajustes.c -o /tmp/ajustes.o \
+    && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror -I/opt/oai/common/utils /opt/nb/pruebas/config.cpp /opt/nb/config/nb_config.cpp /tmp/ajustes.o -lconfig -o /tmp/config \
+    && ASAN_OPTIONS=detect_leaks=0 /tmp/config /opt/config/enb.fix21.conf.tmpl
 # Para la imagen final, sin la información de depuración (más de la mitad del binario); queda en lte-softmodem.debug.
 RUN mkdir -p /opt/nextgenbiot \
     && objcopy --only-keep-debug lte-softmodem /opt/nextgenbiot/lte-softmodem.debug \

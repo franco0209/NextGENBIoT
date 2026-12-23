@@ -20,7 +20,7 @@
 #include "MESSAGES/asn1_msg_NB_IoT.h"
 #include "LAYER2/RLC/rlc.h"
 #include "LAYER2/PDCP_v10.1.0/pdcp.h"
-#include "ENB_APP/enb_config.h"
+#include "nb_config.h"
 #include "gtpv1u_eNB_task.h"
 #include "nb_mac.h"
 
@@ -51,19 +51,19 @@ static nas_pdu_t copia(nb_rrc_nas_t nas)
 /* SRB1 y SRB1bis (rlc_rrc.c crea los dos con los mismos valores) con los srb1_parameters del .conf */
 static void abrir_srb(uint16_t rnti)
 {
-  const Enb_properties_t *p = enb_config_get()->properties[INSTANCIA];
+  const nb_config_t *k = nb_config();
   struct SRB_ToAddMod__rlc_Config rlc = {.present = SRB_ToAddMod__rlc_Config_PR_explicitValue};
   rlc.choice.explicitValue.present = RLC_Config_PR_am;
   struct RLC_Config__am *am = &rlc.choice.explicitValue.choice.am;
-  /* O26: sondeo de al menos 500 ms. Con los 80 ms del .conf de campo (valor de LTE) la retransmisión salta antes de que el
-     módem pueda mandar su estado y la conexión muere */
-  am->ul_AM_RLC.t_PollRetransmit = p->srb1_timer_poll_retransmit < T_PollRetransmit_ms500 ? T_PollRetransmit_ms500
-                                                                                        : p->srb1_timer_poll_retransmit;
-  am->ul_AM_RLC.pollPDU = p->srb1_poll_pdu;
-  am->ul_AM_RLC.pollByte = p->srb1_poll_byte;
-  am->ul_AM_RLC.maxRetxThreshold = p->srb1_max_retx_threshold;
-  am->dl_AM_RLC.t_Reordering = p->srb1_timer_reordering;
-  am->dl_AM_RLC.t_StatusProhibit = p->srb1_timer_status_prohibit;
+  /* O26: sondeo de al menos 500 ms. Con los 80 ms de LTE la retransmisión salta antes de que el módem pueda mandar su
+     estado y la conexión muere */
+  am->ul_AM_RLC.t_PollRetransmit = k->srb1.t_poll_retransmit < T_PollRetransmit_ms500 ? T_PollRetransmit_ms500
+                                                                                    : k->srb1.t_poll_retransmit;
+  am->ul_AM_RLC.pollPDU = k->srb1.poll_pdu;
+  am->ul_AM_RLC.pollByte = k->srb1.poll_byte;
+  am->ul_AM_RLC.maxRetxThreshold = k->srb1.max_retx_threshold;
+  am->dl_AM_RLC.t_Reordering = k->srb1.t_reordering;
+  am->dl_AM_RLC.t_StatusProhibit = k->srb1.t_status_prohibit;
 
   SRB_ToAddMod_t srb = {.srb_Identity = 1, .rlc_Config = &rlc};
   SRB_ToAddMod_t *uno[1] = {&srb};
@@ -143,11 +143,11 @@ static void s1_inicial(const nb_rrc_inicial_t *i)
     q->ue_identity.s_tmsi.m_tmsi = i->identidad.m_tmsi;
   }
   if (i->mme.hay) {
-    const Enb_properties_t *p = enb_config_get()->properties[INSTANCIA];
+    const nb_config_t *p = nb_config();
     q->ue_identity.presenceMask |= UE_IDENTITIES_gummei;
     q->ue_identity.gummei.mcc = i->mme.hay_mcc ? i->mme.mcc : p->mcc;
     q->ue_identity.gummei.mnc = i->mme.hay_mnc ? i->mme.mnc : p->mnc;
-    q->ue_identity.gummei.mnc_len = i->mme.hay_mnc ? i->mme.mnc_cifras : p->mnc_digit_length;
+    q->ue_identity.gummei.mnc_len = i->mme.hay_mnc ? i->mme.mnc_cifras : p->mnc_cifras;
     q->ue_identity.gummei.mme_group_id = i->mme.grupo;
     q->ue_identity.gummei.mme_code = i->mme.mmec;
   }

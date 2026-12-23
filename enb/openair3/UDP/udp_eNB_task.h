@@ -1,3 +1,4 @@
+/* Modificado para nextGeNBIot (2026). Retirada de codigo de OAI sin uso en el eNB NB-IoT. */
 /*
  * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -30,7 +31,6 @@
 
 #ifndef UDP_ENB_TASK_H_
 #define UDP_ENB_TASK_H_
-#include "enb_config.h"
 #include "intertask_interface_types.h"
 
 
@@ -90,9 +90,8 @@ int udp_send_to(int sd, uint16_t port, uint32_t address,
 void *udp_eNB_task(void *args_p);
 
 /** \brief init UDP layer.
- *  \param enb_config_p configuration of eNB
  *  @returns always 0
  */
-int udp_enb_init(const Enb_properties_t *enb_config_p);
+int udp_enb_init(void);
 
 #endif /* UDP_ENB_TASK_H_ */

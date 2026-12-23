@@ -71,7 +71,7 @@
 #include "UTIL/MATH/oml.h"
 #include "UTIL/LOG/vcd_signal_dumper.h"
 #include "UTIL/OPT/opt.h"
-#include "enb_config.h"
+#include "nb_config_oai.h"
 //#include "PHY/TOOLS/time_meas.h"
 
 #include "intertask_interface_init.h"
@@ -465,8 +465,6 @@ static void get_options (int argc, char **argv) {
     int CC_id;
 
 
-  const Enb_properties_array_t *enb_properties;
-
     enum long_option_e {
         LONG_OPTION_START = 0x100, /* Start after regular single char options */
         LONG_OPTION_RF_CONFIG_FILE,
@@ -857,175 +855,74 @@ static void get_options (int argc, char **argv) {
 
         NB_eNB_INST = 1;
 
-        /* Read eNB configuration file */
-       // enb_properties = enb_config_init(conf_config_file_name);
+        /* El .conf (docs/configuracion.md): si tiene un error, el programa termina aquí diciendo cuál */
+        nb_config_arrancar(conf_config_file_name);
+        const nb_config_t *conf = nb_config();
 
-        enb_properties = enb_config_init(conf_config_file_name);
+        for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
+            node_function[CC_id] = node_function_NB_IoT[CC_id] = eNodeB_3GPP;
+            node_timing[CC_id] = node_timing_NB_IoT[CC_id] = conf->reloj_de_otro ? synch_to_other : synch_to_ext_device;
+            node_synch_ref[CC_id] = conf->node_synch_ref;
 
-        AssertFatal (NB_eNB_INST <= enb_properties->number,
-                     "Number of eNB is greater than eNB defined in configuration file %s (%d/%d)!",
-                     conf_config_file_name, NB_eNB_INST, enb_properties->number);
+            /* NB-IoT va en FDD: tdd_config y los campos PRACH de LTE conservan los valores que daba el .conf de campo */
+            frame_parms[CC_id]->frame_type = frame_parms_NB_IoT[CC_id]->frame_type = FDD;
+            frame_parms[CC_id]->tdd_config = frame_parms_NB_IoT[CC_id]->tdd_config = 3;
+            frame_parms[CC_id]->tdd_config_S = 0;
+            frame_parms[CC_id]->Ncp = frame_parms_NB_IoT[CC_id]->Ncp = NORMAL;
+            frame_parms[CC_id]->Nid_cell = frame_parms_NB_IoT[CC_id]->Nid_cell = conf->Nid_cell;
+            frame_parms[CC_id]->N_RB_DL = frame_parms_NB_IoT[CC_id]->N_RB_DL = conf->N_RB_DL;
+            frame_parms[CC_id]->N_RB_UL = frame_parms_NB_IoT[CC_id]->N_RB_UL = conf->N_RB_DL;
+            frame_parms[CC_id]->nb_antennas_tx = frame_parms_NB_IoT[CC_id]->nb_antennas_tx = conf->nb_antennas_tx;
+            frame_parms[CC_id]->nb_antennas_rx = frame_parms_NB_IoT[CC_id]->nb_antennas_rx = conf->nb_antennas_rx;
+            frame_parms[CC_id]->nb_antenna_ports_eNB = frame_parms_NB_IoT[CC_id]->nb_antenna_ports_eNB = conf->nb_antenna_ports;
+            frame_parms[CC_id]->prach_config_common.prach_ConfigInfo.prach_ConfigIndex = 0;
+            frame_parms[CC_id]->prach_config_common.prach_ConfigInfo.prach_FreqOffset = 2;
+            frame_parms[CC_id]->mode1_flag = conf->nb_antenna_ports == 1;
+            frame_parms[CC_id]->threequarter_fs = frame_parms_NB_IoT[CC_id]->threequarter_fs = threequarter_fs;
+            frame_parms[CC_id]->nb_antennas_tx_NB_IoT = conf->nb_antennas_tx;
+            frame_parms[CC_id]->control_region_size = 2;
+        }
 
-        /* Update some simulation parameters */
-        for (i=0; i < enb_properties->number; i++) {
-            AssertFatal (MAX_NUM_CCs == enb_properties->properties[i]->nb_cc,
-                         "lte-softmodem compiled with MAX_NUM_CCs=%d, but only %d CCs configured for eNB %d!",
-                         MAX_NUM_CCs, enb_properties->properties[i]->nb_cc, i);
-            eth_params = (eth_params_t*)malloc(enb_properties->properties[i]->nb_rrh_gw * sizeof(eth_params_t));
-            memset(eth_params, 0, enb_properties->properties[i]->nb_rrh_gw * sizeof(eth_params_t));
+        init_all_otg(0);
+        g_otg->seed = 0;
+        init_seeds(g_otg->seed);
+        init_predef_traffic(0, 1);
 
-            for (j=0; j<enb_properties->properties[i]->nb_rrh_gw; j++) {
+        glog_level = conf->nivel[NB_REG_GLOBAL];
+        glog_verbosity = conf->detalle[NB_REG_GLOBAL];
+        hw_log_level = conf->nivel[NB_REG_HW];
+        hw_log_verbosity = conf->detalle[NB_REG_HW];
+        phy_log_level = conf->nivel[NB_REG_PHY];
+        phy_log_verbosity = conf->detalle[NB_REG_PHY];
+        mac_log_level = conf->nivel[NB_REG_MAC];
+        mac_log_verbosity = conf->detalle[NB_REG_MAC];
+        rlc_log_level = conf->nivel[NB_REG_RLC];
+        rlc_log_verbosity = conf->detalle[NB_REG_RLC];
+        pdcp_log_level = conf->nivel[NB_REG_PDCP];
+        pdcp_log_verbosity = conf->detalle[NB_REG_PDCP];
+        rrc_log_level = conf->nivel[NB_REG_RRC];
+        rrc_log_verbosity = conf->detalle[NB_REG_RRC];
+        gtpu_log_level = conf->nivel[NB_REG_GTPU];
+        gtpu_log_verbosity = conf->detalle[NB_REG_GTPU];
+        udp_log_level = conf->nivel[NB_REG_UDP];
+        udp_log_verbosity = conf->detalle[NB_REG_UDP];
+        osa_log_level = conf->nivel[NB_REG_OSA];
+        osa_log_verbosity = conf->detalle[NB_REG_OSA];
 
-                if (enb_properties->properties[i]->rrh_gw_config[j].active == 1 ) {
-                    local_remote_radio = BBU_REMOTE_RADIO_HEAD;
-                    (eth_params+j)->local_if_name             = enb_properties->properties[i]->rrh_gw_config[j].rrh_gw_if_name;
-                    (eth_params+j)->my_addr                   = enb_properties->properties[i]->rrh_gw_config[j].local_address;
-                    (eth_params+j)->my_port                   = enb_properties->properties[i]->rrh_gw_config[j].local_port;
-                    (eth_params+j)->remote_addr               = enb_properties->properties[i]->rrh_gw_config[j].remote_address;
-                    (eth_params+j)->remote_port               = enb_properties->properties[i]->rrh_gw_config[j].remote_port;
-
-                    if (enb_properties->properties[i]->rrh_gw_config[j].raw == 1) {
-                        (eth_params+j)->transp_preference       = ETH_RAW_MODE;
-                    } else if (enb_properties->properties[i]->rrh_gw_config[j].rawif4p5 == 1) {
-                        (eth_params+j)->transp_preference       = ETH_RAW_IF4p5_MODE;
-                    } else if (enb_properties->properties[i]->rrh_gw_config[j].udpif4p5 == 1) {
-                        (eth_params+j)->transp_preference       = ETH_UDP_IF4p5_MODE;
-                    } else if (enb_properties->properties[i]->rrh_gw_config[j].rawif5_mobipass == 1) {
-                        (eth_params+j)->transp_preference       = ETH_RAW_IF5_MOBIPASS;
-                    } else {
-                        (eth_params+j)->transp_preference       = ETH_UDP_MODE;
-                    }
-
-                    (eth_params+j)->iq_txshift                = enb_properties->properties[i]->rrh_gw_config[j].iq_txshift;
-                    (eth_params+j)->tx_sample_advance         = enb_properties->properties[i]->rrh_gw_config[j].tx_sample_advance;
-                    (eth_params+j)->tx_scheduling_advance     = enb_properties->properties[i]->rrh_gw_config[j].tx_scheduling_advance;
-                    if (enb_properties->properties[i]->rrh_gw_config[j].exmimo == 1) {
-                        (eth_params+j)->rf_preference          = EXMIMO_DEV;
-                    } else if (enb_properties->properties[i]->rrh_gw_config[j].usrp_b200 == 1) {
-                        (eth_params+j)->rf_preference          = USRP_B200_DEV;
-                    } else if (enb_properties->properties[i]->rrh_gw_config[j].usrp_x300 == 1) {
-                        (eth_params+j)->rf_preference          = USRP_X300_DEV;
-                    } else if (enb_properties->properties[i]->rrh_gw_config[j].bladerf == 1) {
-                        (eth_params+j)->rf_preference          = BLADERF_DEV;
-                    } else if (enb_properties->properties[i]->rrh_gw_config[j].lmssdr == 1) {
-                        //(eth_params+j)->rf_preference          = LMSSDR_DEV;
-                    } else {
-                        (eth_params+j)->rf_preference          = 0;
-                    }
-                    (eth_params+j)->if_compress               = enb_properties->properties[i]->rrh_gw_config[j].if_compress;
-                } else {
-                    local_remote_radio = BBU_LOCAL_RADIO_HEAD;
-                }
-
+        for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
+            for (k = 0 ; k < 4; k++) {
+                downlink_frequency[CC_id][k] = conf->downlink_frequency;
+                uplink_frequency_offset[CC_id][k] = conf->uplink_frequency_offset;
+                rx_gain[CC_id][k] = (double)conf->rx_gain;
+                tx_gain[CC_id][k] = (double)conf->tx_gain;
             }
 
-            for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
-
-
-                node_function[CC_id]  = enb_properties->properties[i]->cc_node_function[CC_id];
-                node_timing[CC_id]    = enb_properties->properties[i]->cc_node_timing[CC_id];
-
-                node_function_NB_IoT[CC_id]  = enb_properties->properties[i]->cc_node_function[CC_id];
-                node_timing_NB_IoT[CC_id]    = enb_properties->properties[i]->cc_node_timing[CC_id];
-
-                node_synch_ref[CC_id] = enb_properties->properties[i]->cc_node_synch_ref[CC_id];
-
-                frame_parms[CC_id]->frame_type =       enb_properties->properties[i]->frame_type[CC_id];
-                frame_parms[CC_id]->tdd_config =       enb_properties->properties[i]->tdd_config[CC_id];
-                frame_parms[CC_id]->tdd_config_S =     enb_properties->properties[i]->tdd_config_s[CC_id];
-                frame_parms[CC_id]->Ncp =              enb_properties->properties[i]->prefix_type[CC_id];
-
-                frame_parms_NB_IoT[CC_id]->frame_type =       enb_properties->properties[i]->frame_type[CC_id];
-                frame_parms_NB_IoT[CC_id]->tdd_config =       enb_properties->properties[i]->tdd_config[CC_id];
-                frame_parms_NB_IoT[CC_id]->Ncp =              enb_properties->properties[i]->prefix_type[CC_id];
-
-                //for (j=0; j < enb_properties->properties[i]->nb_cc; j++ ){
-                frame_parms[CC_id]->Nid_cell            =  enb_properties->properties[i]->Nid_cell[CC_id];
-                frame_parms[CC_id]->N_RB_DL             =  enb_properties->properties[i]->N_RB_DL[CC_id];
-                frame_parms[CC_id]->N_RB_UL             =  enb_properties->properties[i]->N_RB_DL[CC_id];
-                frame_parms[CC_id]->nb_antennas_tx      =  enb_properties->properties[i]->nb_antennas_tx[CC_id];
-                frame_parms[CC_id]->nb_antenna_ports_eNB  =  enb_properties->properties[i]->nb_antenna_ports[CC_id];
-                frame_parms[CC_id]->nb_antennas_rx      =  enb_properties->properties[i]->nb_antennas_rx[CC_id];
-
-                frame_parms_NB_IoT[CC_id]->Nid_cell            =  enb_properties->properties[i]->Nid_cell[CC_id]; // in case different CellID this value can be modified
-                frame_parms_NB_IoT[CC_id]->N_RB_DL             =  enb_properties->properties[i]->N_RB_DL[CC_id];
-                frame_parms_NB_IoT[CC_id]->N_RB_UL             =  enb_properties->properties[i]->N_RB_DL[CC_id];
-                frame_parms_NB_IoT[CC_id]->nb_antennas_tx      =  enb_properties->properties[i]->nb_antennas_tx[CC_id];
-                frame_parms_NB_IoT[CC_id]->nb_antenna_ports_eNB  =  enb_properties->properties[i]->nb_antenna_ports[CC_id];
-                frame_parms_NB_IoT[CC_id]->nb_antennas_rx      =  enb_properties->properties[i]->nb_antennas_rx[CC_id];
-
-
-                frame_parms[CC_id]->prach_config_common.prach_ConfigInfo.prach_ConfigIndex = enb_properties->properties[i]->prach_config_index[CC_id];
-                frame_parms[CC_id]->prach_config_common.prach_ConfigInfo.prach_FreqOffset  = enb_properties->properties[i]->prach_freq_offset[CC_id];
-
-                frame_parms[CC_id]->mode1_flag         = (frame_parms[CC_id]->nb_antenna_ports_eNB == 1) ? 1 : 0;
-                frame_parms[CC_id]->threequarter_fs    = threequarter_fs;
-
-                frame_parms_NB_IoT[CC_id]->threequarter_fs    = threequarter_fs;
-
-frame_parms[CC_id]->nb_antennas_tx_NB_IoT      =  enb_properties->properties[i]->nb_antennas_tx[CC_id];
-                frame_parms[CC_id]->control_region_size        =  2;
-                //} // j
-            }
-
-
-            init_all_otg(0);
-            g_otg->seed = 0;
-            init_seeds(g_otg->seed);
-
-            for (k=0; k<enb_properties->properties[i]->num_otg_elements; k++) {
-                j=enb_properties->properties[i]->otg_ue_id[k]; // ue_id
-                g_otg->application_idx[i][j] = 1;
-                //g_otg->packet_gen_type=SUBSTRACT_STRING;
-                g_otg->background[i][j][0] =enb_properties->properties[i]->otg_bg_traffic[k];
-                g_otg->application_type[i][j][0] =enb_properties->properties[i]->otg_app_type[k];// BCBR; //MCBR, BCBR
-
-                printf("[OTG] configuring traffic type %d for  eNB %d UE %d (Background traffic is %s)\n",
-                       g_otg->application_type[i][j][0], i, j,(g_otg->background[i][j][0]==1)?"Enabled":"Disabled");
-            }
-
-            init_predef_traffic(enb_properties->properties[i]->num_otg_elements, 1);
-
-
-            glog_level                     = enb_properties->properties[i]->glog_level;
-            glog_verbosity                 = enb_properties->properties[i]->glog_verbosity;
-            hw_log_level                   = enb_properties->properties[i]->hw_log_level;
-            hw_log_verbosity               = enb_properties->properties[i]->hw_log_verbosity ;
-            phy_log_level                  = enb_properties->properties[i]->phy_log_level;
-            phy_log_verbosity              = enb_properties->properties[i]->phy_log_verbosity;
-            mac_log_level                  = enb_properties->properties[i]->mac_log_level;
-            mac_log_verbosity              = enb_properties->properties[i]->mac_log_verbosity;
-            rlc_log_level                  = enb_properties->properties[i]->rlc_log_level;
-            rlc_log_verbosity              = enb_properties->properties[i]->rlc_log_verbosity;
-            pdcp_log_level                 = enb_properties->properties[i]->pdcp_log_level;
-            pdcp_log_verbosity             = enb_properties->properties[i]->pdcp_log_verbosity;
-            rrc_log_level                  = enb_properties->properties[i]->rrc_log_level;
-            rrc_log_verbosity              = enb_properties->properties[i]->rrc_log_verbosity;
-            gtpu_log_level                 = enb_properties->properties[i]->gtpu_log_level;
-            gtpu_log_verbosity             = enb_properties->properties[i]->gtpu_log_verbosity;
-            udp_log_level                  = enb_properties->properties[i]->udp_log_level;
-            udp_log_verbosity              = enb_properties->properties[i]->udp_log_verbosity;
-            osa_log_level                  = enb_properties->properties[i]->osa_log_level;
-            osa_log_verbosity              = enb_properties->properties[i]->osa_log_verbosity;
-
-            // adjust the log
-            for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
-                for (k = 0 ; k < 4; k++) {
-                    downlink_frequency[CC_id][k]      =       enb_properties->properties[i]->downlink_frequency[CC_id];
-                    uplink_frequency_offset[CC_id][k] =  enb_properties->properties[i]->uplink_frequency_offset[CC_id];
-                    rx_gain[CC_id][k]                 =  (double)enb_properties->properties[i]->rx_gain[CC_id];
-                    tx_gain[CC_id][k]                 =  (double)enb_properties->properties[i]->tx_gain[CC_id];
-                }
-
-                printf("Downlink frequency/ uplink offset of CC_id %d set to %ju/%d\n", CC_id,
-                       enb_properties->properties[i]->downlink_frequency[CC_id],
-                       enb_properties->properties[i]->uplink_frequency_offset[CC_id]);
-
-            } // CC_id
-        }// i
+            printf("Downlink frequency/ uplink offset of CC_id %d set to %u/%d\n", CC_id, conf->downlink_frequency,
+                   conf->uplink_frequency_offset);
+        }
 
         //this is needed for phy-test option
-        transmission_mode = enb_properties->properties[0]->ue_TransmissionMode[0]+1;
+        transmission_mode = 1;
 
     } 
 }
