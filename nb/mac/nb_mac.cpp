@@ -8,7 +8,12 @@ constexpr std::int64_t VUELTA = 1024 * 1024 * 10;       // subtramas en las 1024
 
 std::unique_ptr<nb::mac::Mac> mac;                      // una celda
 std::int64_t ahora = -1;
-std::atomic<bool> datos, libera;
+std::atomic<std::uint64_t> datos, libera;                // un bit por RNTI: los ponen otros hilos
+
+std::uint64_t bit(std::uint16_t rnti) {
+  const int i = rnti - nb::mac::RNTI0;
+  return i < 0 || i >= nb::mac::MAX_RNTI ? 0 : std::uint64_t(1) << i;
+}
 }  // namespace
 
 #define EXPORTA extern "C" __attribute__((visibility("default")))
@@ -26,11 +31,10 @@ EXPORTA void nb_mac_preambulo(int indice, int ce, int sfn, int avance) { mac->pr
 EXPORTA void nb_mac_acceso_en_curso(void) { mac->acceso_en_curso(); }
 EXPORTA void nb_mac_ack(uint16_t rnti, int ack) { mac->ack(rnti, ack); }
 EXPORTA void nb_mac_bloque(uint16_t rnti, const uint8_t *b, int n) { mac->bloque(rnti, {b, std::size_t(n < 0 ? 0 : n)}); }
-EXPORTA const nb_mac_orden_t *nb_mac_cerrar(void) { return &mac->cerrar(datos.exchange(false), libera.exchange(false)); }
-EXPORTA void nb_mac_hay_datos(void) { datos = true; }
-EXPORTA void nb_mac_liberar(void) { libera = true; }
+EXPORTA const nb_mac_orden_t *nb_mac_cerrar(void) { return &mac->cerrar(datos.exchange(0), libera.exchange(0)); }
+EXPORTA void nb_mac_hay_datos(uint16_t rnti) { datos |= bit(rnti); }
+EXPORTA void nb_mac_liberar(uint16_t rnti) { libera |= bit(rnti); }
 EXPORTA int nb_mac_toca_comun(void) { return mac->toca_comun(); }
 EXPORTA int nb_mac_espera_msg3(void) { return mac->espera_msg3(); }
 
-EXPORTA void nb_mac_subida_medida(float snr_db, int recibido) { if (mac) mac->senal.medida(snr_db, recibido); }
-EXPORTA void nb_mac_subida_olvidar(void) { if (mac) mac->senal.olvidar(); }
+EXPORTA void nb_mac_subida_medida(uint16_t rnti, float snr_db, int recibido) { if (mac) mac->medida(rnti, snr_db, recibido); }

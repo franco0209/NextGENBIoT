@@ -180,7 +180,7 @@ void mac_nb_configurar(int cc, const rrc_eNB_carrier_data_NB_IoT_t *p)
     .nprach_periodo = nbiot_nprach_period_ms,
     .nprach_ocupa = nbiot_nprach_start_ms + 12,                               /* dos repeticiones de 5,6 ms */
     .msg3_mcs = nb_ajustes()->msg3_mcs,
-    .un_receptor = en_nprach, .tono_apartado = en_nprach ? nb_tono_fuera_nprach() : -1,
+    .tono_apartado = en_nprach ? nb_tono_fuera_nprach() : -1,
     .ul_adaptativa = nb_ajustes()->ul_adaptativa,
   };
   for (int i = 0; i < 3; i++)

@@ -7,14 +7,14 @@
 #   DESDE_CERO=1 tools/candidata.sh NOMBRE
 #     definitivo: construye docker/e3a entero y prueba la imagen liviana (nextgenbiot/enb:22.04) tal cual.
 # Variables: BASE=imagen de compilación de partida · REF=prefijo de la captura aceptada en reposo (oraculo/dl/o8-22:
-# 22.04 con O8, idéntica a 16.04 con O8) · REF_ACCESO=la de acceso (oraculo/dl/o24: desde O24 las concesiones de subida
-# de más de 1000 bits van con otro MCS; lo demás de la bajada es igual que en o8-22). Las capturas no se versionan: si
+# 22.04 con O8, idéntica a 16.04 con O8) · REF_ACCESO=la de acceso (oraculo/dl/m1; antes o24: desde O24 las concesiones de subida
+# de más de 1000 bits van con otro MCS. m1: el MAC propio deja de preguntar a un módem que no contesta, y hasta ahí es igual que o24). Las capturas no se versionan: si
 # faltan, se graban con una imagen de confianza:
 #   SIN_RITMO=1 tools/e1-oraculo-dl.sh IMAGEN oraculo/dl/o8-22-reposo 14 reposo   (y o24-acceso ... acceso)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NOMBRE=${1:?nombre de la candidata}; SEG=${2:-14}
-BASE=${BASE:-nextgenbiot/compilacion:22.04}; REF=${REF:-oraculo/dl/o8-22}; REF_ACCESO=${REF_ACCESO:-oraculo/dl/o24}
+BASE=${BASE:-nextgenbiot/compilacion:22.04}; REF=${REF:-oraculo/dl/o8-22}; REF_ACCESO=${REF_ACCESO:-oraculo/dl/m1}
 DESDE=$((7680000 * 5))   # ignora los primeros 5 s de señal (arranque)
 for r in "$REF-reposo" "$REF_ACCESO-acceso"; do
   [[ -s $r/huellas.txt ]] || { echo "Falta la captura de referencia $r (ver la cabecera)" >&2; exit 1; }

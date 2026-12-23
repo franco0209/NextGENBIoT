@@ -11,7 +11,7 @@
 | `enb/openair2/MAC_NB/mac_nb.c` | Traduce a nFAPI y llama a RLC, PDCP y RRC |
 | `enb/openair2/MAC_NB/config_nb.c` | Lo que el SIB2 anuncia, para la capa física y el planificador |
 
-**Toma las mismas decisiones que el de OAI, así que por sí solo no cambia ningún tiempo ni ningún kbit/s.** Sirve para lo que el otro no podía: el estado va por módem y por acceso, no en variables globales. Las mejoras de abajo se hicieron sobre el viejo y siguen igual en el nuevo.
+**Con un módem toma las mismas decisiones que el de OAI, así que por sí solo no cambia ningún tiempo ni ningún kbit/s.** Lo que gana es atender a [varios a la vez](#varios-módems-a-la-vez), que el otro no podía. Las mejoras de abajo se hicieron sobre el viejo y siguen igual en el nuevo.
 
 ## Cómo se comprobó
 
@@ -37,6 +37,30 @@ Se copiaron primero para que la comparación fuera exacta, y se quitaron despué
 - De paso: los datos del RACH que el SIB2 guarda por puntero apuntaban a una variable local de una función ya terminada. No afectaba a lo emitido.
 
 El UE simulado da lo mismo que antes: 144 de 144 casos, con los mismos mensajes.
+
+## Varios módems a la vez
+
+Hecho el 22-12-2026. **Con dos módems, el MAC de OAI completa el intercambio de uno solo; ahora lo completan todos**, probado hasta 8 en el UE simulado y hasta 20 en el banco del planificador.
+
+| Banco del planificador: todos aparecen a la vez | Configuración de campo | Con las mejoras |
+|---|---|---|
+| 2 módems conectados en | 0,5 s | 0,2 s |
+| 8 | 1,6 s | 0,6 s |
+| 20, hasta 4 por NPRACH | 3,6 s | 1,7 s |
+
+La celda no da más kbit/s por tener más módems: el receptor atiende una subida cada vez y se reparten la misma capacidad por turnos.
+
+- **Cada módem con su RNTI**, desde `0x0101`: hasta 64 en el MAC y 32 conexiones en el RRC.
+- **La capa física avisa de todos los preámbulos de la ocasión**, no solo del más fuerte, hasta 4. En la prueba, 1800 de 1800 detectados y ninguno inventado, con hasta 3 dB entre ellos. Uno más de 6 dB por debajo de otro se descarta, igual que antes: vuelve a intentarlo.
+- **Un solo RAR para los de la misma ocasión.** Comparten RA-RNTI, y el módem que recibe una orden deja de mirar las siguientes. Detrás de un RAR caben 3 Msg3; un cuarto espera al siguiente espacio común y, con la configuración de campo, puede tener que repetir el preámbulo.
+- **El que está entrando tiene prioridad** sobre los datos de los ya conectados: su plazo es corto. Sin esto, 20 módems tardaban 23 s en entrar en vez de 6 (con un preámbulo por NPRACH).
+- **El módem que desaparece deja libre su sitio.** Tras 12 turnos perdidos se le pregunta cada 5 s; a los 30 s sin oírlo se pide al MME que lo libere (`radio-connection-with-ue-lost`). Un corte de señal más corto no tira la conexión.
+- **El que está callado pero sigue ahí no se libera.** Pasados los primeros 200 turnos se le pregunta una vez por minuto. No hay liberación por inactividad a propósito: sin aviso (paging), que el eNB no hace, no se le podría mandar nada.
+
+Fallos que aparecieron por el camino:
+
+- **El retardo de la bajada se contaba mal** cuando había que esperar: en subtramas seguidas, no en subtramas NB-IoT (TS 36.213 16.4.1). Con un módem casi siempre era cero. Tampoco se manda ya nada con un SIB2 entre la orden y los datos, porque no está claro si el módem lo cuenta. Coste: algún reenvío del Msg4 sale 256 ms después.
+- **Con el RLC rendido, el MAC se atascaba** pidiéndole unos datos que ya no daba, y no volvía a preguntar al módem.
 
 # Punto de partida
 
@@ -142,4 +166,4 @@ Es el mejor caso: en campo, lo que aporte `ul_adaptativa` depende de la señal.
 1. ~~Núcleo propio y sustitución con las mismas decisiones.~~ Hecho.
 2. ~~Corregir los dos [fallos heredados](#fallos-heredados-corregidos).~~ Hecho.
 3. Una mejora por commit, con su antes y después: repeticiones de bajada configurables.
-4. Varios módems: RNTI propio, inactividad que libere la conexión (hoy un módem que desaparece dejaría su sitio ocupado en el RRC), RLC por RNTI y dos módems en el UE simulado. El receptor de subida es único: al principio, una subida a la vez.
+4. ~~Varios módems.~~ Hecho, con una subida a la vez. Para sumar kbit/s haría falta que el receptor atendiera varios tonos a la vez.

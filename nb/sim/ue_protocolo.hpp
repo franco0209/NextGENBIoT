@@ -57,6 +57,7 @@ struct opciones_ue {
   int causa = -1;                    // establishmentCause-r13 del Msg3 (0..7); -1: mo-Signalling
   int stmsi = 0;                     // identidad del Msg3: 0, aleatoria; 1, S-TMSI en los accesos pares; 2, en los impares
   int gummei = 0;                    // registeredMME en el Msg5: 1, con PLMN; 2, sin él
+  bool desaparece = false;           // se queda sin batería al recibir el NAS de bajada: ni oye ni transmite
   bool ndi_rar0 = false;             // otra lectura de TS 36.321 5.4.2.1: el Msg3 con la concesión del RAR cuenta como NDI 0
 };
 
@@ -73,12 +74,20 @@ class ue {
   // Una subtrama (abs = número absoluto, contado desde la primera que leyó el eNB) de lo que transmite el eNB
   void bajada(long abs, const int16_t *iq) {
     abs_ = abs;
+    if (apagado_) return;
     if (!sincronizado_ && abs % 10 == 5) sincronizar(abs, iq);
     const auto dcis = rx_.subtrama(abs, iq, [this](uint16_t r) { return rmax(r); });
     for (const auto &d : dcis) dci(d);
     if (const auto b = rx_.npdsch()) bloque(*b);
     if (fase_ == fase::inicio && sincronizado_) preambulo(abs);
     plazos(abs);
+    if (o_.desaparece && std::ranges::find(hitos_, "NAS_BAJADA") != hitos_.end()) {
+      hito("APAGADO");
+      apagado_ = true;
+      tramos_.clear();
+      fase_ = fase::fin;
+      fin_en_ = abs + 45000;             // lo que tarda el eNB en darlo por perdido, y algo más
+    }
   }
 
   // Suma a iq (n muestras I/Q desde la muestra absoluta desde) lo que transmite el UE
@@ -985,7 +994,7 @@ class ue {
   int acceso_ = 1;
   fase fase_ = fase::inicio;
   long abs_ = 0, fin_en_ = 0, fin_preambulo_ = 0, plazo_ = 0;
-  bool sincronizado_ = false, nack_dado_ = false, debe_estado_ = false;
+  bool apagado_ = false, sincronizado_ = false, nack_dado_ = false, debe_estado_ = false;
   int errores_ = 0, intentos_ = 0;
   uint16_t ra_rnti_ = 0, tc_rnti_ = 0;
   dl_pendiente dl_;

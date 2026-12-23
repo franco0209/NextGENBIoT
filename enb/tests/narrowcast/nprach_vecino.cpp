@@ -59,10 +59,11 @@ int main(int argc, char **argv) {
           const double g = std::min(1.0, 32000 / pico);
           std::vector<int16_t> iq(20 * SF);
           for (int i = 0; i < 10 * SF; i++) { iq[2 * i] = int16_t(std::lrint(g * x[i].real())); iq[2 * i + 1] = int16_t(std::lrint(g * x[i].imag())); }
-          double e[4][48], mejor, mediana;
+          double e[4][48], mediana;
           nprach_diezmar(iq.data(), 10 * SF, SF, yr, yi);
           nprach_energias(yr, yi, e);
-          const int r = nprach_decidir(e, 0, 12, &mejor, &mediana);
+          int lista[NPRACH_MAX]; double suma[NPRACH_MAX];
+          const int n = nprach_decidir(e, 0, 12, lista, suma, &mediana), r = n ? lista[0] : -1;
           if (con) mal += r != n0; else inventados += r >= 0;
         }
       }

@@ -31,6 +31,7 @@ static const nb_rrc_salida_t salida = {
   .s1_contexto_hecho = [](uint32_t i, const nb_rrc_portador_t *p, int n) {
       std::string x = "contexto(" + s(i); for (int k = 0; k < n; k++) x += "," + s(p[k].id) + ":" + s(p[k].teid); pon(x + ")"); },
   .s1_liberado = [](uint32_t i) { pon("liberado(" + s(i) + ")"); },
+  .s1_perdido = [](uint32_t i) { pon("perdido(" + s(i) + ")"); },
   .crear_tuneles = [](uint16_t r, nb_rrc_portador_t *p, int n) { for (int k = 0; k < n; k++) p[k].teid = teid++; pon("crea(" + s(r) + "," + s(n) + ")"); return n; },
   .borrar_tuneles = [](uint16_t r, const uint8_t *ids, int n) { std::string x = "borra(" + s(r); for (int k = 0; k < n; k++) x += "," + s(ids[k]); pon(x + ")"); },
   .aviso = [](uint16_t, const char *x, int) { avisos.push_back(x); },
@@ -123,6 +124,17 @@ int main() {
   msg3(10, tmsi(1)); sube(10, NB_RRC_UL_SETUP_COMPLETE, "a"); nb_rrc_contexto_inicial(1, 60, p, 1); hecho.clear();
   msg3(20, tmsi(1));                                     ES("borra(10,5) srb(20)");
   CIERTO(!nb_rrc_conectado(10));
+
+  // El módem desaparece: se pide la liberación al MME, y su orden la cierra. Si el MME aún no la conoce, se cierra sin más
+  nuevo();
+  CIERTO(nb_rrc_perdido(10) == -1);                      ES("");
+  msg3(10, azar(5));                                     ES("srb(10)");
+  nb_rrc_perdido(10);                                    ES("libera(10,2)");
+  msg3(10, azar(5)); sube(10, NB_RRC_UL_SETUP_COMPLETE, "a"); nb_rrc_bajada_nas(1, 70, nas("b")); hecho.clear();
+  nb_rrc_perdido(10);                                    ES("perdido(70)");
+  CIERTO(nb_rrc_conectado(10));
+  nb_rrc_liberar(70);                                    CIERTO(hecho.ends_with("liberado(70)") && !nb_rrc_conectado(10)); hecho.clear();
+  nuevo(); msg3(10, tmsi(1)); sube(10, NB_RRC_UL_SETUP_COMPLETE, "a"); msg3(20, tmsi(1)); hecho.clear();
 
   // eNB-UE-S1AP-ID 0: vale como cualquier otro
   sube(20, NB_RRC_UL_SETUP_COMPLETE, "z"); hecho.clear();

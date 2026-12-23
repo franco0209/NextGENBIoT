@@ -259,17 +259,19 @@ void prach_procedures_NB_IoT(PHY_VARS_eNB *eNB) {
       detection = rx_nprach_NB_IoT(eNB,frame,subframe,rnti,preamble_index,timing_advance_preamble);
   }
  
- if(detection == 1)    ////////////////////////// to be moved to handle_rach_NB_IoT
+ if(detection > 0)    ////////////////////////// to be moved to handle_rach_NB_IoT
   {
       
 
       pthread_mutex_lock(&eNB->UL_INFO_mutex);
                                                                                  //////////////////////////////////////////////////////////       
-      eNB->UL_INFO.nrach_ind.number_of_initial_scs_detected  = 1;            //!!!!!!!!!!!!!   // should be set to zero in every call of UL_indication !!!!!!!!!!!!!!!!!!!!!!!
-      eNB->UL_INFO.nrach_ind.nrach_pdu_list[0].nrach_indication_rel13.rnti             = rnti[0];
-      eNB->UL_INFO.nrach_ind.nrach_pdu_list[0].nrach_indication_rel13.initial_sc       = preamble_index[0];
-      eNB->UL_INFO.nrach_ind.nrach_pdu_list[0].nrach_indication_rel13.timing_advance   = timing_advance_preamble[0];
-      eNB->UL_INFO.nrach_ind.nrach_pdu_list[0].nrach_indication_rel13.nrach_ce_level   = 0; /* Narrowcast-NB: SIB2 has no RSRP thresholds, UEs use CE level 0 */
+      eNB->UL_INFO.nrach_ind.number_of_initial_scs_detected  = detection;    // UL_indication la pone a cero
+      for (uint32_t i = 0; i < detection; i++) {
+      eNB->UL_INFO.nrach_ind.nrach_pdu_list[i].nrach_indication_rel13.rnti             = rnti[i];
+      eNB->UL_INFO.nrach_ind.nrach_pdu_list[i].nrach_indication_rel13.initial_sc       = preamble_index[i];
+      eNB->UL_INFO.nrach_ind.nrach_pdu_list[i].nrach_indication_rel13.timing_advance   = timing_advance_preamble[i];
+      eNB->UL_INFO.nrach_ind.nrach_pdu_list[i].nrach_indication_rel13.nrach_ce_level   = 0; /* Narrowcast-NB: SIB2 has no RSRP thresholds, UEs use CE level 0 */
+      }
 
       eNB->UL_INFO.frame = frame;
       eNB->UL_INFO.subframe = subframe;

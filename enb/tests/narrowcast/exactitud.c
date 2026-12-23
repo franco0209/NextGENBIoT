@@ -42,14 +42,11 @@ static int cursor;
 static double ruido_gauss(void) { cursor = (cursor + 1) & (RESERVA - 1); return reserva[cursor]; }
 static int16_t sat(double x) { return (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : lrint(x)); }
 
-/* Ruido gaussiano y, si n0 >= 0, un preámbulo de formato 0 (4 grupos, CP 2048/4, símbolos de 2048 muestras a 7,68 MHz) */
-static void generar(int tti, double ruido, double amplitud, int n0, int sc_offset, int inicio, double cfo, int retardo)
+/* Suma un preámbulo de formato 0 (4 grupos, CP 2048/4, símbolos de 2048 muestras a 7,68 MHz) */
+static void preambulo(int tti, double amplitud, int n0, int sc_offset, int inicio, double cfo, int retardo)
 {
   int16_t *iq = (int16_t *)trama;
   int i, g;
-  cursor = azar() & (RESERVA - 1);
-  for (i = 0; i < 20 * tti; i++) iq[i] = sat(ruido * ruido_gauss());
-  if (n0 < 0) return;
   const int base = (n0 / 12) * 12, a0 = n0 % 12, a1 = a0 ^ 1, a2 = a1 < 6 ? a1 + 6 : a1 - 6, a3 = a2 ^ 1;
   const int salto[4] = { a0, a1, a2, a3 };
   const double fase = 2 * M_PI * uniforme();
@@ -63,6 +60,15 @@ static void generar(int tti, double ruido, double amplitud, int n0, int sc_offse
       iq[2 * n + 1] = sat(iq[2 * n + 1] + amplitud * sin(ph));
     }
   }
+}
+
+/* Ruido gaussiano y, si n0 >= 0, un preámbulo */
+static void generar(int tti, double ruido, double amplitud, int n0, int sc_offset, int inicio, double cfo, int retardo)
+{
+  int16_t *iq = (int16_t *)trama;
+  cursor = azar() & (RESERVA - 1);
+  for (int i = 0; i < 20 * tti; i++) iq[i] = sat(ruido * ruido_gauss());
+  if (n0 >= 0) preambulo(tti, amplitud, n0, sc_offset, inicio, cfo, retardo);
 }
 
 static double ahora(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e6 + t.tv_nsec / 1e3; }
@@ -95,6 +101,39 @@ static void probar_tasas(void)
   puts("NPRACH a 1,92 y 7,68 MS/s: por tasa 240 aciertos y 0 falsas alarmas en 240 ventanas de ruido");
 }
 
+/* Varios módems en la misma ventana, con preámbulos, niveles (hasta 3 dB entre ellos), desvíos y retardos distintos: ni uno
+ * de más, y casi todos los que hay */
+static void probar_varios(void)
+{
+  int32_t *antena[1] = { trama }, **celda[1] = { antena };
+  PHY_VARS_eNB eNB = { { 7680 }, { celda } };
+  int hay = 0, vistos = 0, inventados = 0;
+  nbiot_nprach_period_ms = 40;
+  nbiot_nprach_num_sc = 12;
+  nbiot_nprach_sc_offset = 0;
+  for (int caso = 0; caso < 600; caso++) {
+    const int ini = caso % 10, fin = ini + 5, n = 2 + caso % 3;
+    uint16_t r[4] = {0}, p[4] = {0}, a[4] = {0};
+    int puestos = 0;
+    nbiot_nprach_start_ms = ini;
+    generar(7680, 40, 0, -1, 0, 0, 0, 0);
+    for (int i = 0; i < n; i++) {
+      int n0;
+      do n0 = azar() % 12; while (puestos >> n0 & 1);
+      puestos |= 1 << n0;
+      preambulo(7680, 400 * (1 + .41 * uniforme()), n0, 0, ini * 7680, (uniforme() - .5) * 400, azar() % 200);
+    }
+    const int d = process_nprach_NB_IoT(&eNB, fin / 10, fin % 10, r, p, a);
+    hay += n;
+    for (int i = 0; i < d; i++) {
+      if (puestos >> p[i] & 1) { vistos++; puestos &= ~(1 << p[i]); }
+      else inventados++;
+    }
+  }
+  printf("NPRACH con 2 a 4 preámbulos a la vez: %d de %d detectados, %d inventados\n", vistos, hay, inventados);
+  if (inventados || vistos < hay * 98 / 100) exit(1);
+}
+
 static void probar_nprach(void)
 {
   int32_t *antena[1] = { trama }, **celda[1] = { antena };
@@ -108,7 +147,8 @@ static void probar_nprach(void)
     const int n0 = tipo < 2 ? -1 : (int)(azar() % num_sc);
     static const double ruidos[6] = { 1, 3000, 1, 40, 300, 20000 }, amplitudes[6] = { 0, 0, 20, 15, 60, 30000 };
     uint16_t r1[4] = {0}, p1[4] = {0}, a1[4] = {0}, r2[4] = {0}, p2[4] = {0}, a2[4] = {0};
-    double p[4][48], mejor, med, t0, t1, t2;
+    double p[4][48], suma[NPRACH_MAX], med, t0, t1, t2;
+    int lista[NPRACH_MAX];
     uint32_t d1, d2;
     nbiot_nprach_period_ms = 40; nbiot_nprach_start_ms = ini % 40;
     nbiot_nprach_num_sc = num_sc; nbiot_nprach_sc_offset = offset;
@@ -124,7 +164,7 @@ static void probar_nprach(void)
     { static double yr[NPRACH_LEN], yi[NPRACH_LEN];
       nprach_diezmar((int16_t *)trama, TOTAL, (long)(ini % 10) * 7680, yr, yi);
       nprach_energias(yr, yi, p);
-      nprach_decidir(p, offset, num_sc, &mejor, &med); }
+      nprach_decidir(p, offset, num_sc, lista, suma, &med); }
     if (d1 != d2 || memcmp(r1, r2, sizeof r1) || memcmp(p1, p2, sizeof p1) || memcmp(a1, a2, sizeof a1)
         || memcmp(p, ref_energias, sizeof p) || memcmp(&med, &ref_mediana, sizeof med)) {
       if (malos++ < 5) printf("  NPRACH caso %d: distinto (detección %u/%u, preámbulo %u/%u)\n", caso, d1, d2, p1[0], p2[0]);
@@ -207,6 +247,7 @@ int main(void)
 #ifndef SOLO_REDEMOD
   probar_rotaciones();
   probar_nprach();
+  probar_varios();
   probar_tasas();
   probar_escala();
 #endif

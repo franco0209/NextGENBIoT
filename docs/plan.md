@@ -83,7 +83,7 @@ En el equipo donde se compiló, `nextgenbiot/enb:22.04` y `nextgenbiot/compilaci
 Para seguir:
 
 1. Sesión de campo con esta versión, a 7,68 MS/s y después a 1,92: registro, datos en los dos sentidos, liberación y un segundo registro sin reiniciar el eNB. Probar también que el módem, conectado y tras más de 33 s sin tráfico, consiga mandar un dato: hará un NPRACH estando conectado (O37). Y, con mala señal, que la bajada perdida llegue al repetirse (O38). Si el MME usa portador (Initial Context Setup), el segundo registro comprueba además O40.
-2. Lo que el UE simulado aún no hace: cobertura CE1/CE2 y repeticiones altas, desfase de frecuencia y canal con desvanecimiento, seguridad AS y varios módems.
+2. Lo que el UE simulado aún no hace: cobertura CE1/CE2 y repeticiones altas, desfase de frecuencia y canal con desvanecimiento y seguridad AS.
 3. Sin revisar con datos al azar: el decodificador S1AP y, en RLC AM, la reordenación y la retransmisión. Los analizadores de cabeceras MAC, de PDU RLC AM y de los mensajes RRC de subida sí (`nb/pruebas/mac.cpp`, `tests/fuzz_rlc.py`, `tests/fuzz_asn1.py`).
 4. Lo que el eNB no hace y puede notarse en campo:
    - Paging: con el módem en reposo (tras liberar la conexión) la red no puede llegar a él; lo de bajada espera a que el módem transmita.

@@ -22,6 +22,7 @@ from mme_minimo import S1_SETUP_REQUEST, S1_SETUP_RESPONSE  # noqa: E402
 NAS_BAJADA = bytes.fromhex("075501")  # IDENTITY REQUEST (IMSI)
 ID_MME, ID_ENB, ID_NAS = 0, 8, 26
 CONTEXTO_INICIAL, DOWNLINK_NAS, INITIAL_UE, UPLINK_NAS, LIBERAR = 9, 11, 12, 13, 23
+PIDE_LIBERAR = 18
 
 
 def longitud(n):
@@ -62,10 +63,12 @@ def identidad(ie):
     return "causa=%s s-tmsi=%s gummei=%s" % (causa, stmsi, g[1:].hex() if g else "no")
 
 
-def comprobar_id(registro, llega, esperado, mensaje):
-    if llega != esperado:
-        registro.write("%.3f ERROR %s con eNB-UE-S1AP-ID %s; el de esta conexion es %s\n"
-                       % (time.time(), mensaje, llega.hex() if llega else None, esperado.hex() if esperado else None))
+def comprobar_id(registro, ie, abiertas, mensaje):
+    """El par de identidades tiene que ser el de una conexión abierta."""
+    enb, mme = ie.get(ID_ENB), ie.get(ID_MME)
+    if enb is None or enb not in abiertas or mme != id_mme(enb):
+        registro.write("%.3f ERROR %s con eNB-UE-S1AP-ID %s y MME %s; abiertas: %s\n"
+                       % (time.time(), mensaje, enb and enb.hex(), mme and mme.hex(), [x.hex() for x in abiertas]))
 
 
 def nas_de(valor):
@@ -79,9 +82,14 @@ def enviar_de_ue(conn, datos):
     conn.sendmsg([datos], [(socket.IPPROTO_SCTP, 2, info)])  # 2 = SCTP_SNDINFO
 
 
+def id_mme(enb_id):
+    """MME-UE-S1AP-ID de cada conexión: el mismo número que le da el eNB (hasta 255)."""
+    return bytes([0, enb_id[-1]])
+
+
 def bajada_nas(enb_id, nas):
     cuerpo = b"\x00" + (3).to_bytes(2, "big")
-    for ident, valor in ((ID_MME, b"\x00\x01"), (ID_ENB, enb_id), (ID_NAS, longitud(len(nas)) + nas)):
+    for ident, valor in ((ID_MME, id_mme(enb_id)), (ID_ENB, enb_id), (ID_NAS, longitud(len(nas)) + nas)):
         cuerpo += ident.to_bytes(2, "big") + b"\x00" + longitud(len(valor)) + valor
     return bytes([0x00, DOWNLINK_NAS, 0x40]) + longitud(len(cuerpo)) + cuerpo
 
@@ -108,7 +116,7 @@ def contexto_inicial(enb_id, nas):
     lista = b"\x00" + (52).to_bytes(2, "big") + b"\x00" + longitud(len(portador)) + portador
     ambr = bits("00" "010") + (1000000).to_bytes(3, "big") + bits("010") + (1000000).to_bytes(3, "big")
     seguridad = bits("00" + 2 * ("0" + "1100000000000000"))
-    cuerpo = ies([(ID_MME, b"\x00\x01"), (ID_ENB, enb_id), (66, ambr), (24, lista), (107, seguridad),
+    cuerpo = ies([(ID_MME, id_mme(enb_id)), (ID_ENB, enb_id), (66, ambr), (24, lista), (107, seguridad),
                   (73, bytes(range(32)))])
     return bytes([0x00, CONTEXTO_INICIAL, 0x00]) + longitud(len(cuerpo)) + cuerpo
 
@@ -116,7 +124,7 @@ def contexto_inicial(enb_id, nas):
 def liberar_contexto(enb_id):
     """UE CONTEXT RELEASE COMMAND con el par de identidades (MME 1, eNB) y causa NAS normal-release."""
     cuerpo = b"\x00" + (2).to_bytes(2, "big")
-    for ident, crit, valor in ((99, 0x00, b"\x00\x01" + enb_id), (2, 0x40, b"\x20")):
+    for ident, crit, valor in ((99, 0x00, id_mme(enb_id) + enb_id), (2, 0x40, b"\x20")):
         cuerpo += ident.to_bytes(2, "big") + bytes([crit]) + longitud(len(valor)) + valor
     return bytes([0x00, LIBERAR, 0x00]) + longitud(len(cuerpo)) + cuerpo
 
@@ -133,7 +141,7 @@ def main():
     srv.bind((ip, 36412))
     srv.listen(1)
     registro.write("%.3f escuchando en %s:36412\n" % (time.time(), ip))
-    enb_actual = None
+    abiertas = set()
     while True:
         conn, origen = srv.accept()
         registro.write("%.3f asociacion SCTP desde %s\n" % (time.time(), origen[0]))
@@ -150,11 +158,12 @@ def main():
                 continue
             if datos[:2] == bytes([0x20, LIBERAR]):
                 registro.write("%.3f UE_CONTEXT_RELEASE_COMPLETE\n" % time.time())
-                comprobar_id(registro, elementos(datos).get(ID_ENB), enb_actual, "Release Complete")
+                comprobar_id(registro, elementos(datos), abiertas, "Release Complete")
+                abiertas.discard(elementos(datos).get(ID_ENB))
                 continue
             if datos[:2] == bytes([0x20, CONTEXTO_INICIAL]):
                 registro.write("%.3f INITIAL_CONTEXT_SETUP_RESPONSE\n" % time.time())
-                comprobar_id(registro, elementos(datos).get(ID_ENB), enb_actual, "Initial Context Setup Response")
+                comprobar_id(registro, elementos(datos), abiertas, "Initial Context Setup Response")
                 continue
             if datos[:2] == bytes([0x40, CONTEXTO_INICIAL]):
                 registro.write("%.3f ERROR Initial Context Setup Failure\n" % time.time())
@@ -164,7 +173,7 @@ def main():
             try:
                 ie = elementos(datos)
                 if datos[1] == INITIAL_UE:
-                    enb_actual = ie[ID_ENB]
+                    abiertas.add(ie[ID_ENB])
                     registro.write("%.3f IDENTIDAD %s\n" % (time.time(), identidad(ie)))
                     registro.write("%.3f INITIAL_UE_NAS %s\n" % (time.time(), nas_de(ie[ID_NAS]).hex()))
                     enviar_de_ue(conn, (contexto_inicial if ics else bajada_nas)(ie[ID_ENB], nas_bajada))
@@ -173,11 +182,16 @@ def main():
                         enviar_de_ue(conn, liberar_contexto(ie[ID_ENB]))
                         registro.write("%.3f UE_CONTEXT_RELEASE_COMMAND enviado\n" % time.time())
                 elif datos[1] == UPLINK_NAS:
-                    comprobar_id(registro, ie[ID_ENB], enb_actual, "Uplink NAS")
+                    comprobar_id(registro, ie, abiertas, "Uplink NAS")
                     registro.write("%.3f UPLINK_NAS %s\n" % (time.time(), nas_de(ie[ID_NAS]).hex()))
                     if libera == "1":
                         enviar_de_ue(conn, liberar_contexto(ie[ID_ENB]))
                         registro.write("%.3f UE_CONTEXT_RELEASE_COMMAND enviado\n" % time.time())
+                elif datos[1] == PIDE_LIBERAR:
+                    comprobar_id(registro, ie, abiertas, "UE Context Release Request")
+                    registro.write("%.3f UE_CONTEXT_RELEASE_REQUEST causa %s\n" % (time.time(), ie[2].hex()))
+                    enviar_de_ue(conn, liberar_contexto(ie[ID_ENB]))
+                    registro.write("%.3f UE_CONTEXT_RELEASE_COMMAND enviado\n" % time.time())
                 else:
                     registro.write("%.3f procedimiento %d sin atender\n" % (time.time(), datos[1]))
             except (IndexError, KeyError) as e:

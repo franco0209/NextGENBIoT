@@ -687,7 +687,7 @@ rlc_op_status_t rlc_data_req_NB_IoT (const protocol_ctxt_t* const ctxt_pP,
               }
               printf("\n");
         */
-        nb_mac_hay_datos();
+        nb_mac_hay_datos(ctxt_pP->rnti);
 
         return RLC_OP_STATUS_OK;
       } else {

@@ -126,6 +126,18 @@ class Conexiones {
     return 0;
   }
 
+  int perdido(uint16_t rnti) {
+    const int i = buscar([&](const Conexion &c) { return c.rnti == rnti; });
+    if (i < 0) return -1;
+    if (tabla_[i].s1) {                  // la cierra el MME, con su orden de liberar
+      sal_.s1_perdido(*tabla_[i].s1);
+      return 0;
+    }
+    sal_.enviar_liberacion(rnti, transaccion());
+    olvidar(i);
+    return 0;
+  }
+
   bool conectado(uint16_t rnti) const {
     const uint32_t v = (uint32_t)Estado::Conectada << 16 | rnti;
     return std::any_of(visible_.begin(), visible_.end(), [&](const auto &x) { return x.load(std::memory_order_relaxed) == v; });

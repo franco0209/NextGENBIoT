@@ -14,9 +14,7 @@ typedef struct {
 } nb_mac_concesion_t;
 
 /* Un bloque de datos que ha llegado (o no) y la SNR por tono con que lo ha medido el receptor */
-void nb_mac_subida_medida(float snr_db, int recibido);
-/* Se ha ido el módem: lo medido ya no vale */
-void nb_mac_subida_olvidar(void);
+void nb_mac_subida_medida(uint16_t rnti, float snr_db, int recibido);
 
 /* Planificador ---------------------------------------------------------------------------------------------------- */
 typedef struct {
@@ -30,7 +28,6 @@ typedef struct {
   int ack_rep;                              /* repeticiones del ACK al Msg4 */
   int nprach_periodo, nprach_ocupa;         /* subtramas */
   int msg3_mcs;
-  int un_receptor;                          /* no se escuchan dos subidas a la vez */
   int tono_apartado;                        /* tono de los datos fuera del NPRACH, o -1 */
   int ul_adaptativa;
 } nb_mac_config_t;
@@ -41,6 +38,7 @@ typedef struct {
   int (*rlc_saca)(uint16_t rnti, int cabe, uint8_t *pdu);
   void (*rlc_llega)(uint16_t rnti, int lcid, const uint8_t *pdu, int n);
   const uint8_t *(*msg3)(uint16_t rnti, const uint8_t *ccch, int n);   /* los 10 bytes del Msg4, o NULL si no vale */
+  void (*perdido)(uint16_t rnti);   /* conectado, pero lleva 30 s sin contestar: que el RRC cierre la conexión */
   void (*registro)(const char *linea);
 } nb_mac_entorno_t;
 
@@ -74,8 +72,8 @@ void nb_mac_bloque(uint16_t rnti, const uint8_t *mac, int n);
 const nb_mac_orden_t *nb_mac_cerrar(void);
 
 /* Desde cualquier hilo: hay datos nuevos en RLC; el RRC ha soltado la conexión */
-void nb_mac_hay_datos(void);
-void nb_mac_liberar(void);
+void nb_mac_hay_datos(uint16_t rnti);
+void nb_mac_liberar(uint16_t rnti);
 
 /* Ganchos de prueba sin radio: ¿empieza aquí el espacio común?, ¿se espera un Msg3? */
 int nb_mac_toca_comun(void);

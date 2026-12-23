@@ -1,6 +1,8 @@
 // nextGeNBIot: prueba del MAC (nb/mac) sin eNB. Recorre lo que el UE simulado no provoca y comprueba en cada subtrama, con
 // un juez aparte, que lo que emite y escucha cabe en la rejilla, no se solapa y es lo que anuncia cada DCI.
 //   g++ -std=c++20 -O1 -g -fsanitize=address,undefined nb/pruebas/mac.cpp -o mac && ./mac
+#include <array>
+#include <bit>
 #include <cstdlib>
 #include <map>
 #include <random>
@@ -15,7 +17,9 @@ static void contar();
 
 static std::vector<std::string> registro;
 static void contar() { for (std::size_t i = registro.size() > 12 ? registro.size() - 12 : 0; i < registro.size(); i++) std::printf("  | %s\n", registro[i].c_str()); }
-static int en_rlc;                                        // bytes pendientes en el RLC de mentira
+static std::array<int, 65536> rlc;                         // bytes pendientes en el RLC de mentira, por RNTI
+static bool rlc_rendido = false;                          // dice que tiene datos y no da nada: agotó sus reintentos
+static std::vector<std::uint16_t> perdidos;
 static long entregados;
 static const std::uint8_t MSG4[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, SI[85] = {0xAB};
 
@@ -23,19 +27,20 @@ static nb_mac_config_t config(bool mejoras) {
   return {.sib1_periodo = 16, .sib1_inicio = 0, .si_ventana = 160, .si_cada = 4, .si_desfase = 10, .si_repeticion = 40,
           .si_bits = 680, .si = SI, .css_rmax = {8, 8, 8}, .css_g = mejoras ? 4 : 32, .rar_ventana = 512, .contencion = 1024,
           .uss_rmax = 4, .uss_g = 8, .ack_rep = 1,
-          .nprach_periodo = 320, .nprach_ocupa = 20, .msg3_mcs = 2, .un_receptor = mejoras, .tono_apartado = mejoras ? 11 : -1,
+          .nprach_periodo = 320, .nprach_ocupa = 20, .msg3_mcs = 2, .tono_apartado = mejoras ? 11 : -1,
           .ul_adaptativa = mejoras};
 }
 static const nb_mac_entorno_t ENTORNO{
-    [](std::uint16_t, int) { return en_rlc; },
-    [](std::uint16_t, int cabe, std::uint8_t *p) { const int n = std::min(en_rlc, cabe - 5 > 0 ? cabe - 5 : 0); std::fill_n(p, n, 0x5A); en_rlc -= n; return n; },
+    [](std::uint16_t r, int) { return rlc[r]; },
+    [](std::uint16_t r, int cabe, std::uint8_t *p) { if (rlc_rendido) return 0; const int n = std::min(rlc[r], cabe - 5 > 0 ? cabe - 5 : 0); std::fill_n(p, n, 0x5A); rlc[r] -= n; return n; },
     [](std::uint16_t, int, const std::uint8_t *p, int n) { for (int i = 0; i < n; i++) entregados += p[i] | 1; },
     [](std::uint16_t, const std::uint8_t *, int n) { return n == 9 ? MSG4 : nullptr; },
+    [](std::uint16_t r) { perdidos.push_back(r); },
     [](const char *s) { registro.emplace_back(s); }};
 static int veces(const char *s) { return int(std::ranges::count_if(registro, [=](const auto &l) { return l.find(s) != l.npos; })); }
 
 struct Banco {
-  explicit Banco(bool mejoras, Sf inicio = 4) : c(config(mejoras)), mac(c, ENTORNO), t(inicio) { registro.clear(); en_rlc = 0; mac.abrir(t); }
+  explicit Banco(bool mejoras, Sf inicio = 4) : c(config(mejoras)), mac(c, ENTORNO), t(inicio) { registro.clear(); rlc.fill(0); mac.abrir(t); }
 
   nb_mac_config_t c;
   Mac mac;
@@ -56,7 +61,11 @@ struct Banco {
   }
   Sf avanza(Sf x, int n) const { for (;; x++) if (util(x) && --n == 0) return x; }
 
-  void paso(bool datos = false, bool libera = false) {
+  std::map<std::uint16_t, Sf> dl_fin, ul_fin;             // semidúplex: cada módem oye o habla
+  Sf si_ini = -1;                                         // último trozo del SIB2
+
+  // datos y libera: un bit por RNTI
+  void paso(std::uint64_t datos = 0, std::uint64_t libera = 0) {
     o = mac.cerrar(datos, libera);
     const auto &b = o.bajada;
     if (t % 10 == 0) EXIGE(b.que == NB_MAC_MIB);
@@ -64,16 +73,19 @@ struct Banco {
     else if (b.que != NB_MAC_NADA) {
       EXIGE(util(t));
       if (b.rnti != 0xFFFF) EXIGE(t > bajada_hasta, "se pisa con lo anterior, que acaba en %lld", (long long)bajada_hasta);
-      const bool uss = b.rnti == 0x101 && b.dci.dci_rep;
+      else si_ini = t;
+      const bool uss = b.rnti > 0x100 && b.dci.dci_rep;
       const int rmax = uss ? 4 : 8, r = uss ? 1 << b.dci.dci_rep : 1;
       if (b.que == NB_MAC_DCI_N1 || b.que == NB_MAC_DCI_N0) {
         dci++;
         const Sf k0 = t - b.desde_k0;
         EXIGE(k0 % (uss ? 32 : 8 * c.css_g) == (uss ? 8 : 0), "k0 %lld", (long long)k0);
         bajada_hasta = avanza(t, r);
-        (void)rmax;
+        int n = 0;
+        for (Sf x = k0; x < t; x++) n += util(x);
+        EXIGE(n % r == 0 && n < rmax && (!n || si_ini < k0), "no es un candidato: %d desde k0", n);
         if (b.que == NB_MAC_DCI_N1) {
-          const Sf x = avanza(bajada_hasta + 5 + (b.dci.retardo <= 4 ? 4 * b.dci.retardo : 1 << b.dci.retardo), 1);
+          const Sf x = avanza(bajada_hasta + 5, 1 + (b.dci.retardo <= 4 ? 4 * b.dci.retardo : 1 << b.dci.retardo));
           EXIGE(esperado.emplace(x, std::pair{b.rnti, TBS_DL[b.dci.mcs][b.dci.recurso]}).second);
         }
       } else {
@@ -87,6 +99,10 @@ struct Banco {
         }
       }
     }
+    if (b.que > NB_MAC_SIB1 && b.rnti > 0x100 && b.rnti != 0xFFFF) {
+      EXIGE(!ul_fin.count(b.rnti) || t > ul_fin[b.rnti] + 1, "%x esta transmitiendo", b.rnti);
+      dl_fin[b.rnti] = bajada_hasta;
+    }
     EXIGE(esperado.empty() || esperado.begin()->first > t || (o.bajada.que == NB_MAC_DCI_N1), "falta un NPDSCH");
     for (int i = 0; i < o.n_subidas; i++) {
       const auto &s = o.subida[i];
@@ -96,7 +112,9 @@ struct Banco {
       if (tono < 3) EXIGE(ini % 320 >= 20 && ini / 320 == (ini + n - 1) / 320, "sobre el NPRACH");
       else EXIGE(tono == c.tono_apartado);
       EXIGE(!tono_hasta.count(tono) || tono_hasta[tono] < ini, "tono ocupado");
-      if (c.un_receptor) EXIGE(ini > radio_hasta + 1, "el receptor esta con otra subida");
+      EXIGE(ini > radio_hasta + 1, "el receptor esta con otra subida");
+      EXIGE(!dl_fin.count(s.rnti) || dl_fin[s.rnti] < ini - 1, "%x esta recibiendo", s.rnti);
+      ul_fin[s.rnti] = ini + n - 1;
       tono_hasta[tono] = ini + n - 1;
       radio_hasta = std::max(radio_hasta, ini + n - 1);
       subidas.emplace(ini + n - 1 + 4, s);
@@ -105,21 +123,24 @@ struct Banco {
   }
   void sin_nada(int n) { while (n--) paso(); }
 
-  void msg3(int queda = 0) {
+  void msg3(int queda = 0, std::uint16_t rnti = 0x101) {
     const std::uint8_t p[] = {0, std::uint8_t(queda), 0x22, 0x24, 0x68, 0xAC, 0xF1, 0x34, 0x40, 0, 0};
-    mac.bloque(0x101, p);
+    mac.bloque(rnti, p);
   }
   // Conecta un módem; deja sin contestar lo que quede
+  std::uint16_t yo = 0x101;
+  std::uint64_t mio() const { return std::uint64_t(1) << (yo - 0x101); }
   void conecta(int nacks = 0) {
     mac.preambulo(7, 0, 0, 0);
     const auto espera = [&](auto cond) { for (int i = 0; i < 2000; i++) { paso(); if (o.n_subidas && cond(o.subida[0])) return; } EXIGE(false, "no llega el turno"); };
-    espera([](const auto &s) { return !s.ack; });
+    espera([](const auto &s) { return !s.ack && s.bytes == 11; });
+    yo = o.subida[0].rnti;
     sin_nada(9);
-    msg3();
+    msg3(0, yo);
     for (int i = 0; i <= nacks; i++) {
       espera([](const auto &s) { return s.ack; });
       sin_nada(3);
-      mac.ack(0x101, i == nacks);
+      mac.ack(yo, i == nacks);
     }
   }
 };
@@ -133,7 +154,7 @@ static void dirigidas(bool mejoras) {
   }
   {  // Msg4 rechazado: cinco envíos, o los que quepan mientras el módem espera (1024 ms), y se deja
     Banco b(mejoras);
-    b.conecta(3);
+    b.conecta(mejoras ? 3 : 2);                          // en 768 no: el SIB2 cae entre la DCI y sus datos
     Banco d(mejoras);
     d.mac.preambulo(7, 0, 0, 0);
     int envios = 0;
@@ -143,30 +164,64 @@ static void dirigidas(bool mejoras) {
       else if (d.o.n_subidas) { envios++; d.sin_nada(3); d.mac.ack(0x101, false); }
     }
     const Sf t = d.t;
-    EXIGE(envios == (mejoras ? 5 : 4), "%d envios del Msg4", envios);
+    EXIGE(envios == (mejoras ? 5 : 3), "%d envios del Msg4", envios);
   }
-  {  // El módem desaparece: 12 repeticiones y silencio
+  {  // El módem desaparece: 12 repeticiones, un turno cada 5 s y, a los 30 s, aviso y silencio
     Banco b(mejoras);
     const Sf &t = b.t;
     b.conecta();
-    b.sin_nada(30000);
+    perdidos.clear();
+    b.sin_nada(25000);
     EXIGE(veces("SUBIDA perdida") == 12, "%d", veces("SUBIDA perdida"));
+    EXIGE(perdidos.empty());
+    b.sin_nada(12000);
+    EXIGE(perdidos == std::vector<std::uint16_t>{b.yo});
+    EXIGE(b.dci <= 24, "%ld DCI", b.dci);
     const long antes = b.dci;
-    b.sin_nada(30000);
-    EXIGE(b.dci == antes, "%ld DCI a quien no esta", b.dci - antes);
+    b.sin_nada(100000);
+    EXIGE(b.dci == antes && perdidos.size() == 1, "%ld DCI a quien no esta", b.dci - antes);
     b.conecta();                                          // y puede volver
     // Se suelta la conexión y nadie confirma: a los 2 s se da por cerrada
-    en_rlc = 40;
-    b.paso(true, true);
+    rlc[b.yo] = 40;
+    b.paso(b.mio(), b.mio());
     b.sin_nada(2100);
     EXIGE(veces("2 s sin confirmar") == 1);
+  }
+  {  // Desaparece con datos por entregar y el RLC se rinde: también se le da por perdido
+    Banco b(mejoras);
+    const Sf &t = b.t;
+    b.conecta();
+    perdidos.clear();
+    rlc[b.yo] = 82;
+    rlc_rendido = true;
+    b.sin_nada(40000);
+    rlc_rendido = false;
+    EXIGE(perdidos == std::vector<std::uint16_t>{b.yo});
+  }
+  {  // Callado pero vivo: ni se le da por perdido ni gasta más de un turno por minuto
+    Banco b(mejoras);
+    const Sf &t = b.t;
+    b.conecta();
+    perdidos.clear();
+    long antes = 0;
+    for (int i = 0; i < 360000; i++) {
+      if (i == 60000) antes = b.dci;
+      b.paso();
+      for (auto x = b.subidas.begin(); x != b.subidas.end() && x->first <= t; x = b.subidas.erase(x)) {
+        if (x->second.ack) continue;                      // el del Msg4
+        std::vector<std::uint8_t> p(x->second.bytes);
+        p[0] = 0x1F;
+        b.mac.bloque(b.yo, p);
+      }
+    }
+    EXIGE(perdidos.empty() && b.dci - antes >= 4 && b.dci - antes <= 6, "%ld DCI en 5 min", b.dci - antes);
   }
   {  // Liberación confirmada, y sin su estado RLC
     for (const bool llega : {true, false}) {
       Banco b(mejoras);
       const Sf &t = b.t;
       b.conecta();
-      en_rlc = 40;
+      rlc[0x101] = 40;
       b.paso(true, true);
       for (int i = 0; i < 3000; i++) {
         b.paso();
@@ -181,7 +236,7 @@ static void dirigidas(bool mejoras) {
     Banco b(mejoras);
     const Sf &t = b.t;
     b.conecta();
-    en_rlc = 40;
+    rlc[0x101] = 40;
     b.paso(true);
     std::map<int, int> ndi;
     for (int i = 0; i < 4000; i++) {
@@ -206,6 +261,59 @@ static void dirigidas(bool mejoras) {
   }
 }
 
+// Varios módems que aparecen a la vez, cada uno con sus datos en los dos sentidos
+static void varios(bool mejoras, int n, int por_nprach) {
+  Banco b(mejoras);
+  const Sf &t = b.t;
+  struct M { std::uint16_t rnti = 0; bool conectado = false; int bajada = 0; Sf desde = 0, espera = 0; };
+  std::vector<M> ms(n);
+  std::map<std::uint16_t, int> de;
+  std::map<std::uint16_t, Sf> rars;
+  Sf todos = 0;
+  int repite = 0;
+  for (int i = 0; i < 60000; i++) {
+    if (t % 320 == 16)                                    // quien no tiene RAR lo intenta otra vez, unos pocos en cada NPRACH
+      for (int k = 0, tanda = int(t / 320), van = 0; k < n && van < por_nprach; k++)
+        if (const int j = (k + tanda) % n; !ms[j].rnti && t > ms[j].espera) { b.mac.preambulo(j, 0, int(t / 10) % 1024, 0); ms[j].espera = t + 512; van++; }
+    for (auto &m : ms)                                    // sin Msg4 a tiempo: vuelve a empezar
+      if (m.rnti && !m.conectado && t > m.desde + 1100) { de.erase(m.rnti); m.rnti = 0; repite++; }
+    std::uint64_t datos = 0;
+    if (todos && t == todos + 1000) for (auto &m : ms) { rlc[m.rnti] = 100; datos |= std::uint64_t(1) << (m.rnti - 0x101); }
+    b.paso(datos);
+    const auto &x = b.o.bajada;
+    if (x.que == NB_MAC_DATOS && x.rnti < 0x101) {        // las respuestas que lleve el RAR
+      int cuantas = 1;
+      while (x.pdu[cuantas - 1] & 0x80) cuantas++;
+      EXIGE(7 * cuantas <= x.bits / 8, "%d respuestas en %d bits", cuantas, x.bits);
+      for (int k = 0; k < cuantas; k++) {
+        const int m = x.pdu[k] & 0x3F;
+        const std::uint8_t *q = x.pdu + cuantas + 6 * k;
+        const std::uint16_t r = q[4] << 8 | q[5];
+        if (ms[m].rnti) continue;
+        EXIGE(!de.count(r), "RNTI %x repetido", r);
+        ms[m].rnti = r;
+        ms[m].desde = t;
+        de[r] = m;
+      }
+      EXIGE(rars.emplace(x.rnti, t).second || t > rars[x.rnti] + b.c.css_rmax[0] * b.c.css_g / 2, "dos RAR seguidos con el mismo RA-RNTI");
+      rars[x.rnti] = t;
+    }
+    if (x.que == NB_MAC_DATOS && de.count(x.rnti) && ms[de[x.rnti]].conectado) ms[de[x.rnti]].bajada++;
+    for (auto s = b.subidas.begin(); s != b.subidas.end() && s->first <= t; s = b.subidas.erase(s)) {
+      const auto &u = s->second;
+      if (!de.count(u.rnti)) continue;
+      M &m = ms[de[u.rnti]];
+      if (u.ack) { b.mac.ack(u.rnti, true); m.conectado = true; }
+      else if (!m.conectado) b.msg3(0, u.rnti);
+      else { std::vector<std::uint8_t> p(u.bytes); p[0] = 0x3D; p[1] = 0x1F; b.mac.bloque(u.rnti, p); }
+    }
+    if (!todos && std::ranges::all_of(ms, &M::conectado)) todos = t;
+  }
+  EXIGE(todos && b.mac.modems() == n, "conectados %d de %d", b.mac.modems(), n);
+  for (const M &m : ms) EXIGE(m.bajada > 0 && !rlc[m.rnti], "%x sin sus datos", m.rnti);
+  std::printf("%2d modems, %d por NPRACH (%s): todos conectados en %.1f s, %d accesos repetidos\n", n, por_nprach, mejoras ? "con las mejoras" : "como en campo", todos / 1000.0, repite);
+}
+
 // Cualquier cosa en cualquier momento
 static long azar(bool mejoras, unsigned semilla, long n) {
   std::mt19937 g(semilla);
@@ -214,24 +322,25 @@ static long azar(bool mejoras, unsigned semilla, long n) {
   std::vector<std::uint8_t> p;
   for (long i = 0; i < n; i++) {
     if (uno_de(700)) b.mac.preambulo(g() % 48, uno_de(8) ? g() % 3 : 0, g() % 1024, g() % 4096);
-    if (uno_de(900)) b.mac.ack(uno_de(5) ? g() : 0x101, g() % 2);
+    if (uno_de(900)) b.mac.ack(uno_de(5) ? g() : 0x101 + g() % 4, g() % 2);
     const bool datos = uno_de(500);
-    if (datos) en_rlc += g() % 300;
+    const std::uint64_t quien = std::uint64_t(1) << g() % 5;
+    if (datos) rlc[0x101 + std::countr_zero(quien)] += g() % 300;
     for (auto x = b.subidas.begin(); x != b.subidas.end() && x->first <= b.t; x = b.subidas.erase(x)) {
       const auto &s = x->second;
       if (uno_de(6)) continue;                            // perdida
       if (s.ack) b.mac.ack(s.rnti, !uno_de(5));
-      else if (s.bytes == 11 && !uno_de(4)) b.msg3(g() % 16);
+      else if (s.bytes == 11 && !uno_de(4)) b.msg3(g() % 16, s.rnti);
       else {
         p.resize(s.bytes);
         for (auto &y : p) y = g();
         if (uno_de(2)) { p[0] = 0x3D; p[1] = 3; p[2] = g() % 64; }     // BSR y datos
-        if (uno_de(5)) { p[0] = 0x3B; p[1] = 0x1F; p[2] = p[3] = 1; }  // C-RNTI
+        if (uno_de(5)) { p[0] = 0x3B; p[1] = 0x1F; p[2] = 1; p[3] = 1 + g() % 6; b.ul_fin.erase(0x100 + p[3]); }  // C-RNTI: deja lo que tuviera
         b.mac.bloque(s.rnti, p);
       }
-      if (uno_de(3)) b.mac.senal.medida(int(g() % 40) - 5, !uno_de(6));
+      if (uno_de(3)) b.mac.medida(s.rnti, int(g() % 40) - 5, !uno_de(6));
     }
-    b.paso(datos, uno_de(5000));
+    b.paso(datos ? quien : 0, uno_de(5000) ? quien : 0);
     if (registro.size() > 1000) registro.clear();
   }
   return b.dci;
@@ -260,7 +369,7 @@ static long cabeceras(long n) {
 
 int main(int argc, char **argv) {
   const long n = argc > 1 ? std::atol(argv[1]) : 300000;
-  for (const bool m : {false, true}) dirigidas(m);
+  for (const bool m : {false, true}) { dirigidas(m); for (const int n : {2, 8, 20}) for (const int k : {1, 4}) varios(m, n, k); }
   long dci = 0;
   for (unsigned s = 0; s < 8; s++) dci += azar(s & 2, s, n / 8);
   std::printf("MAC PASS: %ld subtramas al azar con %ld DCI, %ld cabeceras de %ld con contenido\n", n / 8 * 8, dci, cabeceras(n), n);

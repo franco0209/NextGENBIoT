@@ -40,6 +40,7 @@
 #define RRC_MAC_CCCH_DATA_REQ(mSGpTR)           (mSGpTR)->ittiMsg.rrc_mac_ccch_data_req
 #define RRC_MAC_CCCH_DATA_CNF(mSGpTR)           (mSGpTR)->ittiMsg.rrc_mac_ccch_data_cnf
 #define RRC_MAC_CCCH_DATA_IND(mSGpTR)           (mSGpTR)->ittiMsg.rrc_mac_ccch_data_ind
+#define RRC_MAC_UE_PERDIDO(mSGpTR)              (mSGpTR)->ittiMsg.rrc_mac_ue_perdido
 
 #define RRC_MAC_MCCH_DATA_REQ(mSGpTR)           (mSGpTR)->ittiMsg.rrc_mac_mcch_data_req
 #define RRC_MAC_MCCH_DATA_IND(mSGpTR)           (mSGpTR)->ittiMsg.rrc_mac_mcch_data_ind
@@ -96,6 +97,8 @@ typedef struct RrcMacCcchDataInd_s {
   uint8_t   enb_index;
   int       CC_id;
 } RrcMacCcchDataInd;
+
+typedef struct { uint16_t rnti; } RrcMacUePerdido;   /* el modem ya no contesta */
 
 typedef struct RrcMacMcchDataReq_s {
   uint32_t  frame;

@@ -25,6 +25,10 @@
 # UL_ADAPTATIVA=1: concesiones de subida según la SNR medida (ul_adaptativa).
 # PIERDE=n: una de cada n subidas de datos no sale al aire; el eNB la pide otra vez y todo tiene que llegar igual.
 # G_CSS=4: espacio de búsqueda común cada 64 subtramas en vez de 256, con los temporizadores del módem iguales en ms.
+# MODEMS=n (caso normal): n módems en la misma celda, que entran con SEPARA subtramas entre uno y otro (320); a cada uno se le
+# exige el recorrido entero. Registros en ue.log, ue2.log...
+# DESAPARECEN=n (con MODEMS): los n primeros se apagan al recibir el NAS de bajada; el eNB tiene que pedir al MME que los
+# libere, y los demás no enterarse.
 # HERRAMIENTAS: imagen con g++ y python si IMAGEN es la de ejecución.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -41,10 +45,11 @@ case ${PRB:-25} in
   6) CENTRO=931342500; RECEPTOR=${UL_RECEPTOR:-nuevo} ;;
   *) echo "PRB debe ser 6 o 25" >&2; exit 64 ;;
 esac
+[[ ${DESAPARECEN:-0} == 0 ]] || PLAZO=${PLAZO:-90000}
 if [[ ${REPOSO:-0} != 0 ]]; then LIBERAR=0; PLAZO=${PLAZO:-90000}; fi
 mkdir -p "$SALIDA"
 SALIDA=$(cd "$SALIDA" && pwd)
-rm -f "$SALIDA"/ue.log "$SALIDA"/mme.log "$SALIDA"/enb.log "$SALIDA"/asan.*
+rm -f "$SALIDA"/ue*.log "$SALIDA"/mme.log "$SALIDA"/enb.log "$SALIDA"/asan.*
 
 # La configuración de campo (como tools/e1-oraculo-dl.sh), con el MME de prueba
 sed -e 's/@BAND@/8/' -e 's/@UL_OFFSET@/-45000000/' -e 's/@TX_GAIN@/0/' -e 's/@MCC@/999/' -e 's/@MNC@/70/' \
@@ -84,7 +89,7 @@ docker run --rm --network "container:$MME" --cap-add SYS_NICE --cap-add IPC_LOCK
   -e NB_UE_NAS="${NAS_SUBIDA:-0}" -e NB_UE_LIBERACION="${LIBERAR:-1}" -e NB_UE_VECES="${VECES:-1}" \
   -e NB_UE_REPOSO="${REPOSO:-0}" -e NB_UE_NDI_RAR="${NDI_RAR:-0}" \
   -e NB_UE_CAUSA="${CAUSA:--1}" -e NB_UE_STMSI="${STMSI:-0}" -e NB_UE_GUMMEI="${GUMMEI:-0}" -e NB_UE_PIERDE="${PIERDE:-0}" -e NB_UE_G_CSS="${G_CSS:-16}" \
-  -e NB_UE_RLC_MALO="${RLC_MALO:-0}" "${ARRANQUE[@]}"
+  -e NB_UE_MODEMS="${MODEMS:-1}" -e NB_UE_DESAPARECEN="${DESAPARECEN:-0}" -e NB_UE_SEPARA="${SEPARA:-320}" -e NB_UE_RLC_MALO="${RLC_MALO:-0}" "${ARRANQUE[@]}"
 
 # Veredicto
 if compgen -G "$SALIDA/asan.*" >/dev/null; then   # imagen de docker/asan
@@ -103,6 +108,32 @@ nas() {
   [[ -n $enviado && $enviado == "$llegado" ]] || falla "$2: enviado '$enviado', llegado '$llegado'"
 }
 echo "caso $CASO, PRB $PRB, receptor $RECEPTOR"
+if (( ${MODEMS:-1} > 1 )); then
+  for (( k = 1; k <= MODEMS; k++ )); do
+    LOG="$SALIDA/ue$( (( k > 1 )) && echo "$k" || true ).log"
+    resto="NAS_SUBIDA RLC_ACK_NAS RELEASE"; (( k > ${DESAPARECEN:-0} )) || resto=APAGADO
+    for h in PREAMBULO RAR MSG3 CR_OK MSG4 ACK_MSG4 MSG5 RLC_ACK_MSG5 NAS_BAJADA $resto; do
+      hito $h || falla "módem $k: falta el hito $h"
+    done
+    # Repetir el preámbulo es normal si entran más a la vez de los que caben en un RAR
+    otra=$(grep -c ' ERROR sin RAR: se repite el preámbulo' "$LOG" || true)
+    (( otra == 0 )) || echo "  módem $k: repitió el preámbulo $otra veces"
+    errores=$(grep ' ERROR ' "$LOG" | grep -v 'sin RAR: se repite' || true)
+    [[ -z $errores ]] || falla "módem $k: $(head -n1 <<< "$errores" | cut -c22-)"
+    nas=$(sed -n 's/.* NAS de subida (Msg5): \([0-9a-f]*\)$/\1/p' "$LOG")
+    [[ -n $nas ]] && grep -q "INITIAL_UE_NAS $nas\$" "$MLOG" || falla "módem $k: su NAS no llegó entero al MME"
+    [[ $(sed -n 's/.* NAS de bajada: \([0-9a-f]*\)$/\1/p' "$LOG") == "$(sed -n 's/.* DOWNLINK_NAS \([0-9a-f]*\) enviado$/\1/p' "$MLOG" | head -n1)" ]] ||
+      falla "módem $k: el NAS de bajada no es el del MME"
+  done
+  for m in "INITIAL_UE_NAS $MODEMS" "UPLINK_NAS $(( MODEMS - ${DESAPARECEN:-0} ))" "UE_CONTEXT_RELEASE_COMPLETE $MODEMS" \
+           "UE_CONTEXT_RELEASE_REQUEST ${DESAPARECEN:-0}"; do
+    n=$(grep -c " ${m% *}" "$MLOG" || true)
+    (( n == ${m##* } )) || falla "en el MME, ${m% *}: $n de ${m##* }"
+  done
+  ! grep -q ' ERROR ' "$MLOG" || falla "el MME anotó errores: $(grep -m1 ' ERROR ' "$MLOG" | cut -d' ' -f2-)"
+  if (( mal )); then echo FALLA; exit 1; fi
+  echo PASA; exit 0
+fi
 grep '^RESULTADO' "$LOG" || falla "el UE no terminó"
 case $CASO in
   normal|nack|nackdl|sordodl|rlcmalo|rrcmalo|rrcantes)

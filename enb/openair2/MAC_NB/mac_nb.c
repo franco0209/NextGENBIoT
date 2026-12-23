@@ -11,6 +11,7 @@
 #include "RRC/L2_INTERFACE/openair_rrc_L2_interface.h"
 #include "UTIL/LOG/log.h"
 #include "assertions.h"
+#include "intertask_interface.h"
 
 #define VUELTA (1024 * 1024 * 10)   /* subtramas en las 1024 hipertramas */
 #define SRB1BIS 3
@@ -44,11 +45,17 @@ static const uint8_t *msg3(uint16_t rnti, const uint8_t *ccch, int n)
   mac_rrc_data_ind(0, 0, ahora.trama, ahora.sf, rnti, CCCH, ccch, n, 1, 0, 0);
   return mac_rrc_msg3_ind_NB_IoT((uint8_t *)ccch, rnti, n);
 }
+static void perdido(uint16_t rnti)
+{
+  MessageDef *m = itti_alloc_new_message(TASK_MAC_ENB, RRC_MAC_UE_PERDIDO);
+  RRC_MAC_UE_PERDIDO(m).rnti = rnti;
+  itti_send_msg_to_task(TASK_RRC_ENB, 0, m);
+}
 static void registro(const char *linea) { LOG_I(MAC, "%s\n", linea); }
 
 void mac_nb_iniciar(const nb_mac_config_t *c)
 {
-  static const nb_mac_entorno_t entorno = {rlc_pendiente, rlc_saca, rlc_llega, msg3, registro};
+  static const nb_mac_entorno_t entorno = {rlc_pendiente, rlc_saca, rlc_llega, msg3, perdido, registro};
   nb_mac_iniciar(c, &entorno);
 }
 
@@ -195,9 +202,8 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *u)
   if (sf < anterior) LOG_I(MAC, "vuelta de la hipertrama\n");
   anterior = sf;
 
-  if (u->nrach_ind.number_of_initial_scs_detected > 0) {
-    const nfapi_nrach_indication_pdu_rel13_t *p = &u->nrach_ind.nrach_pdu_list[0].nrach_indication_rel13;
-    nb_mac_subida_olvidar();
+  for (int i = 0; i < u->nrach_ind.number_of_initial_scs_detected; i++) {
+    const nfapi_nrach_indication_pdu_rel13_t *p = &u->nrach_ind.nrach_pdu_list[i].nrach_indication_rel13;
     nb_mac_preambulo(p->initial_sc, p->nrach_ce_level, nbiot_nprach_sfn >= 0 ? nbiot_nprach_sfn : u->frame, p->timing_advance);
     nb_mac_acceso_en_curso();
   }

@@ -113,7 +113,7 @@ static void enviar_liberacion(uint16_t rnti, uint8_t tx)
   AssertFatal(n > 0, "RRCConnectionRelease-NB sin codificar\n"); /* es fijo: nada de fuera lo cambia */
   LOG_I(RRC, "UE %x: RRCConnectionRelease-NB\n", rnti);
   a_pdcp(rnti, sdu, n);
-  nb_mac_liberar(); /* después de encolarlo (O29) */
+  nb_mac_liberar(rnti); /* después de encolarlo (O29) */
 }
 
 /* O41: S1AP numera las causas de otra forma (TS 36.413 9.2.1.3a). La gramática S1AP R10.5 no tiene mo-ExceptionData: va como
@@ -197,6 +197,15 @@ static void s1_liberado(uint32_t s1)
   itti_send_msg_to_task(TASK_S1AP, INSTANCIA, m);
 }
 
+static void s1_perdido(uint32_t s1)
+{
+  MessageDef *m = itti_alloc_new_message(TASK_RRC_ENB, S1AP_UE_CONTEXT_RELEASE_REQ);
+  S1AP_UE_CONTEXT_RELEASE_REQ(m).eNB_ue_s1ap_id = s1;
+  S1AP_UE_CONTEXT_RELEASE_REQ(m).cause = S1AP_CAUSE_RADIO_NETWORK;
+  S1AP_UE_CONTEXT_RELEASE_REQ(m).cause_value = 21; /* radio-connection-with-ue-lost, TS 36.413 9.2.1.3 */
+  itti_send_msg_to_task(TASK_S1AP, INSTANCIA, m);
+}
+
 _Static_assert(NB_RRC_MAX_PORTADORES <= GTPV1U_MAX_BEARERS_PER_UE && NB_RRC_MAX_PORTADORES <= S1AP_MAX_E_RAB,
                "los portadores del nucleo caben en GTP-U y en S1AP");
 
@@ -242,7 +251,7 @@ static void configurar(const RrcConfigurationReq *q)
   static const nb_rrc_salida_t salida = {
       .abrir_srb = abrir_srb, .enviar_nas = enviar_nas, .enviar_liberacion = enviar_liberacion,
       .s1_inicial = s1_inicial, .s1_nas = s1_nas, .s1_nas_no_entregado = s1_nas_no_entregado,
-      .s1_contexto_hecho = s1_contexto_hecho, .s1_liberado = s1_liberado,
+      .s1_contexto_hecho = s1_contexto_hecho, .s1_liberado = s1_liberado, .s1_perdido = s1_perdido,
       .crear_tuneles = crear_tuneles, .borrar_tuneles = borrar_tuneles, .aviso = aviso};
   AssertFatal(nb_ajustes()->cp_ciot, "cp_ciot = false ya no existe: el eNB solo lleva los datos por NAS (CP-CIoT)\n");
   AssertFatal(nb_rrc_iniciar(&salida) == 0, "el nucleo RRC no arranca\n");
@@ -309,6 +318,11 @@ static void atender(MessageDef *m)
       nb_rrc_peticion(q->rnti, &id, causa);
     break;
   }
+
+  case RRC_MAC_UE_PERDIDO:
+    LOG_W(RRC, "UE %x: no contesta; se cierra la conexion\n", RRC_MAC_UE_PERDIDO(m).rnti);
+    nb_rrc_perdido(RRC_MAC_UE_PERDIDO(m).rnti);
+    break;
 
   case RRC_DCCH_DATA_IND: {
     nb_rrc_ul_t ul;

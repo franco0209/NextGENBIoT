@@ -17,6 +17,7 @@ casos=("$@")
   normal:ICS=1 normal:ICS=1,VECES=2 normal:ICS=1,VECES=2,LIBERAR=0 normal:ICS=1,NAS_BAJADA=1400
   normal:CAUSA=0 normal:CAUSA=3 normal:CAUSA=4 normal:CAUSA=7 normal:STMSI=1,VECES=3
   normal:STMSI=2,VECES=2,GUMMEI=1 normal:GUMMEI=2 rrcmalo:VECES=2
+  normal:MODEMS=2,SEPARA=0 normal:MODEMS=4 normal:MODEMS=4,SEPARA=0 normal:MODEMS=3,DESAPARECEN=1
   normal:NAS_BAJADA=4000 normal:NAS_SUBIDA=9010 normal:ICS=1,NAS_BAJADA=4000
 )
 mkdir -p "$SALIDA"

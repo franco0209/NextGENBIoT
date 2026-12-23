@@ -70,6 +70,7 @@ typedef struct {
   void (*s1_nas_no_entregado)(uint32_t s1, nb_rrc_nas_t nas);
   void (*s1_contexto_hecho)(uint32_t s1, const nb_rrc_portador_t *p, int n);
   void (*s1_liberado)(uint32_t s1);
+  void (*s1_perdido)(uint32_t s1);    /* pedir al MME que la libere: el módem ya no está */
   /* GTP-U. crear cambia el extremo de cada portador (el del MME) por el propio; devuelve cuántos ha creado, por orden */
   int  (*crear_tuneles)(uint16_t rnti, nb_rrc_portador_t *p, int n);
   void (*borrar_tuneles)(uint16_t rnti, const uint8_t *ids, int n);
@@ -84,6 +85,8 @@ int nb_rrc_iniciar(const nb_rrc_salida_t *salida);
 int nb_rrc_peticion(uint16_t rnti, const nb_rrc_identidad_t *id, uint8_t causa);
 /* Mensaje del módem por SRB1bis o SRB1. -1 si no toca en el estado de la conexión: se descarta */
 int nb_rrc_subida(uint16_t rnti, const nb_rrc_ul_t *m);
+/* El módem ya no contesta. Si el MME conoce la conexión, se le pide que la libere; si no, se cierra. -1 si no hay */
+int nb_rrc_perdido(uint16_t rnti);
 
 /* Del MME. id_inicial es el que llevaba s1_inicial: sirve hasta que se conoce el s1 de esa conexión */
 int nb_rrc_bajada_nas(uint16_t id_inicial, uint32_t s1, nb_rrc_nas_t nas);

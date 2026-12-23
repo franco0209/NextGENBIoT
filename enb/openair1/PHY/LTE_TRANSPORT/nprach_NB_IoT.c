@@ -197,11 +197,13 @@ static int nprach_cmp(const void *a, const void *b)
   return (d > 0) - (d < 0);
 }
 
-/* Subportadora inicial del preámbulo más fuerte que supera los umbrales, o -1. mejor y mediana: para el registro. */
-static int nprach_decidir(double p[4][48], int sc_offset, int num_sc, double *mejor, double *mediana)
+/* Subportadoras iniciales de los preámbulos que superan los umbrales, el más fuerte primero (como mucho NPRACH_MAX), y
+ * cuántos son. suma y mediana: para el registro. */
+#define NPRACH_MAX 4
+static int nprach_decidir(double p[4][48], int sc_offset, int num_sc, int lista[NPRACH_MAX], double suma[NPRACH_MAX], double *mediana)
 {
-  double sorted[4 * 48], median, best = 0;
-  int g, sc, n0, best_n0 = -1;
+  double sorted[4 * 48], median;
+  int g, sc, n0, i, n = 0;
 
   for (g = 0; g < 4; g++)
     for (sc = 0; sc < 48; sc++) sorted[g * 48 + sc] = p[g][sc];
@@ -230,15 +232,17 @@ static int nprach_decidir(double p[4][48], int sc_offset, int num_sc, double *me
         if (v < NPRACH_PEAK_TH * p[g][(sc_offset + sc) % 48]) peaks = 0;
     }
 
-    if (sum > best && low > NPRACH_GROUP_TH * median && peaks) {
-      best = sum;
-      best_n0 = n0;
-    }
+    if (low <= NPRACH_GROUP_TH * median || sum < NPRACH_SUM_TH * median || !peaks) continue;
+
+    for (i = n; i > 0 && sum > suma[i - 1]; i--)
+      if (i < NPRACH_MAX) { suma[i] = suma[i - 1]; lista[i] = lista[i - 1]; }
+
+    if (i < NPRACH_MAX) { suma[i] = sum; lista[i] = n0; }
+    if (n < NPRACH_MAX) n++;
   }
 
-  *mejor = best;
   *mediana = median;
-  return (best_n0 < 0 || best < NPRACH_SUM_TH * median) ? -1 : best_n0;
+  return n;
 }
 /* NB_NPRACH_END */
 
@@ -269,13 +273,15 @@ int nb_tono_fuera_nprach(void)
   return mejor;
 }
 
+/* Cuántos preámbulos hay en la ventana que acaba en esta subtrama; en los vectores, cada uno (sitio para NPRACH_MAX) */
 uint32_t process_nprach_NB_IoT(PHY_VARS_eNB *eNB, int frame, uint8_t subframe, uint16_t *rnti, uint16_t *preamble_index, uint16_t *timing_advance)
 {
   static double y_re[NPRACH_LEN], y_im[NPRACH_LEN];
-  double p[4][48], best, median;
+  double p[4][48], suma[NPRACH_MAX], median;
+  int lista[NPRACH_MAX];
   const int tti   = eNB->frame_parms.samples_per_tti;
   const int start = (frame * 10 + subframe + 10240 - 5) % 10240;      /* the preamble lasts 5.6 ms */
-  int n0;
+  int n, i;
 
   if ((tti != 7680 && tti != 1920) || start % nbiot_nprach_period_ms != nbiot_nprach_start_ms % nbiot_nprach_period_ms)
     return 0;
@@ -283,15 +289,17 @@ uint32_t process_nprach_NB_IoT(PHY_VARS_eNB *eNB, int frame, uint8_t subframe, u
   nprach_tablas(tti == 1920);
   nprach_diezmar((const int16_t *)&eNB->common_vars.rxdata[0][0][0], 10 * tti, (long)(start % 10) * tti, y_re, y_im);
   nprach_energias(y_re, y_im, p);
-  n0 = nprach_decidir(p, nbiot_nprach_sc_offset, nbiot_nprach_num_sc, &best, &median);
+  n = nprach_decidir(p, nbiot_nprach_sc_offset, nbiot_nprach_num_sc, lista, suma, &median);
 
-  if (n0 < 0) return 0;
+  if (!n) return 0;
 
   nbiot_nprach_sfn = start / 10;
-  *preamble_index  = n0;
-  *timing_advance  = 0;
-  *rnti            = 1 + nbiot_nprach_sfn / 4;
   printf("\ndetection !!!   at frame %i \n", nbiot_nprach_sfn);
-  printf("estimated subaccier = %i (metric/median = %.0f)\n", n0, best / median);
-  return 1;
+  for (i = 0; i < n; i++) {
+    preamble_index[i] = lista[i];
+    timing_advance[i] = 0;
+    rnti[i]           = 1 + nbiot_nprach_sfn / 4;
+    printf("estimated subaccier = %i (metric/median = %.0f)\n", lista[i], suma[i] / median);
+  }
+  return n;
 }

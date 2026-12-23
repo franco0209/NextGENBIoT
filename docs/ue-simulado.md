@@ -46,6 +46,8 @@ El UE está escrito a partir de las especificaciones (TS 36.211, 36.212, 36.213,
 | `ICS=1` | El MME contesta el Initial UE Message con un Initial Context Setup Request que lleva el NAS, en vez de un Downlink NAS Transport |
 | `VECES` | Accesos completos seguidos, como un módem que se reinicia |
 | `LIBERAR` | 1 (por defecto): el MME libera el contexto tras el NAS de subida; 2: detrás del NAS de bajada, sin esperar la respuesta; 0: no lo libera |
+| `MODEMS`, `SEPARA` | Varios módems en la misma celda, que entran con tantas subtramas entre uno y otro (320; 0, todos en el mismo NPRACH). Se exige el recorrido entero a cada uno. Registros en `ue.log`, `ue2.log`... |
+| `DESAPARECEN` | Con `MODEMS`: cuántos se apagan al recibir el NAS de bajada. El eNB tiene que pedir al MME que los libere, y los demás no notarlo |
 | `REPOSO` | Acceso estando conectado. 1: datos nuevos cuando el eNB ya no da turnos; 2: con un NAS de bajada a medias (usar `NAS_BAJADA=1400`). No se libera |
 | `PIERDE=n` | Una de cada n subidas de datos no sale al aire. El eNB la pide otra vez con el mismo NDI y el mismo tamaño, y todo tiene que llegar igual |
 | `UL_EN_NPRACH=1`, `UL_ADAPTATIVA=1`, `G_CSS=4` | Las mejoras de [mac.md](mac.md), apagadas si no se piden |
@@ -62,7 +64,7 @@ En `SALIDA` quedan `ue.log` (lo que ve el UE, subtrama a subtrama), `enb.log`, `
 
 ## La batería
 
-`tools/ue-bateria.sh IMAGEN SALIDA [25|6]` pasa los 36 casos y variantes y dice cuáles fallan. Tres son mensajes demasiado largos (`NAS_BAJADA=4000`, `NAS_SUBIDA=9010` e `ICS=1,NAS_BAJADA=4000`): lo correcto es que el intercambio no termine y que el eNB ni caiga ni deje informe. Con `PROCESOS=5` pasa cinco a la vez, cada uno en su contenedor y con su red. Detrás del PRB se pueden poner casos sueltos (`normal:ICS=1,VECES=2`).
+`tools/ue-bateria.sh IMAGEN SALIDA [25|6]` pasa los 40 casos y variantes y dice cuáles fallan. Tres son mensajes demasiado largos (`NAS_BAJADA=4000`, `NAS_SUBIDA=9010` e `ICS=1,NAS_BAJADA=4000`): lo correcto es que el intercambio no termine y que el eNB ni caiga ni deje informe. Con `PROCESOS=5` pasa cinco a la vez, cada uno en su contenedor y con su red. Detrás del PRB se pueden poner casos sueltos (`normal:ICS=1,VECES=2`).
 
 ```sh
 HERRAMIENTAS=nextgenbiot/compilacion:22.04 tools/ue-bateria.sh nextgenbiot/enb:22.04 /tmp/bateria 25

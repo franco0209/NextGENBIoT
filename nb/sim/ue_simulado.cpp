@@ -3,7 +3,9 @@
 // eNB recibe. Sin emitir nada. El eNB de una sola tarea escribe la subtrama n+4 antes de leer la n+1, así que el UE
 // siempre ha oído la bajada antes de tener que responder.
 //
-// Variables: NB_CAPTURA_DIR (registro ue.log), NB_UE_FALLO (mudo, nack, nackdl, sordodl, desfase, rlcmalo, rrcmalo,
+// Variables: NB_CAPTURA_DIR (registro ue.log), NB_UE_MODEMS (varios UE en la misma celda, cada uno con su registro: ue2.log,
+// ue3.log...; entran separados NB_UE_SEPARA subtramas y sus NAS tienen largos distintos),
+// NB_UE_DESAPARECEN (cuántos de los primeros se apagan al recibir el NAS de bajada), NB_UE_FALLO (mudo, nack, nackdl, sordodl, desfase, rlcmalo, rrcmalo,
 // rrcantes), NB_UE_CAUSA, NB_UE_STMSI y NB_UE_GUMMEI (identidad y causa: ver opciones_ue), NB_UE_RLC_MALO
 // (con rlcmalo, solo esa PDU), NB_UE_RETARDO (muestras a 7,68),
 // NB_UE_AMPLITUD, NB_UE_SEMILLA, NB_UE_PREAMBULO, NB_UE_DESDE (subtrama), NB_UE_NAS (bytes del NAS del Msg5),
@@ -24,8 +26,8 @@
 namespace {
 
 struct radio {
-  std::unique_ptr<nb::sim::ue> ue;
-  FILE *log = nullptr;
+  struct modem { std::unique_ptr<nb::sim::ue> ue; FILE *log; };
+  std::vector<modem> modems;
   int spt = 7680;
   int64_t ts = 0;
   long siguiente = -1;        // próxima subtrama de bajada que se espera
@@ -47,11 +49,12 @@ long entero(const char *nombre, long defecto) {
 extern "C" int __lsan_do_recoverable_leak_check() __attribute__((weak));
 
 void acabar(radio *r, const char *motivo) {
-  if (r->log) {
-    fprintf(r->log, "RESULTADO %s | hitos: %s | huecos %ld, desalineadas %ld\n", motivo, r->ue->resumen().c_str(), r->huecos,
+  for (auto &m : r->modems) {
+    if (!m.log) continue;
+    fprintf(m.log, "RESULTADO %s | hitos: %s | huecos %ld, desalineadas %ld\n", motivo, m.ue->resumen().c_str(), r->huecos,
             r->desalineadas);
-    fclose(r->log);
-    r->log = nullptr;
+    fclose(m.log);
+    m.log = nullptr;
   }
   fflush(nullptr);   // _exit no vacía los búferes: se perderían las últimas líneas del registro del eNB
   if (__lsan_do_recoverable_leak_check) __lsan_do_recoverable_leak_check();   // con el registro ya cerrado
@@ -62,9 +65,10 @@ int arrancar(openair0_device *) { return 0; }
 int nada(openair0_device *) { return 0; }
 void terminar(openair0_device *d) {
   auto *r = static_cast<radio *>(d->priv);
-  if (r && r->log) {
-    fprintf(r->log, "RESULTADO interrumpido | hitos: %s\n", r->ue->resumen().c_str());
-    fflush(r->log);
+  if (r) for (auto &m : r->modems) {
+    if (!m.log) continue;
+    fprintf(m.log, "RESULTADO interrumpido | hitos: %s\n", m.ue->resumen().c_str());
+    fflush(m.log);
   }
 }
 
@@ -75,8 +79,9 @@ int escribir(openair0_device *d, openair0_timestamp ts, void **buff, int n, int,
   if (ts % r->spt) r->desalineadas++;
   const long abs = long((ts + r->spt / 2) / r->spt);
   if (r->siguiente >= 0 && abs < r->siguiente) return n;
-  for (long t = r->siguiente; r->siguiente >= 0 && t < abs; t++, r->huecos++) r->ue->bajada(t, r->ceros.data());
-  r->ue->bajada(abs, static_cast<const int16_t *>(buff[0]));
+  for (long t = r->siguiente; r->siguiente >= 0 && t < abs; t++, r->huecos++)
+    for (auto &m : r->modems) m.ue->bajada(t, r->ceros.data());
+  for (auto &m : r->modems) m.ue->bajada(abs, static_cast<const int16_t *>(buff[0]));
   r->siguiente = abs + 1;
   return n;
 }
@@ -100,11 +105,11 @@ int leer(openair0_device *d, openair0_timestamp *pts, void **buff, int n, int cc
       r->rng = r->rng * 1664525u + 1013904223u;
       p[i] = int16_t((r->rng >> 28) & 3) - 1;
     }
-    if (a == 0) r->ue->subida(r->ts, p, n);
+    if (a == 0) for (auto &m : r->modems) m.ue->subida(r->ts, p, n);
   }
   r->ts += n;
   const long sf = long(r->ts / r->spt);
-  if (r->ue->terminado()) acabar(r, "terminado");
+  if (std::ranges::all_of(r->modems, [](const auto &m) { return m.ue->terminado(); })) acabar(r, "terminado");
   if (sf > r->plazo) acabar(r, "plazo agotado");
   return n;
 }
@@ -117,8 +122,6 @@ int ganancias(openair0_device *, openair0_config_t *) { return 0; }
 extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
   auto *r = new radio;
   const std::string dir = getenv("NB_CAPTURA_DIR") ? getenv("NB_CAPTURA_DIR") : ".";
-  r->log = fopen((dir + "/ue.log").c_str(), "w");
-  if (!r->log) return -1;
   const int n_rb = cfg[0].sample_rate < 3e6 ? 6 : 25;
   nb::sim::opciones_ue o;
   o.n_rb = n_rb;
@@ -144,9 +147,21 @@ extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
   r->plazo = entero("NB_UE_PLAZO", 40000);
   r->ritmo_ns = entero("NB_UE_RITMO_US", 1000) * 1000;
   r->ceros.assign(size_t(2 * r->spt), 0);
-  r->ue = std::make_unique<nb::sim::ue>(o, r->log);
-  fprintf(r->log, "UE simulado: %d PRB, %.2f MS/s, fallo '%s', retardo %d, amplitud %.0f\n", n_rb, cfg[0].sample_rate / 1e6,
-          o.fallo.c_str(), o.retardo, o.amplitud);
+  const int modems = int(entero("NB_UE_MODEMS", 1)), largo = o.largo_nas;
+  for (int i = 0; i < modems; i++) {
+    FILE *log = fopen((dir + "/ue" + (i ? std::to_string(i + 1) : "") + ".log").c_str(), "w");
+    if (!log) return -1;
+    o.desaparece = i < entero("NB_UE_DESAPARECEN", 0);
+    if (i) {
+      o.desde += entero("NB_UE_SEPARA", 320);
+      o.preambulo = (o.preambulo + 5) % 12;
+      o.semilla += 0x01000193;
+      o.largo_nas = std::max(largo, 20) + i;
+    }
+    fprintf(log, "UE simulado: %d PRB, %.2f MS/s, fallo '%s', retardo %d, amplitud %.0f\n", n_rb, cfg[0].sample_rate / 1e6,
+            o.fallo.c_str(), o.retardo, o.amplitud);
+    r->modems.push_back({std::make_unique<nb::sim::ue>(o, log), log});
+  }
   fprintf(stderr, "[UE] radio con UE simulado: %.2f MS/s\n", cfg[0].sample_rate / 1e6);
   device->priv = r;
   device->type = USRP_B200_DEV;
