@@ -250,6 +250,25 @@ int nbiot_nprach_num_sc    = 12;
 /* system frame number in which the detected preamble started (for RA-RNTI) */
 int nbiot_nprach_sfn       = -1;
 
+/* nextGeNBIot: tonos de 15 kHz que ocupa el NPRACH (cuatro subportadoras de 3,75 kHz cada uno) */
+int nb_tono_en_nprach(int tono)
+{
+  return 4 * tono < nbiot_nprach_sc_offset + nbiot_nprach_num_sc && 4 * tono + 4 > nbiot_nprach_sc_offset;
+}
+
+/* Tono para enviar datos mientras dura el NPRACH: el libre mas alejado, para que los datos de un modem no tapen el
+ * preambulo de otro (tests/narrowcast/nprach_vecino.py). -1 si no hay ninguno */
+int nb_tono_fuera_nprach(void)
+{
+  int mejor = -1, distancia = 0;
+  for (int t = 0; t < 12; t++) {
+    int d = 0;
+    while (d < 12 && !(t - d >= 0 && nb_tono_en_nprach(t - d)) && !(t + d < 12 && nb_tono_en_nprach(t + d))) d++;
+    if (d > distancia) { distancia = d; mejor = t; }
+  }
+  return mejor;
+}
+
 uint32_t process_nprach_NB_IoT(PHY_VARS_eNB *eNB, int frame, uint8_t subframe, uint16_t *rnti, uint16_t *preamble_index, uint16_t *timing_advance)
 {
   static double y_re[NPRACH_LEN], y_im[NPRACH_LEN];

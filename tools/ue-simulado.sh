@@ -21,6 +21,7 @@
 # CAUSA=0..7: establishmentCause-NB del Msg3 (1, mo-Signalling). STMSI=1: los accesos pares se identifican con un S-TMSI;
 # 2: los impares (usar con VECES). GUMMEI=1: el Msg5 lleva el MME en que se registró, con PLMN; 2: sin PLMN. En todos
 # los accesos se comprueba que al MME lleguen la identidad y la causa de esa conexión.
+# UL_EN_NPRACH=1: el eNB concede los datos de subida por un tono fuera del NPRACH (ul_en_nprach en docs/configuracion.md).
 # HERRAMIENTAS: imagen con g++ y python si IMAGEN es la de ejecución.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -46,7 +47,8 @@ rm -f "$SALIDA"/ue.log "$SALIDA"/mme.log "$SALIDA"/enb.log "$SALIDA"/asan.*
 sed -e 's/@BAND@/8/' -e 's/@UL_OFFSET@/-45000000/' -e 's/@TX_GAIN@/0/' -e 's/@MCC@/999/' -e 's/@MNC@/70/' \
     -e "s/@N_RB_DL@/$PRB/" -e "s/929992500L/${CENTRO}L/" -e 's/@MME_IP@/127.0.0.2/' -e 's#@ENB_IP@#127.0.0.1#g' \
     config/enb.fix21.conf.tmpl > "$SALIDA/enb.conf"
-printf '\nNB_IoT_ajustes = { ul_receptor = "%s"; };\n' "$RECEPTOR" >> "$SALIDA/enb.conf"
+EN_NPRACH=; [[ ${UL_EN_NPRACH:-0} == 0 ]] || EN_NPRACH=' ul_en_nprach = true;'
+printf '\nNB_IoT_ajustes = { ul_receptor = "%s";%s };\n' "$RECEPTOR" "$EN_NPRACH" >> "$SALIDA/enb.conf"
 
 docker run --rm --network none -v "$PWD/nb:/nb:ro" --entrypoint bash "$HERR" -ec '
   g++ -std=c++20 -O3 -march=haswell -Wall -Wextra -shared -fPIC -Wl,-Bsymbolic -I/opt/oai/targets/ARCH/COMMON \

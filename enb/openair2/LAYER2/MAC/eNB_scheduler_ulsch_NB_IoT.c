@@ -141,7 +141,9 @@ int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info
             for(dly=0;dly<4;dly++)
             {
                 uplink_time = DL_end +scheduling_delay[dly]+1;
-                check_UL_result = Check_UL_resource(uplink_time,total_ru, NPUSCH_info, UE_info->multi_tone, 0);
+                check_UL_result = nb_subida_fuera_nprach(uplink_time, total_ru, NPUSCH_info);
+                if (check_UL_result == 1)
+                  check_UL_result = Check_UL_resource(uplink_time,total_ru, NPUSCH_info, UE_info->multi_tone, 0);
                 if (check_UL_result != -1)
                 {
 

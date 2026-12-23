@@ -1161,7 +1161,11 @@ uint8_t rx_ulsch_Gen_NB_IoT(PHY_VARS_eNB            *eNB,
 extern int nbiot_nprach_period_ms, nbiot_nprach_start_ms; /* Narrowcast-NB */
 const int nb_ph = (rx_frame*10 + rx_subframe) % nbiot_nprach_period_ms;
 const int nb_s0 = nbiot_nprach_start_ms;
-if( (nb_ph >= nb_s0) && (nb_ph < nb_s0 + 12) )
+/* nextGeNBIot: con ul_en_nprach se sigue escuchando si lo que llega va por un tono que el NPRACH no ocupa */
+extern int nb_tono_en_nprach(int tono);
+const int nb_sigue = nb_ajustes()->ul_en_nprach && ulsch_NB_IoT->Msg3_active == 1 && ulsch_NB_IoT->npusch_format == 0
+                     && ulsch_harq->subcarrier_indication < 12 && !nb_tono_en_nprach(ulsch_harq->subcarrier_indication);
+if( (nb_ph >= nb_s0) && (nb_ph < nb_s0 + 12) && !nb_sigue )
 { 
      return 0;
 

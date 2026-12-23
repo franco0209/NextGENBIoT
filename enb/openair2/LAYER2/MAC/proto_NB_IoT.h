@@ -157,6 +157,7 @@ void setting_nprach(void);
 //int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info, uint32_t subframe, uint32_t frame, uint32_t H_SFN);
 int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info, uint32_t subframe, uint32_t frame, uint32_t H_SFN, UE_SCHED_CTRL_NB_IoT_t *UE_sched_info);
 /*Check available uplink resource list, if there is available uplink resource, return 0, otherwise, return 1*/
+int nb_subida_fuera_nprach(uint32_t inicio, int total_ru, sched_temp_UL_NB_IoT_t *info);
 int Check_UL_resource(uint32_t DL_end, int total_ru, sched_temp_UL_NB_IoT_t *NPUSCH_info, int multi_tone, int fmt2_flag);
 /*Get I Repetition number in DCI*/
 int get_I_REP(int N_rep);

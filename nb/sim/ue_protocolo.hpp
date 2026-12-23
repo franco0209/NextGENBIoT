@@ -342,8 +342,9 @@ class ue {
     p.trama = int(inicio / 10 % 1024);
     p.subtrama = int(inicio % 10);
     if (inicio < abs_ + 4) error("subida concedida demasiado pronto: " + std::to_string(inicio));
-    // Un UE real aplazaría las subtramas que pisan el NPRACH (TS 36.211 10.1.3.6) y este no: se da por error
-    for (long s = inicio; s < inicio + p.subtramas(); s++)
+    // Un UE real aplazaría las subtramas que pisan el NPRACH (TS 36.211 10.1.3.6) y este no: se da por error. Solo lo
+    // pisan los tonos de 15 kHz en que caen sus doce subportadoras de 3,75: del 0 al 2
+    for (long s = inicio; p.tono < 3 && s < inicio + p.subtramas(); s++)
       if ((s - o_.nprach_inicio + o_.nprach_periodo) % o_.nprach_periodo < 6) {
         error("la subida concedida pisa el NPRACH en " + std::to_string(s));
         break;

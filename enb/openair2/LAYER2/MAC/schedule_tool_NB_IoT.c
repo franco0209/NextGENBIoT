@@ -402,6 +402,43 @@ int get_resource_field_value(int subcarrier, int k0)
     return value;
 }
 
+/* nextGeNBIot, ul_en_nprach: con datos fuera de los tres tonos de siempre, sus listas ya no dicen cuando esta ocupado el
+ * receptor, que atiende una sola transmision a la vez. Se anota cada subida concedida, y otra no puede coincidir con ella
+ * ni ir pegada. */
+#define NB_SUBIDAS 32
+static struct { uint32_t ini, fin; } nb_subidas[NB_SUBIDAS];
+static unsigned nb_subidas_n;
+
+static int nb_receptor_libre(uint32_t ini, uint32_t fin)
+{
+    for(unsigned i = 0; i < NB_SUBIDAS && i < nb_subidas_n; i++)
+        if(ini <= nb_subidas[i].fin + 1 && fin + 1 >= nb_subidas[i].ini) return 0;
+    return 1;
+}
+
+static void nb_anotar_subida(uint32_t ini, uint32_t fin)
+{
+    nb_subidas[nb_subidas_n % NB_SUBIDAS].ini = ini;
+    nb_subidas[nb_subidas_n % NB_SUBIDAS].fin = fin;
+    if(++nb_subidas_n == 2 * NB_SUBIDAS) nb_subidas_n = NB_SUBIDAS;
+}
+
+/* Datos por un tono que el NPRACH no ocupa: valen todas las subtramas, tambien las suyas. 0 si caben; 1 si no hay ese
+ * tono o no se ha pedido, y se usan las listas; -1 si el receptor esta ocupado. */
+int nb_subida_fuera_nprach(uint32_t inicio, int total_ru, sched_temp_UL_NB_IoT_t *info)
+{
+    extern int nb_tono_fuera_nprach(void);
+    const int tono = nb_ajustes()->ul_en_nprach ? nb_tono_fuera_nprach() : -1;
+    if(tono < 0) return 1;
+    const uint32_t fin = inicio + total_ru * 8 - 1;
+    if(!nb_receptor_libre(inicio, fin)) return -1;
+    info->sf_start = inicio;
+    info->sf_end = fin;
+    info->subcarrier_indication = tono;
+    info->node = NULL; /* no gasta recursos de las listas */
+    return 0;
+}
+
 int Check_UL_resource(uint32_t uplink_time, int total_ru, sched_temp_UL_NB_IoT_t *NPUSCH_info, int multi_tone, int fmt2_flag)
 {
 
@@ -418,7 +455,7 @@ int Check_UL_resource(uint32_t uplink_time, int total_ru, sched_temp_UL_NB_IoT_t
             result = single_tone_ru_allocation(uplink_time, total_ru, NPUSCH_info, 1);
             LOG_D(MAC,"harq result %d, time:%d total ru:%d\n", result, uplink_time, total_ru);
         }
-    if(result == 0)
+    if(result == 0 && (!nb_ajustes()->ul_en_nprach || nb_receptor_libre(NPUSCH_info->sf_start, NPUSCH_info->sf_end)))
     {
         return 0;
     }
@@ -533,6 +570,8 @@ void adjust_UL_resource_list(sched_temp_UL_NB_IoT_t *NPUSCH_info)
 {
     available_resource_UL_t *temp;
     available_resource_UL_t *node = NPUSCH_info->node;
+    if(nb_ajustes()->ul_en_nprach) nb_anotar_subida(NPUSCH_info->sf_start, NPUSCH_info->sf_end);
+    if(node == NULL) return; /* fuera de las listas: nb_subida_fuera_nprach */
     //  divided into two node
     //  keep one node(align left or right)
     //  delete node
@@ -950,6 +989,10 @@ void nb_mac_desplazar(eNB_MAC_INST_NB_IoT *mac_inst, int32_t delta)
     nb_mover_recursos_UL(available_resource_UL->singletone3_Head, &available_resource_UL->singletone3_end_subframe, delta);
     nb_mover_recursos_UL(available_resource_UL->sixtone_Head, &available_resource_UL->sixtone_end_subframe, delta);
     nb_mover_recursos_UL(available_resource_UL->threetone_Head, &available_resource_UL->threetone_end_subframe, delta);
+    for(unsigned i = 0; i < NB_SUBIDAS && i < nb_subidas_n; i++){
+        nb_subidas[i].ini = nb_mover_subtrama(nb_subidas[i].ini, delta);
+        nb_subidas[i].fin = nb_mover_subtrama(nb_subidas[i].fin, delta);
+    }
     nb_mover_resultados(schedule_result_list_DL, delta);
     nb_mover_resultados(schedule_result_list_UL, delta);
     mac_inst->current_subframe = nb_mover_subtrama(mac_inst->current_subframe, delta);

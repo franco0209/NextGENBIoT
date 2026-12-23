@@ -24,6 +24,7 @@ typedef struct {
   int ul_receptor;     /* receptor NPUSCH: 0 = heredado, 1 = nuevo (nb/phy/ul), 2 = ambos */
   int ul_1807;         /* redemodular el Msg3 a +1807,5 kHz (25 PRB, FFT 512) */
   double ul_cfo;       /* corrección de frecuencia de subida, Hz */
+  int ul_en_nprach;    /* datos de subida por un tono fuera del NPRACH, tambien mientras dura (docs/mac.md) */
   int turbo2;          /* segundo decodificador turbo para bloques cortos (Msg3) */
   const char *ul_dump; /* depuración: archivo de volcado IQ de subida, o NULL */
   int ul_dump_max;     /* depuración: máximo de subtramas volcadas */
