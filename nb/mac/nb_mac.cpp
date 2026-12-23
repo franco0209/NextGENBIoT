@@ -1,10 +1,36 @@
 // nextGeNBIot: interfaz en C (nb_mac.h) del MAC propio
-#include "subida.hpp"
+#include <atomic>
+#include <memory>
+#include "mac.hpp"
 
-static nb::mac::Senal senal;   // un solo módem, como el resto del MAC heredado
+namespace {
+constexpr std::int64_t VUELTA = 1024 * 1024 * 10;       // subtramas en las 1024 hipertramas
+
+std::unique_ptr<nb::mac::Mac> mac;                      // una celda
+std::int64_t ahora = -1;
+std::atomic<bool> datos, libera;
+}  // namespace
 
 #define EXPORTA extern "C" __attribute__((visibility("default")))
 
-EXPORTA void nb_mac_subida_medida(float snr_db, int recibido) { senal.medida(snr_db, recibido); }
-EXPORTA void nb_mac_subida_olvidar(void) { senal.olvidar(); }
-EXPORTA nb_mac_concesion_t nb_mac_subida_concesion(int bytes) { return nb::mac::concesion(bytes, senal.snr()); }
+EXPORTA void nb_mac_iniciar(const nb_mac_config_t *c, const nb_mac_entorno_t *e) {
+  mac = std::make_unique<nb::mac::Mac>(*c, *e);
+  ahora = -1;
+}
+EXPORTA void nb_mac_abrir(uint32_t subtrama) {
+  // El tiempo de dentro sigue contando cuando el de la radio da la vuelta
+  ahora = ahora < 0 ? subtrama : ahora + ((subtrama - ahora) % VUELTA + VUELTA) % VUELTA;
+  mac->abrir(ahora);
+}
+EXPORTA void nb_mac_preambulo(int indice, int ce, int sfn, int avance) { mac->preambulo(indice, ce, sfn, avance); }
+EXPORTA void nb_mac_acceso_en_curso(void) { mac->acceso_en_curso(); }
+EXPORTA void nb_mac_ack(uint16_t rnti, int ack) { mac->ack(rnti, ack); }
+EXPORTA void nb_mac_bloque(uint16_t rnti, const uint8_t *b, int n) { mac->bloque(rnti, {b, std::size_t(n < 0 ? 0 : n)}); }
+EXPORTA const nb_mac_orden_t *nb_mac_cerrar(void) { return &mac->cerrar(datos.exchange(false), libera.exchange(false)); }
+EXPORTA void nb_mac_hay_datos(void) { datos = true; }
+EXPORTA void nb_mac_liberar(void) { libera = true; }
+EXPORTA int nb_mac_toca_comun(void) { return mac->toca_comun(); }
+EXPORTA int nb_mac_espera_msg3(void) { return mac->espera_msg3(); }
+
+EXPORTA void nb_mac_subida_medida(float snr_db, int recibido) { if (mac) mac->senal.medida(snr_db, recibido); }
+EXPORTA void nb_mac_subida_olvidar(void) { if (mac) mac->senal.olvidar(); }

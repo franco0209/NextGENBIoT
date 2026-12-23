@@ -22,8 +22,8 @@
  */
 #include "RRC/LITE/defs_NB_IoT.h"
 #include "RRC/LITE/proto_NB_IoT.h"
+#include "openair2/MAC_NB/mac_nb.h"
 #include "MESSAGES/asn1_msg_NB_IoT.h"
-#include "LAYER2/MAC/proto_NB_IoT.h"
 #include "UTIL/LOG/log.h"
 #include "assertions.h"
 #include "rrc_nb.h"
@@ -121,18 +121,7 @@ static void nb_si_portadora(uint8_t Mod_id, int CC_id, rrc_eNB_carrier_data_NB_I
     }
 
     //Configure MAC
-
-rrc_mac_config_req_NB_IoT(Mod_id,
-                                  CC_id,
-                                  0,
-                                  carrier,
-                                  (SystemInformationBlockType1_NB_t*) carrier->sib1_NB_IoT,
-                                  (RadioResourceConfigCommonSIB_NB_r13_t *) &carrier->sib2_NB_IoT->radioResourceConfigCommon_r13,
-                                  (struct PhysicalConfigDedicated_NB_r13 *)NULL,
-                                  (struct LogicalChannelConfig_NB_r13 *)NULL,
-                                  0,
-                                  0
-                                  );
+    mac_nb_configurar(CC_id, carrier);
 
 
   } else {

@@ -1,12 +1,42 @@
-# MAC propio: punto de partida y objetivos
+# MAC propio
+
+**El planificador de OAI ya no está** (22-12-2026). Lo sustituye `nb/mac`, en C++20 y sin cabeceras de OAI, unido al eNB por `enb/openair2/MAC_NB`.
+
+| Archivo | Qué hace |
+|---|---|
+| `nb/mac/mac.hpp` | Accesos, módems, RAR, Msg4, datos, reenvíos, concesiones y liberación |
+| `nb/mac/recursos.hpp` | Qué subtramas de bajada y qué tonos de subida quedan libres |
+| `nb/mac/cabecera.hpp` | Lee las cabeceras MAC de subida; todo límite se comprueba aquí |
+| `nb/mac/subida.hpp` | Duración de cada concesión según la señal |
+| `enb/openair2/MAC_NB/mac_nb.c` | Traduce a nFAPI y llama a RLC, PDCP y RRC |
+| `enb/openair2/MAC_NB/config_nb.c` | Lo que el SIB2 anuncia, para la capa física y el planificador |
+
+**Toma las mismas decisiones que el de OAI, así que por sí solo no cambia ningún tiempo ni ningún kbit/s.** Sirve para lo que el otro no podía: el estado va por módem y por acceso, no en variables globales. Las mejoras de abajo se hicieron sobre el viejo y siguen igual en el nuevo.
+
+## Cómo se comprobó
+
+- **En la sombra:** los dos MAC dentro del mismo eNB, con las mismas entradas, comparando en cada subtrama todos los campos y bytes de lo que ordenan. **0 diferencias en 144 pasadas** del UE simulado (36 casos, 25 y 6 PRB, mejoras apagadas y encendidas). Detectó un periodo de NPRACH mal puesto, así que la comparación sabe fallar.
+- **Con el nuevo al mando y el viejo borrado:** construcción desde cero con todas las pruebas; bajada idéntica bit a bit en reposo, con accesos, con el X300 simulado y con dos RX OVERFLOW; lo mismo antes y después de la vuelta de la hipertrama; y 144 de 144 pasadas del UE simulado, con los mismos mensajes RRC y NAS y los mismos tiempos.
+- **`nb/pruebas/mac.cpp`**, en cada construcción: 300 000 subtramas con sucesos al azar, revisadas por un juez aparte (nada se solapa, cada DCI cae en su espacio de búsqueda, cada espera se respeta), y 300 000 cabeceras MAC al azar. Sin errores de AddressSanitizer ni UBSan.
+
+**Sin probar al aire.** Cambios a propósito respecto al de OAI: los resultados de subida que llegan juntos se atienden en orden (antes podía perderse uno) y el tiempo no se reajusta en cada vuelta de la hipertrama.
+
+## Fallos heredados, por corregir
+
+Se copiaron para que la comparación fuera exacta. Van en cambios aparte, con su medida.
+
+1. **Un solo RAR por periodo del espacio común, y se contestan preámbulos ya caducados.** Como el RAR va antes que el Msg4, una cola de preámbulos retrasa la conexión de otro módem. Importa con varios módems.
+2. **Un módem que desaparece sigue recibiendo concesiones para siempre**, después de las 12 pérdidas que se anotan.
+
+# Punto de partida
 
 Medido el 22-12-2026 con el UE simulado a 25 PRB, sin ruido y con la configuración de campo (imagen con el RRC propio, `5341af6`). Los tiempos son de radio, no de CPU.
 
-## Por qué se reescribe
+## Por qué se reescribió
 
 No es por CPU: el ejecutable entero (MAC, capa física y receptor) gasta alrededor de un tercio de unos 100 µs por subtrama de 1000. Lo que limita es cómo reparte el tiempo de radio y que solo sabe llevar un módem.
 
-| | MAC actual | Prueba desechable |
+| | MAC de OAI | Prueba desechable |
 |---|---|---|
 | Preámbulo → Msg4 | 320 ms | 320 ms |
 | Preámbulo → respuesta NAS confirmada | 788 ms | 691 ms (-12 %) |
@@ -17,7 +47,7 @@ No es por CPU: el ejecutable entero (MAC, capa física y receptor) gasta alreded
 
 La prueba son dos cambios en una copia del código, sin incorporar. Pasó 8 casos de la batería, no los 34, y solo sin ruido. Ya está incorporada: [subida durante el NPRACH](#subida-durante-el-nprach).
 
-## Qué limita hoy
+## Qué limitaba
 
 1. **La subida usa solo los tonos 0 a 2, los del NPRACH** (12 subportadoras de 3,75 kHz). Un bloque de 80 ms casi siempre choca con él y se retrasa 64 ms. Los tonos 3 a 11 no se usan.
 2. **La capa física no escucha el NPUSCH durante 12 subtramas en cada NPRACH**, sea cual sea el tono (`rx_ulsch_Gen_NB_IoT`). Sin quitar esto, cambiar de tono no sirve: se pierde un bloque de cada cinco.
@@ -65,7 +95,7 @@ El módem lee estos valores en el SIB2, así que no hay nada propio que tenga qu
 
 ## Concesiones según la señal
 
-`ul_adaptativa` en el `.conf`, **apagado por defecto**. Es la primera pieza de `nb/mac` (`subida.hpp`, sin nada de OAI) y pasará tal cual al MAC nuevo. Antes, casi toda concesión duraba 80 ms, aunque el módem mandara 13 bytes: se elegía siempre el MCS más bajo.
+`ul_adaptativa` en el `.conf`, **apagado por defecto**. Es la primera pieza de `nb/mac` (`subida.hpp`, sin nada de OAI). Antes, casi toda concesión duraba 80 ms, aunque el módem mandara 13 bytes: se elegía siempre el MCS más bajo.
 
 Ahora se usa la SNR que mide el receptor en cada bloque, con 8 dB de margen, y se concede lo más corto que esa señal aguanta. Nunca dura más que antes. Un bloque perdido resta 6 dB a la medida, y se repite con el mismo tamaño.
 
@@ -99,7 +129,7 @@ Es el mejor caso: en campo, lo que aporte `ul_adaptativa` depende de la señal.
 
 ## Orden
 
-1. Núcleo `nb/mac` en C++20, sin globales: estado por módem, calendario de bajada y rejilla de subida por tono y subtrama. Incluye lo que hoy está en `IF_Module_L2_primitives_NB_IoT.c` (turnos, reenvíos, liberación).
-2. Sustituir el de OAI **con las mismas decisiones**, para que la bajada idéntica bit a bit siga sirviendo de comprobación. Antes de borrar el viejo, grabar por subtrama lo que recibe y lo que ordena, y reproducirlo contra el nuevo: las capturas de bajada no cubren los datos, las concesiones ni los reenvíos. El reenvío del Msg3 no se porta: es código muerto.
+1. ~~Núcleo propio y sustitución con las mismas decisiones.~~ Hecho.
+2. Corregir los dos [fallos heredados](#fallos-heredados-por-corregir).
 3. Una mejora por commit, con su antes y después: repeticiones de bajada configurables.
 4. Varios módems: RNTI propio, inactividad que libere la conexión (hoy un módem que desaparece dejaría su sitio ocupado en el RRC), RLC por RNTI y dos módems en el UE simulado. El receptor de subida es único: al principio, una subida a la vez.

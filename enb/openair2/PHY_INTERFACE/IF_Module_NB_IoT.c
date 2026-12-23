@@ -1,14 +1,10 @@
 #include "openair2/PHY_INTERFACE/IF_Module_NB_IoT.h"
-#include "openair2/PHY_INTERFACE/IF_Module_L2_primitives_NB_IoT.h"
 #include "openair1/SCHED/IF_Module_L1_primitives_NB_IoT.h"
-#include "LAYER2/MAC/extern_NB_IoT.h"
-//#include "LAYER2/MAC/proto_NB_IoT.h"
 
 
 #define MAX_IF_MODULES_NB_IoT 1 
 
 IF_Module_NB_IoT_t *if_inst_NB_IoT[MAX_IF_MODULES_NB_IoT];
-//#include "LAYER2/MAC/proto_NB_IoT.h"
 
 
 IF_Module_NB_IoT_t *IF_Module_init_NB_IoT(int Mod_id){

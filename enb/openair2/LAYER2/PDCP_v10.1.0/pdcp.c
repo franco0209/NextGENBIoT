@@ -48,7 +48,6 @@
 #include "platform_constants.h"
 #include "UTIL/LOG/vcd_signal_dumper.h"
 #include "msc.h"
-#include "openair2/LAYER2/MAC/proto_NB_IoT.h"
 
 # include "UTIL/OSA/osa_defs.h"
 

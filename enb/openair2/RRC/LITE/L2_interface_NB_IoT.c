@@ -29,8 +29,7 @@
  */
 //#include "PHY/defs.h"
 #include "PHY/defs_NB_IoT.h"
-#include "openair2/LAYER2/MAC/proto_NB_IoT.h"
-#include "openair2/LAYER2/MAC/extern_NB_IoT.h"
+#include "nb_mac.h"
 //#include "PHY/INIT/defs_NB_IoT.h"
 //#include "SCHED/defs.h"
 //#include "platform_types.h"
@@ -688,12 +687,7 @@ rlc_op_status_t rlc_data_req_NB_IoT (const protocol_ctxt_t* const ctxt_pP,
               }
               printf("\n");
         */
-        if (block_RLC == 0)
-         { 
-          waiting_flag_from_RLC = 1;
-          block_RLC = 1;
-         }
-                   waiting_flag_from_RLC = 1;
+        nb_mac_hay_datos();
 
         return RLC_OP_STATUS_OK;
       } else {

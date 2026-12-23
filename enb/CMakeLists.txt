@@ -243,7 +243,8 @@ set_target_properties(nb_dl PROPERTIES COMPILE_FLAGS
 add_library(nb_rrc STATIC ${OAI}/../nb/rrc/nb_rrc.cpp)
 set_target_properties(nb_rrc PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
 add_library(nb_mac STATIC ${OAI}/../nb/mac/nb_mac.cpp)
-set_target_properties(nb_mac PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
+set_target_properties(nb_mac PROPERTIES COMPILE_FLAGS
+  "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Wno-missing-field-initializers -Werror")
 set(NB_NUCLEO_LIBS nb_phy nb_dl nb_rrc nb_mac stdc++)
 
 # ---------------------------------------------------------------- bibliotecas
@@ -395,8 +396,6 @@ nb_biblioteca(LFDS
 )
 nb_biblioteca(L2
   ${OAI}/openair2/PHY_INTERFACE/IF_Module_NB_IoT.c
-  ${OAI}/openair2/PHY_INTERFACE/IF_Module_L2_primitives_NB_IoT.c
-  ${OAI}/openair2/LAYER2/openair2_proc.c
   ${OAI}/openair2/LAYER2/PDCP_v10.1.0/pdcp.c
   ${OAI}/openair2/LAYER2/PDCP_v10.1.0/pdcp_fifo.c
   ${OAI}/openair2/LAYER2/PDCP_v10.1.0/pdcp_sequence_manager.c
@@ -429,18 +428,8 @@ nb_biblioteca(L2
   ${OAI}/openair2/RRC/NB/rrc_nb.c
   ${OAI}/openair2/RRC/NB/si_nb.c
   ${OAI}/openair2/RRC/LITE/L2_interface_NB_IoT.c
-  ${OAI}/openair2/LAYER2/MAC/main.c
-  ${OAI}/openair2/LAYER2/MAC/main_NB_IoT.c
-  ${OAI}/openair2/LAYER2/MAC/eNB_scheduler_NB_IoT.c
-  ${OAI}/openair2/LAYER2/MAC/eNB_scheduler_dlsch_NB_IoT.c
-  ${OAI}/openair2/LAYER2/MAC/eNB_scheduler_ulsch_NB_IoT.c
-  ${OAI}/openair2/LAYER2/MAC/eNB_scheduler_bch_NB_IoT.c
-  ${OAI}/openair2/LAYER2/MAC/eNB_scheduler_primitives.c
-  ${OAI}/openair2/LAYER2/MAC/output_handler_NB_IoT.c
-  ${OAI}/openair2/LAYER2/MAC/eNB_scheduler_RA_NB_IoT.c
-  ${OAI}/openair2/LAYER2/MAC/config.c
-  ${OAI}/openair2/LAYER2/MAC/config_NB_IoT.c
-  ${OAI}/openair2/LAYER2/MAC/schedule_tool_NB_IoT.c
+  ${OAI}/openair2/MAC_NB/config_nb.c
+  ${OAI}/openair2/MAC_NB/mac_nb.c
   ${OAI}/openair2/ENB_APP/enb_app.c
   ${OAI}/openair2/ENB_APP/enb_config.c
 )

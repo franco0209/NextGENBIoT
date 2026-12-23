@@ -21,11 +21,10 @@
 #include "LAYER2/PDCP_v10.1.0/pdcp.h"
 #include "ENB_APP/enb_config.h"
 #include "gtpv1u_eNB_task.h"
+#include "nb_mac.h"
 
 enum { INSTANCIA = 0, SRB1BIS = 3 };
-extern int Valid_msg3;           /* MAC: 0 si el último Msg3 no vale */
 extern int nbiot_rlc_reset;      /* RLC: reiniciar las entidades que ya existan al configurarlas */
-void nbiot_mac_liberar(void);
 
 static uint8_t msg4[256];        /* RRCConnectionSetup-NB; ceros detrás */
 
@@ -114,7 +113,7 @@ static void enviar_liberacion(uint16_t rnti, uint8_t tx)
   AssertFatal(n > 0, "RRCConnectionRelease-NB sin codificar\n"); /* es fijo: nada de fuera lo cambia */
   LOG_I(RRC, "UE %x: RRCConnectionRelease-NB\n", rnti);
   a_pdcp(rnti, sdu, n);
-  nbiot_mac_liberar(); /* después de encolarlo (O29) */
+  nb_mac_liberar(); /* después de encolarlo (O29) */
 }
 
 /* O41: S1AP numera las causas de otra forma (TS 36.413 9.2.1.3a). La gramática S1AP R10.5 no tiene mo-ExceptionData: va como
@@ -382,14 +381,13 @@ int8_t mac_rrc_data_ind(const module_id_t mod, const int cc, const frame_t trama
   return 0;
 }
 
-/* Msg3: el Msg4 que le corresponde, o NULL y Valid_msg3 = 0 si no vale */
+/* Msg3: el Msg4 que le corresponde, o NULL si no vale */
 uint8_t *mac_rrc_msg3_ind_NB_IoT(uint8_t *sdu, uint16_t rnti, uint32_t n)
 {
   nb_rrc_identidad_t id;
   uint8_t causa;
   if (nb_codec_msg3(sdu, n, &id, &causa) == 0) return msg4;
   LOG_W(RRC, "UE %x: Msg3 de %u bytes que no vale\n", rnti, n);
-  Valid_msg3 = 0;
   return NULL;
 }
 

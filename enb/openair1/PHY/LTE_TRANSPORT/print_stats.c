@@ -52,7 +52,6 @@ int dump_eNB_stats(PHY_VARS_eNB *eNB, char* buffer, int length)
   uint32_t ulsch_errors=0,dlsch_errors=0;
   uint32_t ulsch_round_attempts[4]= {0,0,0,0},ulsch_round_errors[4]= {0,0,0,0};
   uint32_t dlsch_round_attempts[4]= {0,0,0,0},dlsch_round_errors[4]= {0,0,0,0};
-  uint32_t UE_id_mac, RRC_status;
   eNB_rxtx_proc_t *proc = &eNB->proc.proc_rxtx[0];
   if (eNB==NULL)
     return 0;
@@ -156,13 +155,6 @@ len += sprintf(&buffer[len],"Total DLSCH %d kbits / %d frames ",(eNB->total_tran
 	len += sprintf(&buffer[len],"Mode = %s(%d) ",
 		       mode_string[eNB->UE_stats[UE_id].mode],
 		       eNB->UE_stats[UE_id].mode);
-	UE_id_mac = find_UE_id(eNB->Mod_id,eNB->dlsch[(uint8_t)UE_id][0]->rnti);
-	
-	if (UE_id_mac != -1) {
-	  RRC_status = mac_eNB_get_rrc_status(eNB->Mod_id,eNB->dlsch[(uint8_t)UE_id][0]->rnti);
-	  len += sprintf(&buffer[len],"UE_id_mac = %d, RRC status = %d\n",UE_id_mac,RRC_status);
-	} else
-	  len += sprintf(&buffer[len],"UE_id_mac = -1\n");
 	
         len += sprintf(&buffer[len],"SR received/total: %d/%d (diff %d)\n",
                        eNB->UE_stats[UE_id].sr_received,

@@ -50,6 +50,7 @@
 #include "LAYER2/MAC/defs.h"
 #include "LAYER2/MAC/vars.h"
 #include "LAYER2/MAC/proto.h"
+#include "openair2/MAC_NB/mac_nb.h"
 
 #include "RRC/LITE/vars.h"
 #include "PHY_INTERFACE/vars.h"
@@ -59,10 +60,8 @@
 
 #include "PHY/vars_NB_IoT.h"
 
-#include "LAYER2/MAC/proto_NB_IoT.h"
 
 //#include "LAYER2/MAC/defs_NB_IoT.h"
-//#include "LAYER2/MAC/vars_NB_IoT.h"
 
 ///////////////////////////////////////END/////////////////////////////////////////////////
 
@@ -352,12 +351,6 @@ static void *scope_thread(void *arg) {
     printf("Scope thread has priority %d\n",sched_param.sched_priority);
 
     while (!oai_exit) {
-        if (PHY_vars_eNB_g[0][0]->mac_enabled==1) {
-                len = dump_eNB_l2_stats (stats_buffer, 0);
-                //fl_set_object_label(form_stats_l2->stats_text, stats_buffer);
-                fl_clear_browser(form_stats_l2->stats_text);
-                fl_add_browser_line(form_stats_l2->stats_text, stats_buffer);
-            }
             len = dump_eNB_stats (PHY_vars_eNB_g[0][0], stats_buffer, 0);
 
             if (MAX_NUM_CCs>1)
@@ -1499,7 +1492,6 @@ for (CC_id=0; CC_id<MAX_NUM_CCs; CC_id++) {
 
     openair0_cfg[0].log_level = glog_level;
 
-int eMBMS_active=0;
     if (node_function[0] <= NGFI_RAU_IF4p5) { // don't initialize L2 for RRU
 
       // MP, Nick: Initialization of IF module for NB-IoT should be here
@@ -1512,17 +1504,10 @@ int eMBMS_active=0;
 
         LOG_I(PHY,"Intializing L2\n");
 
-        mac_xface = malloc(sizeof(MAC_xface));
-        l2_init(frame_parms[0],eMBMS_active,(uecap_xer_in==1)?uecap_xer:NULL,
-                0,// cba_group_active
-                0); // HO flag
-
-//initialize L2 for NB-IoT stuff (complementary to legacy OAI initialization)
-
-        l2_init_eNB_NB_IoT();
-
-
+        mac_xface = calloc(1, sizeof(MAC_xface));
+        AssertFatal(mac_xface != NULL, "sin memoria\n");
         mac_xface->macphy_exit = &exit_fun;
+        mac_nb_l2_iniciar();
     } else if (node_function[0] == NGFI_RRU_IF4p5) { // Initialize PRACH in this case
 
     }
@@ -1537,10 +1522,6 @@ int eMBMS_active=0;
 
     printf("ITTI tasks created\n");
 
-    if (phy_test==0) {
-        if (node_function[0]>NGFI_RRU_IF4p5)
-            mac_xface->mrbch_phy_sync_failure (0, 0, 0);
-    }
 
 mlockall(MCL_CURRENT | MCL_FUTURE);
 

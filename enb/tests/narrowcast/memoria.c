@@ -5,9 +5,6 @@
 #include <sys/types.h>
 #include "../../openair3/SCTP/sctp_peer.h"
 #include "LAYER2/MAC/defs_NB_IoT.h"
-#include "LAYER2/MAC/proto_NB_IoT.h"
-#include "LAYER2/MAC/extern_NB_IoT.h"
-#include "LAYER2/MAC/ra_sizes.h"
 
 #include "PHY/defs.h"
 #include "PHY/extern.h"
@@ -16,21 +13,6 @@
 #include "UTIL/MEM/mem_block.h"
 
 #include "../../openair2/RRC/LITE/ccch_nb.h"
-
-static void test_ra_sizes(void)
-{
-  assert(nb_msg3_units(0) == 4);
-  assert(nb_msg3_units(3) == 2);
-  const unsigned delays[] = {21, 25, 41, 73};
-  for (unsigned i = 0; i < 4; ++i) assert(nb_msg3_delay(i) == delays[i]);
-
-  uint32_t index = 99;
-  const unsigned max = get_max_tbs(5);
-  assert(nb_msg4_tbs(0, 5, &index) == 0 && index == 99);
-  assert(nb_msg4_tbs(max + 1, 5, &index) == 0 && index == 99);
-  assert(nb_msg4_tbs(max, 5, &index) == max && index == 7);
-  assert(nb_msg4_tbs(18, 5, &index) >= 18 && index < 7);
-}
 
 static void test_sctp_peer(void)
 {
@@ -85,7 +67,6 @@ static void test_sin_lte(void)
 int __wrap_main(void)
 {
   test_sctp_peer();
-  test_ra_sizes();
   test_msg3();
   test_sin_lte();
   static mem_block_t *blocks[65537];

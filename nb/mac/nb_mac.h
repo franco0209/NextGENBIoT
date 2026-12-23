@@ -1,11 +1,13 @@
-/* nextGeNBIot, núcleo propio: MAC de NB-IoT para el código en C del eNB. De momento, solo cuánto dura cada concesión de
- * subida (docs/mac.md). Un solo hilo, el de radio. */
+/* nextGeNBIot, núcleo propio: MAC de NB-IoT para el código en C del eNB (docs/mac.md). Decide qué se emite y qué se
+ * escucha en cada subtrama. Un solo hilo, el de radio, salvo nb_mac_hay_datos y nb_mac_liberar. */
 #ifndef NB_MAC_H
 #define NB_MAC_H
+#include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+/* Concesiones de subida ------------------------------------------------------------------------------------------- */
 typedef struct {
   int mcs, i_ru;      /* los campos de la DCI N0 */
   int n_ru, tbs;      /* unidades de recurso de 8 ms y bits */
@@ -15,9 +17,68 @@ typedef struct {
 void nb_mac_subida_medida(float snr_db, int recibido);
 /* Se ha ido el módem: lo medido ya no vale */
 void nb_mac_subida_olvidar(void);
-/* La concesión para esos bytes (se cuentan 125 como mucho): la más corta que aguanta la señal medida, o la de siempre, la
- * más robusta, si no se ha medido */
-nb_mac_concesion_t nb_mac_subida_concesion(int bytes);
+
+/* Planificador ---------------------------------------------------------------------------------------------------- */
+typedef struct {
+  int sib1_periodo, sib1_inicio;            /* tramas: cada cuánto se repite el SIB1 y en cuál empieza */
+  int si_ventana, si_cada, si_desfase, si_repeticion;   /* subtramas (si_cada, ventanas): resto de los SIB */
+  int si_bits;
+  const uint8_t *si;
+  int css_rmax[3], css_g;                   /* espacio de búsqueda del acceso, por nivel de cobertura */
+  int uss_rmax, uss_g;                      /* el de cada módem */
+  int ack_rep;                              /* repeticiones del ACK al Msg4 */
+  int nprach_periodo, nprach_ocupa;         /* subtramas */
+  int msg3_mcs;
+  int un_receptor;                          /* no se escuchan dos subidas a la vez */
+  int tono_apartado;                        /* tono de los datos fuera del NPRACH, o -1 */
+  int ul_adaptativa;
+} nb_mac_config_t;
+
+/* Lo que el MAC pide al resto del eNB */
+typedef struct {
+  int (*rlc_pendiente)(uint16_t rnti, int cabe);                   /* bytes por enviar; fija el tamaño de la próxima PDU */
+  int (*rlc_saca)(uint16_t rnti, int cabe, uint8_t *pdu);
+  void (*rlc_llega)(uint16_t rnti, int lcid, const uint8_t *pdu, int n);
+  const uint8_t *(*msg3)(uint16_t rnti, const uint8_t *ccch, int n);   /* los 10 bytes del Msg4, o NULL si no vale */
+  void (*registro)(const char *linea);
+} nb_mac_entorno_t;
+
+typedef struct { uint8_t retardo, recurso, mcs, rep, ndi, ack, dci_rep, tono; } nb_mac_dci_t;
+enum { NB_MAC_NADA, NB_MAC_MIB, NB_MAC_SIB1, NB_MAC_DCI_N1, NB_MAC_DCI_N0, NB_MAC_DATOS };
+typedef struct {
+  int que;
+  uint16_t rnti;
+  int rnti_tipo;
+  nb_mac_dci_t dci;       /* con NB_MAC_DATOS, la que los programa */
+  int desde_k0, rmax;     /* NPDCCH: subtramas desde el comienzo del espacio de búsqueda; Rmax si no es el del módem */
+  int bits;
+  const uint8_t *pdu;     /* vale hasta la próxima subtrama */
+} nb_mac_bajada_t;
+typedef struct { int ack; uint16_t rnti; int bytes; nb_mac_dci_t dci; } nb_mac_subida_t;   /* ack: NPUSCH formato 2 */
+enum { NB_MAC_SUBIDAS = 5 };
+typedef struct {
+  nb_mac_bajada_t bajada;
+  int n_subidas;
+  nb_mac_subida_t subida[NB_MAC_SUBIDAS];
+} nb_mac_orden_t;
+
+void nb_mac_iniciar(const nb_mac_config_t *c, const nb_mac_entorno_t *e);
+/* En cada subtrama: abre el turno (hipertramas incluidas; la vuelta se resuelve dentro), lo recibido y las órdenes */
+void nb_mac_abrir(uint32_t subtrama);
+void nb_mac_preambulo(int indice, int ce, int sfn, int avance);
+/* Tras un preámbulo de radio: el módem está con su acceso y no se le pregunta nada durante un rato */
+void nb_mac_acceso_en_curso(void);
+void nb_mac_ack(uint16_t rnti, int ack);
+void nb_mac_bloque(uint16_t rnti, const uint8_t *mac, int n);
+const nb_mac_orden_t *nb_mac_cerrar(void);
+
+/* Desde cualquier hilo: hay datos nuevos en RLC; el RRC ha soltado la conexión */
+void nb_mac_hay_datos(void);
+void nb_mac_liberar(void);
+
+/* Ganchos de prueba sin radio: ¿empieza aquí el espacio común?, ¿se espera un Msg3? */
+int nb_mac_toca_comun(void);
+int nb_mac_espera_msg3(void);
 
 #ifdef __cplusplus
 }

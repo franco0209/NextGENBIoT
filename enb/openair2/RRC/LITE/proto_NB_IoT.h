@@ -98,7 +98,6 @@ int8_t mac_rrc_data_ind_eNB_NB_IoT(
 //-------------------------------------------
 
 //defined in L2_interface
-void dump_ue_list_NB_IoT(UE_list_NB_IoT_t *listP, int ul_flag);
 //-------------------------------------------
 
 

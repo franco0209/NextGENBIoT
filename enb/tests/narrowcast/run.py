@@ -67,36 +67,11 @@ int main(void){
   for (int k = 3; k < NBIOT_BCCH_TB_BYTES; k++) assert(p[k]==0);
 }
 """
-# Exercise the actual MAC assignments with a nonzero carrier and a sentinel
-# field, catching both an omitted CC_id and a missing zero initializer.
-mac = (root / "openair2/LAYER2/MAC/config_NB_IoT.c").read_text(encoding="latin1")
-begin = mac.index("PHY_Config_NB_IoT_t phycfg")
-end = mac.index("if (mac_inst->if_inst_NB_IoT->PHY_config_req)", begin)
-config = """
-#include <assert.h>
-#include <stddef.h>
-typedef struct {
-    int mod_id, CC_id, rnti, get_MIB, get_COMMON, get_DEDICATED, extra;
-    int *cfg;
-} PHY_Config_NB_IoT_t;
-int main(void) {
-    struct { int config; } instance = {0}, *mac_inst = &instance;
-    int Mod_idP = 1, CC_idP = 2, rntiP = 42, ded_flag = 0;
-    void *radioResourceConfigCommon = &instance, *physicalConfigDedicated = NULL;
-""" + mac[begin:end] + """
-    assert(phycfg.mod_id == 1 && phycfg.CC_id == 2 && phycfg.rnti == 42);
-    assert(phycfg.get_MIB && phycfg.get_COMMON && !phycfg.get_DEDICATED);
-    assert(phycfg.cfg == &instance.config && !phycfg.extra);
-    return 0;
-}
-"""
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     (path / "rrc.c").write_text(test, encoding="utf8")
-    (path / "config.c").write_text(config, encoding="utf8")
     for compiler, std, src in [
         ("gcc", "c99", path/"rrc.c"),
-        ("gcc", "c99", path/"config.c"),
         ("gcc", "c99", Path(__file__).with_name("tx_lead.c")),
         ("g++", "c++11", Path(__file__).with_name("x300.cpp")),
     ]:

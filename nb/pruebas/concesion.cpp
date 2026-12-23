@@ -1,5 +1,5 @@
 // nextGeNBIot: concesiones de subida (nb/mac/subida.hpp), con el receptor de verdad (nb/phy/ul) y el canal simulado. Unos 15 s:
-//   g++ -std=c++20 -O3 -march=haswell -ffast-math nb/pruebas/concesion.cpp nb/phy/ul/nb_ul.cpp nb/mac/nb_mac.cpp
+//   g++ -std=c++20 -O3 -march=haswell -ffast-math nb/pruebas/concesion.cpp nb/phy/ul/nb_ul.cpp
 // (las reglas no dependen de -ffast-math; el receptor se compila siempre así)
 #include <cstdio>
 #include <cstdlib>
@@ -59,15 +59,16 @@ int main() {
     CIERTO(antes <= concesion(bytes, {}).n_ru);
   }
   // La medida baja de golpe y sube despacio
-  nb_mac_subida_medida(30, 1);
-  CIERTO(nb_mac_subida_concesion(125).n_ru == 6);
-  nb_mac_subida_medida(5, 1);
-  CIERTO(nb_mac_subida_concesion(125).n_ru == 10);
-  nb_mac_subida_medida(30, 1);
-  CIERTO(nb_mac_subida_concesion(125).n_ru == 10);
-  nb_mac_subida_olvidar();
-  nb_mac_subida_medida(30, 0);                                       // un bloque perdido no es una medida
-  CIERTO(nb_mac_subida_concesion(60).n_ru == 10);
+  nb::mac::Senal senal;
+  senal.medida(30, true);
+  CIERTO(nb::mac::concesion(125, senal.snr()).n_ru == 6);
+  senal.medida(5, true);
+  CIERTO(nb::mac::concesion(125, senal.snr()).n_ru == 10);
+  senal.medida(30, true);
+  CIERTO(nb::mac::concesion(125, senal.snr()).n_ru == 10);
+  senal.olvidar();
+  senal.medida(30, false);                                       // un bloque perdido no es una medida
+  CIERTO(nb::mac::concesion(60, senal.snr()).n_ru == 10);
   Senal s;
   s.medida(20, true); s.medida(0, false);
   CIERTO(*s.snr() == 14);

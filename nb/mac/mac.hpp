@@ -1,0 +1,557 @@
+// nextGeNBIot: el planificador. Acceso aleatorio, datos de cada módem y difusión. Sin OAI ni estado global: lo que
+// necesita de RLC y RRC entra por nb_mac_entorno_t y lo que decide sale, subtrama a subtrama, en nb_mac_orden_t.
+#pragma once
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <list>
+#include "cabecera.hpp"
+#include "recursos.hpp"
+#include "subida.hpp"
+
+namespace nb::mac {
+
+// NPDSCH: TS 36.213 tabla 16.4.1.5.1-1, los MCS que se usan
+inline constexpr int TBS_DL[14][8] = {
+    {16, 32, 56, 88, 120, 152, 208, 256},       {24, 56, 88, 144, 176, 208, 256, 344},      {32, 72, 144, 176, 208, 256, 328, 424},
+    {40, 104, 176, 208, 256, 328, 440, 568},    {56, 120, 208, 256, 328, 408, 552, 680},    {72, 144, 224, 328, 424, 504, 680, 872},
+    {88, 176, 256, 392, 504, 600, 808, 1032},   {104, 224, 328, 472, 584, 680, 968, 1224},  {120, 256, 392, 536, 680, 808, 1096, 1352},
+    {136, 296, 456, 616, 776, 936, 1256, 1544}, {144, 328, 504, 680, 872, 1032, 1384, 1736}, {176, 376, 584, 776, 1000, 1192, 1608, 2024},
+    {208, 440, 680, 904, 1128, 1352, 1800, 2280}, {224, 488, 744, 1128, 1256, 1544, 2024, 2536}};
+inline constexpr int N_SF[8] = {1, 2, 3, 4, 5, 6, 8, 10};
+inline constexpr int REP_DL[3] = {1, 2, 4};                          // repeticiones del NPDSCH del acceso por nivel de cobertura
+inline constexpr int MCS_RAR[3] = {4, 10, 4}, MCS_MSG4 = 5, MCS_DATOS = 4;
+inline constexpr int RETARDO_DATOS = 5;                              // del final del NPDCCH al NPDSCH, más k0
+inline constexpr int RETARDO_ACK[4] = {13, 15, 17, 18};              // TS 36.213 tabla 16.4.2-2
+inline constexpr int RETARDO_MSG3[4] = {12, 16, 32, 64}, RETARDO_SUBIDA[4] = {8, 16, 32, 64};
+inline constexpr int N_RU_MSG3[8] = {4, 3, 1, 1, 1, 1, 1, 1};
+inline constexpr int ESPERA_RX = 3;                                  // la capa física escucha con tres subtramas de adelanto
+inline constexpr int DV[16] = {0, 10, 14, 19, 26, 36, 49, 67, 84, 125, 171, 234, 321, 768, 1500, 1500};   // TS 36.321 tabla 6.1.3.10-1
+inline constexpr int BSR[64] = {0, 10, 12, 14, 17, 19, 22, 26, 31, 36, 42, 49, 57, 67, 78, 91, 105, 125, 146, 171, 200, 234,
+    274, 321, 376, 440, 515, 603, 706, 826, 967, 1132, 1326, 1552, 1817, 2127, 2490, 2915, 3413, 3995, 4677, 5476, 6411, 7505,
+    8787, 10287, 12043, 14099, 16507, 19325, 22624, 26487, 31009, 36304, 42502, 49759, 58255, 68201, 79846, 93479, 109439,
+    128125, 150000, 300000};
+inline constexpr std::uint16_t TC_RNTI = 0x0101;                     // de momento, un módem
+
+// Retardo k0 del NPDSCH (TS 36.213 tabla 16.4.1-1)
+inline int k0_datos(int i, int rmax) { return !i ? 0 : rmax >= 128 ? 16 << (i - 1) : i <= 4 ? 4 * i : 1 << i; }
+// Repeticiones del NPDCCH dentro de Rmax (tablas 16.6-1 y 16.6-2)
+inline int campo_rep_dci(int r, int rmax) {
+  int campo = 0;
+  for (int x = rmax >= 8 ? rmax / 8 : 1; x < r; x *= 2) campo++;
+  return campo;
+}
+inline int campo_rep_datos(int r) { int i = 0; while (1 << i < r) i++; return i; }
+
+class Mac {
+ public:
+  Mac(const nb_mac_config_t &c, const nb_mac_entorno_t &e) : c_(c), e_(e), dl_(c_), ul_(c_) {}
+  Mac(const Mac &) = delete;
+
+  void abrir(Sf t) {
+    ahora_ = t;
+    if (empezado_) return;
+    empezado_ = true;
+    dl_.horizonte(t / c_.si_ventana * c_.si_ventana);
+    ampliar(t + 1 + 160);
+  }
+
+  // Lo recibido ----------------------------------------------------------------------------------------------------
+  void preambulo(int indice, int ce, int sfn, int avance) {
+    if (accesos_.size() == 50) accesos_.erase(std::ranges::min_element(accesos_, {}, &Acceso::orden));
+    accesos_.push_back({.orden = ++n_accesos_, .preambulo = indice, .ce = std::clamp(ce, 0, 2), .avance = avance,
+                        .ra_rnti = std::uint16_t((sfn >> 2) + 1)});
+  }
+  // Tras un preámbulo el módem está a lo del acceso: no se le pregunta nada hasta que llegue algo o pase un rato
+  void acceso_en_curso() { pausa_ = ahora_ + 596; }
+
+  void ack(std::uint16_t rnti, bool si) {
+    Ue *u = buscar(rnti);
+    if (!u) return di("HARQ de un RNTI desconocido (%x): se ignora", rnti);
+    if (u->hace == ESPERA_ACK) {
+      u->hace = NADA;
+      if (si) {
+        u->intentos = 0;
+        u->ul_ultima.reset();
+        if (u->liberacion == ESPERA_ENTREGA) {
+          u->liberacion_desde = ahora_;
+          if (e_.rlc_pendiente(rnti, 0) == 0) u->liberacion = ENTREGADA;
+        }
+      } else {
+        di("Datos de bajada: NACK, intento %d", u->intentos + 1);
+        if (++u->intentos <= 6) u->repite = u->hay_datos = true;
+        else u->intentos = 0;
+      }
+      return;
+    }
+    const auto a = std::ranges::find_if(accesos_, [=](const Acceso &x) { return x.fase >= MSG4 && x.rnti == rnti; });
+    di("MSG4 %sACK: UE %x %s", si ? "" : "N", rnti, si ? "conectado" : "se retransmite");
+    if (a == accesos_.end()) return;
+    if (!si) {
+      if (a->envios <= 4) a->fase = MSG4;
+      return;
+    }
+    accesos_.erase(a);
+    u->conectado = true;
+    u->hace = u->por_subir > 0 ? SUBIR : BAJAR;
+  }
+
+  void bloque(std::uint16_t rnti, std::span<const std::uint8_t> b) {
+    pausa_ = 0;
+    recibir(rnti, b);
+    if (Ue *u = buscar(rnti); u && u->liberacion == ENTREGADA) soltar(*u, "confirmada por el modem");
+  }
+
+  // Al final de la subtrama: qué se hace con cada módem y qué sale ------------------------------------------------
+  const nb_mac_orden_t &cerrar(bool hay_datos, bool liberar) {
+    for (Ue &u : ues_) {
+      u.hay_datos |= hay_datos;
+      if (liberar) u.liberacion = PEDIDA;
+      decidir(u);
+    }
+    dl_.olvidar(ahora_);
+    ul_.olvidar(ahora_);
+    const Sf k0 = ahora_ + 1;
+    const int t_uss = c_.uss_rmax * c_.uss_g;
+    const bool uss = k0 % t_uss == t_uss / 4;
+    if (toca_comun()) {
+      ampliar(k0 + 256);
+      for (auto i = accesos_.begin(); i != accesos_.end();) { const auto a = i++; if (a->fase == RAR) responder(a, k0); }
+      for (Acceso &a : accesos_) if (a.fase == MSG4) resolver(a, k0);
+      for (Ue &u : ues_) if (u.contencion && u.conectado) turno_comun(u, k0);
+    }
+    if (uss) {
+      ampliar(k0 + t_uss);
+      for (Ue &u : ues_) {
+        if (!u.conectado) continue;
+        if (u.hace == BAJAR) bajar(u, k0);
+        else if (u.hace == SUBIR && u.por_subir > 0 && subir(u, k0, c_.uss_rmax, c_.uss_rmax, u.por_subir)) u.hace = NADA;
+      }
+    }
+    return emitir();
+  }
+
+  bool toca_comun() const { return (ahora_ + 1) % (c_.css_rmax[0] * c_.css_g) == 0; }
+  bool espera_msg3() const { return std::ranges::any_of(accesos_, [](const Acceso &a) { return a.fase == MSG3; }); }
+  Senal senal;                                                       // de momento, un módem
+
+ private:
+  enum Hace { NADA, SUBIR, BAJAR, ESPERA_ACK };
+  enum Liberacion { NO, PEDIDA, ESPERA_ENTREGA, ENTREGADA };
+  struct Ue {
+    std::uint16_t rnti;
+    bool conectado = false;
+    Hace hace = NADA;
+    int por_subir = 0, phr = 0;                                      // bytes; margen de potencia (0..3)
+    // Bajada: el último bloque, por si hay que repetirlo
+    std::vector<std::uint8_t> bloque;
+    bool repite = false, ndi_dl = false, hay_datos = false;
+    int intentos = 0;
+    // Subida
+    bool ndi_ul = false, ndi_dci = false, escuchando = false;        // del último bloque recibido y de la última DCI
+    Sf ul_fin = 0;
+    std::optional<Sf> ul_ultima;                                     // la última vez que se supo de él o se le preguntó
+    int perdidas = 0, sondeos = 0;
+    nb_mac_concesion_t concesion{};
+    std::optional<Sf> contencion;                                    // acceso con C-RNTI por resolver, desde cuándo
+    std::optional<Sf> estado_desde;                                  // estado RLC suelto por enviar, desde cuándo
+    Liberacion liberacion = NO;
+    Sf liberacion_desde = 0;
+  };
+  enum Fase { RAR, MSG3, MSG4, ACK_MSG4 };
+  struct Acceso {
+    unsigned orden;
+    Fase fase = RAR;
+    int preambulo, ce, avance;
+    std::uint16_t ra_rnti, rnti = 0;
+    std::array<std::uint8_t, 18> msg4{};
+    int envios = 0;
+  };
+  using Pdu = std::vector<std::uint8_t>;
+  struct Emision { Sf t; nb_mac_bajada_t que; Pdu pdu; };
+  struct Escucha { Sf t; nb_mac_subida_t que; };
+
+  [[gnu::format(printf, 2, 3)]] void di(const char *f, ...) const {
+    char s[200];
+    va_list a;
+    va_start(a, f);
+    std::vsnprintf(s, sizeof s, f, a);
+    va_end(a);
+    e_.registro(s);
+  }
+  Ue *buscar(std::uint16_t rnti) {
+    const auto i = std::ranges::find(ues_, rnti, &Ue::rnti);
+    return i == ues_.end() ? nullptr : &*i;
+  }
+
+  // Un bloque de subida
+  void recibir(std::uint16_t rnti, std::span<const std::uint8_t> b) {
+    const Bloque partes = leer(b);
+    if (!partes.n) di("cabecera MAC de subida incoherente (%zu bytes): se ignora el bloque", b.size());
+    Ue *u = buscar(rnti);
+    const bool msg3 = !u || !u->escuchando || partes.lleva(CCCH) || partes.lleva(C_RNTI);
+    di("SUBIDA recibida: %zu bytes, %d partes, %s", b.size(), partes.n, msg3 ? "Msg3" : "datos");
+    if (u) {
+      if (partes.lleva(CCCH)) u->ndi_dci = false;
+      u->ndi_ul = !msg3 && !u->ndi_ul;
+      u->escuchando = false;
+      u->perdidas = u->por_subir = 0;
+      u->ul_ultima = ahora_ - 1;
+    }
+    for (const auto &[lcid, d] : partes) {
+      if (lcid == C_RNTI && u && u->conectado && (d[0] << 8 | d[1]) == rnti) otro_acceso(*u);
+      else if (lcid == BSR_CORTO && u) u->por_subir = BSR[d[0] & 0x3F];
+      else if (lcid == CCCH && d.size() >= 2) { msg3_nuevo(rnti, d); u = buscar(rnti); }
+      else if ((lcid == SRB1 || lcid == SRB1BIS) && d.size() >= 2) e_.rlc_llega(rnti, lcid, d.data(), int(d.size()));
+    }
+  }
+
+  void msg3_nuevo(std::uint16_t rnti, std::span<const std::uint8_t> d) {
+    const std::span ccch = d.subspan(1);                             // el primer byte lleva el margen de potencia y lo que queda por subir
+    const std::uint8_t *msg4 = e_.msg3(rnti, ccch.data(), int(ccch.size()));
+    if (!msg4) return di("Msg3 que no vale (RNTI %x)", rnti);
+    const auto a = std::ranges::find_if(accesos_, [=](const Acceso &x) { return x.fase == MSG3 && x.rnti == rnti; });
+    if (a == accesos_.end()) return di("Msg3 sin acceso en curso (RNTI %x)", rnti);
+    di("Receive MSG3: RNTI %x, preambulo %d, CE %d", rnti, a->preambulo, a->ce);
+    accesos_.remove_if([&](const Acceso &x) { return x.fase >= MSG4 && x.rnti == rnti; });
+
+    Ue *u = buscar(rnti);
+    if (!u) {
+      u = &ues_.emplace_back(Ue{.rnti = rnti});
+      u->ul_ultima = ahora_ - 1;
+    }
+    u->conectado = false;
+    u->hace = NADA;
+    u->phr = d[0] >> 4 & 3;
+    u->por_subir = DV[d[0] & 15];
+
+    a->msg4 = {0x20 | 28, CCCH};                                     // identidad de resolución de la contención y CCCH
+    std::copy_n(ccch.begin(), std::min<std::size_t>(6, ccch.size()), a->msg4.begin() + 2);
+    std::copy_n(msg4, 10, a->msg4.begin() + 8);
+    a->fase = MSG4;
+    a->envios = 0;
+    accesos_.splice(accesos_.end(), accesos_, a);
+  }
+
+  // Un módem conectado que vuelve por acceso aleatorio (TS 36.321, 5.1.5): lo que estuviera a medias se repite después
+  void otro_acceso(Ue &u) {
+    if (u.hace == ESPERA_ACK) {
+      u.repite = true;
+      u.intentos = std::max(u.intentos, 1);
+    }
+    if (u.hace == BAJAR || u.hace == ESPERA_ACK) u.hay_datos = true;
+    u.hace = NADA;
+    u.ndi_ul = u.ndi_dci;
+    u.contencion = ahora_ - 1;
+    accesos_.remove_if([&](const Acceso &a) { return a.fase == MSG3 && a.rnti == u.rnti; });
+    di("acceso aleatorio del UE conectado %x: falta resolver la contencion", u.rnti);
+  }
+
+  // Qué toca con un módem
+  void decidir(Ue &u) {
+    if (!u.conectado) {
+      u.sondeos = u.intentos = 0;
+      u.hay_datos = u.repite = false;
+      u.estado_desde.reset();
+      u.contencion.reset();
+      u.liberacion = NO;
+      return;
+    }
+    if (u.liberacion == PEDIDA) {
+      u.liberacion = ESPERA_ENTREGA;
+      u.liberacion_desde = ahora_;
+    } else if (u.liberacion != NO && ahora_ - u.liberacion_desde > 2000) {
+      return soltar(u, "el modem lleva 2 s sin confirmar nada");
+    }
+    if (u.contencion) {
+      if (ahora_ - *u.contencion > 1024) u.contencion.reset();
+      return;
+    }
+    if (u.escuchando) {
+      if (ahora_ < u.ul_fin + 12) return;
+      u.escuchando = false;
+      u.ul_ultima = ahora_;
+      if (u.liberacion == ENTREGADA) return soltar(u, "entregada; no llega su estado RLC");
+      if (u.hace == NADA && ++u.perdidas <= 12) {
+        di("SUBIDA perdida, se repite el turno (%d)", u.perdidas);
+        if (u.por_subir <= 0) u.por_subir = 60;
+        u.hace = SUBIR;
+      }
+      return;
+    }
+    if (u.hace != NADA || ahora_ < pausa_ || (!u.hay_datos && ahora_ % 8)) return;
+    const int pendiente = e_.rlc_pendiente(u.rnti, 0);
+    if (u.hay_datos || pendiente > 4) {
+      u.hay_datos = false;
+      u.sondeos = 0;
+      u.estado_desde.reset();
+      u.hace = BAJAR;
+      return;
+    }
+    // Un estado RLC suelto (4 bytes) espera un poco por si puede ir con datos
+    if (pendiente <= 0) u.estado_desde.reset();
+    else if (!u.estado_desde) u.estado_desde = ahora_;
+    else if (ahora_ - *u.estado_desde >= 64) {
+      u.estado_desde.reset();
+      u.hace = BAJAR;
+      return;
+    }
+    if (u.por_subir > 0) {
+      u.hace = SUBIR;
+      u.sondeos = 0;
+    } else if (u.perdidas <= 12 && u.sondeos < 200 && (!u.ul_ultima || ahora_ > *u.ul_ultima + 40)) {
+      u.sondeos++;                                                   // por si tiene algo y no lo ha dicho
+      u.ul_ultima = ahora_;
+      u.por_subir = 60;
+      u.hace = SUBIR;
+    }
+  }
+  void soltar(Ue &u, const char *motivo) {
+    di("conexion liberada (%s)", motivo);
+    u.conectado = u.escuchando = false;
+    u.hace = NADA;
+    u.por_subir = 0;
+    u.liberacion = NO;
+  }
+
+  // Acceso aleatorio -------------------------------------------------------------------------------------------------
+  int r_comun(int ce) const { return std::max(1, c_.css_rmax[ce] / 8); }
+
+  // El NPDSCH de una DCI: el primer retardo con sitio
+  std::optional<std::pair<int, Tramo>> hueco_datos(Sf fin_dci, int n, int rmax, int retardos) const {
+    for (int i = 0; i < retardos; i++)
+      if (const auto r = dl_.hueco(fin_dci + RETARDO_DATOS + k0_datos(i, rmax), n)) return std::pair{i, *r};
+    return {};
+  }
+  std::optional<std::pair<int, Subida::Turno>> hueco_ack(Sf fin_datos, int rep) const {
+    for (int i = 0; i < 4; i++)
+      if (const auto r = ul_.junto_al_nprach(fin_datos + RETARDO_ACK[i], 2 * rep)) return std::pair{r->tono + 4 * i, *r};
+    return {};
+  }
+
+  void responder(std::list<Acceso>::iterator a, Sf k0) {
+    const int mcs = MCS_RAR[a->ce], rep = REP_DL[a->ce], rmax = c_.css_rmax[a->ce];
+    int i_sf = 0;
+    while (TBS_DL[mcs][i_sf] < 7 * 8) i_sf++;
+    const auto dci = dl_.hueco(k0, r_comun(a->ce));
+    if (!dci) return;
+    const auto rar = hueco_datos(dci->fin, N_SF[i_sf] * rep, rmax, 8);
+    if (!rar) return;
+    std::optional<Subida::Turno> msg3;
+    int retardo = 0;
+    for (; retardo < 4; retardo++)
+      if ((msg3 = ul_.junto_al_nprach(rar->second.fin + RETARDO_MSG3[retardo] + 1, N_RU_MSG3[c_.msg3_mcs] * 8))) break;
+    if (!msg3) return;
+
+    a->rnti = TC_RNTI;
+    // TS 36.321, 6.1.5 y 6.2.3-4: cabecera con el preámbulo, avance de tiempo (11 bits) y concesión del Msg3 (15 bits)
+    Pdu p(TBS_DL[mcs][i_sf] / 8);
+    const int avance = a->avance >> 2 & 0x7FF, concesion = 1 << 14 | msg3->tono << 8 | retardo << 6 | c_.msg3_mcs;
+    p[0] = 0x40 | (a->preambulo & 0x3F);
+    p[1] = avance >> 4;
+    p[2] = avance << 4 | concesion >> 11;
+    p[3] = concesion >> 3;
+    p[4] = concesion << 5;
+    p[5] = a->rnti >> 8;
+    p[6] = a->rnti & 0xFF;
+
+    di("RAR: DCI %lld-%lld, NPDSCH %lld-%lld, Msg3 %lld-%lld", (long long)dci->ini, (long long)dci->fin, (long long)rar->second.ini,
+       (long long)rar->second.fin, (long long)msg3->ini, (long long)msg3->fin);
+    const nb_mac_dci_t d{.retardo = std::uint8_t(rar->first), .recurso = std::uint8_t(i_sf), .mcs = std::uint8_t(mcs),
+                         .rep = std::uint8_t(a->ce)};
+    emitir_datos(*dci, k0, rar->second, a->ra_rnti, 1, d, std::move(p));
+    ul_.reservar(*msg3);
+    escuchas_.push_back({msg3->ini + ESPERA_RX, {.ack = 0, .rnti = a->rnti, .bytes = 11,
+        .dci = {.retardo = std::uint8_t(retardo), .mcs = std::uint8_t(c_.msg3_mcs), .ndi = 1, .dci_rep = 1, .tono = std::uint8_t(msg3->tono)}}});
+    a->fase = MSG3;
+    accesos_.splice(accesos_.end(), accesos_, a);
+  }
+
+  void resolver(Acceso &a, Sf k0) {
+    const int rmax = c_.css_rmax[a.ce];
+    int i_sf = 0;
+    while (TBS_DL[MCS_MSG4][i_sf] < int(a.msg4.size()) * 8) i_sf++;
+    const auto dci = dl_.hueco(k0, r_comun(a.ce));
+    if (!dci) return;
+    const auto datos = hueco_datos(dci->fin, N_SF[i_sf] * REP_DL[a.ce], rmax, 8);
+    if (!datos) return;
+    const auto ack = hueco_ack(datos->second.fin, c_.ack_rep);
+    if (!ack) return;
+    di("MSG4: UE %x, DCI %lld-%lld, NPDSCH %lld-%lld, ACK %lld-%lld", a.rnti, (long long)dci->ini, (long long)dci->fin,
+       (long long)datos->second.ini, (long long)datos->second.fin, (long long)ack->second.ini, (long long)ack->second.fin);
+    const nb_mac_dci_t d{.retardo = std::uint8_t(datos->first), .recurso = std::uint8_t(i_sf), .mcs = MCS_MSG4,
+                         .rep = std::uint8_t(a.ce), .ndi = 1, .ack = std::uint8_t(ack->first)};
+    Pdu p(a.msg4.begin(), a.msg4.end());
+    p.resize(TBS_DL[MCS_MSG4][i_sf] / 8);
+    emitir_datos(*dci, k0, datos->second, a.rnti, 0, d, std::move(p));
+    escuchar_ack(ack->second, a.rnti, d);
+    a.fase = ACK_MSG4;
+    a.envios++;
+  }
+
+  // El módem conectado que hizo un acceso espera una DCI N0 con su RNTI en el espacio común
+  void turno_comun(Ue &u, Sf k0) {
+    if (!subir(u, k0, r_comun(0), c_.css_rmax[0], u.por_subir > 0 ? u.por_subir : 60, true)) return;
+    u.contencion.reset();
+    di("contencion: DCI N0 en el espacio comun desde %lld, subida hasta %lld", (long long)k0, (long long)u.ul_fin);
+  }
+
+  // Datos de un módem ------------------------------------------------------------------------------------------------
+  void bajar(Ue &u, Sf k0) {
+    if (!u.repite && !juntar(u)) { u.hace = NADA; return; }
+    u.repite = true;                                                 // si ahora no hay sitio, el mismo en el siguiente turno
+    const int r = c_.uss_rmax;
+    int i_sf = 0;
+    while (TBS_DL[MCS_DATOS][i_sf] < int(u.bloque.size()) * 8) i_sf++;
+    const auto dci = dl_.hueco(k0, r);
+    if (!dci) return;
+    const auto datos = hueco_datos(dci->fin, N_SF[i_sf] * r, r, 1);
+    if (!datos) return;
+    const auto ack = hueco_ack(datos->second.fin, 1);
+    if (!ack) return;
+    if (!u.intentos) u.ndi_dl = !u.ndi_dl;
+    di("DATOS: UE %x, DCI %lld-%lld, NPDSCH %lld-%lld, ACK %lld-%lld, %zu bytes", u.rnti, (long long)dci->ini, (long long)dci->fin,
+       (long long)datos->second.ini, (long long)datos->second.fin, (long long)ack->second.ini, (long long)ack->second.fin, u.bloque.size());
+    const nb_mac_dci_t d{.recurso = std::uint8_t(i_sf), .mcs = MCS_DATOS, .rep = std::uint8_t(campo_rep_datos(r)), .ndi = u.ndi_dl,
+                         .ack = std::uint8_t(ack->first), .dci_rep = std::uint8_t(campo_rep_dci(r, c_.uss_rmax))};
+    emitir_datos(*dci, k0, datos->second, u.rnti, 3, d, u.bloque);
+    escuchar_ack(ack->second, u.rnti, d);
+    u.repite = false;
+    u.hace = ESPERA_ACK;
+  }
+  // El bloque siguiente: el estado RLC y, si cabe algo más, datos
+  bool juntar(Ue &u) {
+    const int cabe = TBS_DL[MCS_DATOS][7] / 8;
+    std::array<std::uint8_t, 320> a, b;
+    e_.rlc_pendiente(u.rnti, cabe - 3);
+    const int na = e_.rlc_saca(u.rnti, cabe, a.data());
+    const bool otra = cabe - 5 > na + 10;
+    e_.rlc_pendiente(u.rnti, otra ? cabe - 5 - na : 0);
+    const int nb = otra ? e_.rlc_saca(u.rnti, cabe, b.data()) : 0;
+    if (na + nb == 0) return false;
+    Pdu &p = u.bloque;
+    p.clear();
+    for (const int n : {na, nb})
+      if (n) p.insert(p.end(), {0x20 | SRB1BIS, std::uint8_t(n)});
+    p.push_back(RELLENO);
+    p.insert(p.end(), a.begin(), a.begin() + na);
+    p.insert(p.end(), b.begin(), b.begin() + nb);
+    int i = 0;
+    while (i < 7 && TBS_DL[MCS_DATOS][i] < int(p.size()) * 8) i++;
+    p.resize(TBS_DL[MCS_DATOS][i] / 8);
+    return true;
+  }
+
+  nb_mac_concesion_t concesion_de(const Ue &u, int bytes, bool ndi) const {
+    if (c_.ul_adaptativa) {
+      // Un bloque perdido se repite con el tamaño que tenía
+      if (u.perdidas > 0 && ndi == u.ndi_dci && u.concesion.n_ru) return u.concesion;
+      return concesion(bytes, senal.snr());
+    }
+    constexpr int TOPE[4] = {3, 3, 6, 10};                           // el MCS que permite el margen de potencia
+    const int tope = bytes == 10 || bytes == 31 ? 8 : TOPE[u.phr], bits = std::min(bytes, BITS_MAX / 8) * 8;
+    int m = MCS_MIN, i = 0;
+    while (m < tope && TBS[m - MCS_MIN][7] < bits) m++;
+    while (i < 7 && TBS[m - MCS_MIN][i] < bits) i++;
+    return {m, i, N_RU[i], TBS[m - MCS_MIN][i]};
+  }
+  bool subir(Ue &u, Sf k0, int r, int rmax, int bytes, bool comun = false) {
+    const auto dci = dl_.hueco(k0, r);
+    if (!dci) return false;
+    const bool ndi = !u.ndi_ul;
+    const nb_mac_concesion_t g = concesion_de(u, bytes, ndi);
+    for (int i = 0; i < 4; i++) {
+      const auto turno = ul_.datos(dci->fin + RETARDO_SUBIDA[i] + 1, 8 * g.n_ru);
+      if (!turno) continue;
+      const nb_mac_dci_t d{.retardo = std::uint8_t(i), .recurso = std::uint8_t(g.i_ru), .mcs = std::uint8_t(g.mcs), .ndi = ndi,
+                           .dci_rep = std::uint8_t(campo_rep_dci(r, rmax)), .tono = std::uint8_t(turno->tono)};
+      dl_.reservar(*dci);
+      ul_.reservar(*turno);
+      emisiones_.push_back({dci->ini, {.que = NB_MAC_DCI_N0, .rnti = u.rnti, .dci = d, .desde_k0 = int(dci->ini - k0),
+                                       .rmax = comun ? rmax : 0}, {}});
+      escuchas_.push_back({turno->ini + ESPERA_RX, {.ack = 0, .rnti = u.rnti, .bytes = g.tbs / 8, .dci = d}});
+      u.concesion = g;
+      u.ndi_dci = ndi;
+      u.escuchando = true;
+      u.ul_fin = turno->fin + ESPERA_RX;
+      return true;
+    }
+    return false;
+  }
+
+  // Salida ------------------------------------------------------------------------------------------------------------
+  void emitir_datos(Tramo dci, Sf k0, Tramo datos, std::uint16_t rnti, int rnti_tipo, nb_mac_dci_t d, Pdu p) {
+    dl_.reservar(dci);
+    dl_.reservar(datos);
+    emisiones_.push_back({dci.ini, {.que = NB_MAC_DCI_N1, .rnti = rnti, .rnti_tipo = rnti_tipo, .dci = d, .desde_k0 = int(dci.ini - k0)}, {}});
+    const int bits = int(p.size()) * 8;
+    emisiones_.push_back({datos.ini, {.que = NB_MAC_DATOS, .rnti = rnti, .rnti_tipo = 1, .dci = d, .bits = bits}, std::move(p)});
+  }
+  void escuchar_ack(Subida::Turno t, std::uint16_t rnti, nb_mac_dci_t d) {
+    ul_.reservar(t);
+    escuchas_.push_back({t.ini + ESPERA_RX, {.ack = 1, .rnti = rnti, .bytes = 0, .dci = d}});
+  }
+
+  // Alarga lo programable y coloca los SIB de las ventanas nuevas
+  void ampliar(Sf hasta) {
+    const Sf v = c_.si_ventana, antes = dl_.horizonte();
+    if (hasta <= antes) return;
+    dl_.horizonte((hasta + v - 1) / v * v);
+    for (Sf i = antes; i < hasta; i += v)
+      if (i / v % c_.si_cada == 0) sib(i + c_.si_desfase);
+  }
+  void sib(Sf ini) {
+    int quedan = (c_.si_bits <= 120 ? 2 : 8) * 4;                    // cuatro repeticiones
+    std::vector<Tramo> trozos;
+    for (Sf i = ini; quedan && i < ini + c_.si_ventana; i += c_.si_repeticion) {
+      Tramo t{dl_.siguiente(i), i + 9};
+      for (Sf j = i; quedan && j < i + 10; j++)
+        if (dl_.util(j) && --quedan == 0) t.fin = j;
+      trozos.push_back(t);
+    }
+    if (quedan) return;
+    for (const Tramo &t : trozos) {
+      dl_.reservar(t);
+      emisiones_.push_back({t.ini, {.que = NB_MAC_DATOS, .rnti = 0xFFFF, .rnti_tipo = 1, .dci = {.recurso = 8, .mcs = 2},
+                                    .bits = c_.si_bits, .pdu = c_.si}, {}});
+    }
+  }
+
+  const nb_mac_orden_t &emitir() {
+    orden_ = {};
+    if (ahora_ % 10 == 0) orden_.bajada.que = NB_MAC_MIB;
+    else if (dl_.sib1(ahora_)) orden_.bajada.que = NB_MAC_SIB1;
+    std::erase_if(emisiones_, [&](Emision &x) {
+      if (x.t > ahora_) return false;
+      if (x.t == ahora_ && orden_.bajada.que == NB_MAC_NADA) {
+        orden_.bajada = x.que;
+        if (!x.pdu.empty()) {
+          pdu_ = std::move(x.pdu);
+          orden_.bajada.pdu = pdu_.data();
+        }
+      }
+      return true;
+    });
+    std::erase_if(escuchas_, [&](const Escucha &x) {
+      if (x.t == ahora_ && orden_.n_subidas < NB_MAC_SUBIDAS) orden_.subida[orden_.n_subidas++] = x.que;
+      return x.t <= ahora_;
+    });
+    return orden_;
+  }
+
+  const nb_mac_config_t c_;
+  const nb_mac_entorno_t e_;
+  Sf ahora_ = 0, pausa_ = 0;
+  bool empezado_ = false;
+  Bajada dl_;
+  Subida ul_;
+  std::list<Acceso> accesos_;
+  unsigned n_accesos_ = 0;
+  std::list<Ue> ues_;
+  std::vector<Emision> emisiones_;
+  std::vector<Escucha> escuchas_;
+  Pdu pdu_;
+  nb_mac_orden_t orden_{};
+};
+
+}  // namespace nb::mac
