@@ -2,7 +2,7 @@
 # etapa «compilacion», u otra candidata) y lo que dependa de ellos. Tarda segundos si no cambia la construcción.
 #   docker build -f docker/candidata/Dockerfile --build-arg BASE=nextgenbiot/compilacion:22.04 -t nextgenbiot/candidata:NOMBRE .
 # También copia los CMakeLists.txt: si cambian, make vuelve a configurar y recompila todo (minutos y ~2 GB de capa).
-# El código generado (ASN.1, asn1tostruct.py) solo se rehace al configurar: si cambia su origen, se configura a mano.
+# El código generado (ASN.1) solo se rehace al configurar: si cambia su origen, se configura a mano.
 # Deja en /opt/nextgenbiot el binario sin símbolos, para docker/candidata/Dockerfile.ejecucion. No sustituye a la
 # comprobación final: lo que se da por bueno se compila desde cero con docker/e3a.
 ARG BASE=nextgenbiot/compilacion:22.04
@@ -14,7 +14,7 @@ WORKDIR /opt/oai/cmake_targets/lte_build_oai/build
 RUN rm -f /tmp/reconfigurar && cd /opt/oai-nuevo \
     && find . -type f | sort | while read -r f; do \
          if ! cmp -s "$f" "/opt/oai/$f"; then mkdir -p "$(dirname "/opt/oai/$f")"; cp "$f" "/opt/oai/$f"; echo "cambia: $f"; \
-           case "$f" in *asn1tostruct.py|*.asn) : > /tmp/reconfigurar ;; esac; fi; \
+           case "$f" in *fix_asn1*|*.asn) : > /tmp/reconfigurar ;; esac; fi; \
        done \
     && cd /opt/oai && find . -type f ! -path './cmake_targets/lte_build_oai/*' | while read -r f; do \
          [ -e "/opt/oai-nuevo/$f" ] || { rm -f "$f"; echo "se quita: $f"; }; \

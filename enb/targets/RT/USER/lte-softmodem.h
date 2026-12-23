@@ -32,7 +32,6 @@
 #include "PHY/defs.h"
 #include "SIMULATION/ETH_TRANSPORT/proto.h"
 
-#include "s1ap_eNB.h"
 
 extern pthread_cond_t sync_cond;
 extern pthread_mutex_t sync_mutex;

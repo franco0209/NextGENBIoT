@@ -40,9 +40,6 @@
 #include "UTIL/OTG/otg.h"
 #include "UTIL/OTG/otg_externs.h"
 # include "intertask_interface.h"
-#   include "s1ap_eNB.h"
-#   include "sctp_eNB_task.h"
-#include "sctp_default_values.h"
 #include "SystemInformationBlockType2.h"
 #include "LAYER2/MAC/extern.h"
 #include "PHY/extern.h"
@@ -483,8 +480,8 @@ static int enb_check_band_frequencies(char* lib_config_file_name_pP,
   return errors;
 }
 
-extern int asn_debug;
-extern int asn1_xer_print;
+int asn_debug;
+int asn1_xer_print;
 
 #define libconfig_int int
 const Enb_properties_array_t *enb_config_init(char* lib_config_file_name_pP)
@@ -777,11 +774,7 @@ const Enb_properties_array_t *enb_config_init(char* lib_config_file_name_pP)
       setting_enb = config_setting_get_elem(setting, i);
 
       if (! config_setting_lookup_int(setting_enb, ENB_CONFIG_STRING_ENB_ID, &enb_id)) {
-        /* Calculate a default eNB ID */
-        uint32_t hash;
-
-        hash = s1ap_generate_eNB_id ();
-        enb_id = i + (hash & 0xFFFF8);
+        enb_id = 0xe00 + i; /* el de las configuraciones de campo */
       }
 
       //Identification Parameters
@@ -3496,7 +3489,6 @@ switch (bcch_modificationPeriodCoeff) {
 
             if (strcmp(active, "yes") == 0) {
               enb_properties.properties[enb_properties_index]->mme_ip_address[j].active = 1;
-              EPC_MODE_ENABLED = 1;
             } // else { (calloc)
 
             if (strcmp(preference, "ipv4") == 0) {
@@ -3618,8 +3610,8 @@ switch (bcch_modificationPeriodCoeff) {
     }
     
           // SCTP SETTING
-          enb_properties.properties[enb_properties_index]->sctp_out_streams = SCTP_OUT_STREAMS;
-          enb_properties.properties[enb_properties_index]->sctp_in_streams  = SCTP_IN_STREAMS;
+          enb_properties.properties[enb_properties_index]->sctp_out_streams = 16;
+          enb_properties.properties[enb_properties_index]->sctp_in_streams  = 16;
           subsetting = config_setting_get_member (setting_enb, ENB_CONFIG_STRING_SCTP_CONFIG);
 
           if (subsetting != NULL) {

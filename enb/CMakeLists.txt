@@ -138,7 +138,6 @@ set(NB_CABECERAS
   ${OAI}/openair3/NAS/COMMON/IES
   ${OAI}/openair3/NAS/COMMON/UTIL
   ${OAI}/openair3/SECU
-  ${OAI}/openair3/SCTP
   ${OAI}/openair3/UDP
   ${OAI}/openair3/GTPV1-U
   ${OAI}/targets/COMMON
@@ -196,8 +195,6 @@ nb_ejecutar(${GEN_ASN1} ${RRC_DIR} ${RRC_GRAMATICA})
 nb_ejecutar(${FIX_ASN1} ${RRC_DIR} RRC Rel14)
 nb_ejecutar(${GEN_ASN1} ${S1AP_DIR} ${S1AP_ASN}/S1AP-CommonDataTypes.asn ${S1AP_ASN}/S1AP-Constants.asn
                          ${S1AP_ASN}/S1AP-IEs.asn ${S1AP_ASN}/S1AP-PDU.asn)
-nb_ejecutar(${PYTHON_EXECUTABLE} ${OAI}/openair3/S1AP/MESSAGES/ASN1/asn1tostruct.py
-            -f${S1AP_ASN}/S1AP-PDU-Contents.asn -o${S1AP_DIR})
 nb_ejecutar(${FIX_ASN1} ${S1AP_DIR} S1AP R10)
 file(GLOB RRC_GENERADO ${RRC_DIR}/*.c)
 file(GLOB S1AP_GENERADO ${S1AP_DIR}/*.c)
@@ -218,7 +215,7 @@ else()
       -o ${GEN}/messages.xml)
 endif()
 add_custom_command(OUTPUT ${GEN}/messages.xml COMMAND ${XML_ORDEN}
-  DEPENDS ${S1AP_DIR}/s1ap_ies_defs.h ${RRC_DIR}/asn1_constants.h)
+  DEPENDS ${S1AP_DIR}/S1AP-PDU.h ${RRC_DIR}/asn1_constants.h)
 add_custom_command(OUTPUT ${GEN}/messages_xml.h
   COMMAND sed -e 's/ *//' -e 's/\"/\\\\\"/g' -e 's/^/\"/' -e 's/$$/\\\\n\"/' ${GEN}/messages.xml > ${GEN}/messages_xml.h
   DEPENDS ${GEN}/messages.xml)
@@ -229,7 +226,7 @@ add_custom_command(OUTPUT ${GEN}/messages_xml.h
 if(NOT CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 10)
   message(FATAL_ERROR "nextGeNBIot necesita g++ >= 10: la bajada (nb/phy/dl) y la subida nueva son C++20")
 endif()
-list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/rrc ${OAI}/../nb/mac)
+list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/rrc ${OAI}/../nb/mac ${OAI}/../nb/s1ap)
 # Subida: -ffast-math solo aquí y solo al compilar; al enlazar cambiaría el redondeo de todo el eNB.
 add_library(nb_phy STATIC ${OAI}/../nb/phy/ul/nb_ul.cpp)
 set_target_properties(nb_phy PROPERTIES COMPILE_FLAGS
@@ -245,7 +242,10 @@ set_target_properties(nb_rrc PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fvi
 add_library(nb_mac STATIC ${OAI}/../nb/mac/nb_mac.cpp)
 set_target_properties(nb_mac PROPERTIES COMPILE_FLAGS
   "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Wno-missing-field-initializers -Werror")
-set(NB_NUCLEO_LIBS nb_phy nb_dl nb_rrc nb_mac stdc++)
+# Enlace S1 con el MME
+add_library(nb_s1ap STATIC ${OAI}/../nb/s1ap/nb_s1ap.cpp)
+set_target_properties(nb_s1ap PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
+set(NB_NUCLEO_LIBS nb_phy nb_dl nb_rrc nb_mac nb_s1ap stdc++)
 
 # ---------------------------------------------------------------- bibliotecas
 function(nb_biblioteca nombre)
@@ -261,21 +261,14 @@ nb_biblioteca(RRC_LIB
 )
 nb_biblioteca(S1AP_LIB
   ${S1AP_GENERADO}
-  ${OAI}/openair3/S1AP/s1ap_common.c
+  ${OAI}/openair3/S1AP/codec_s1ap.c
 )
 nb_biblioteca(S1AP_ENB
-  ${OAI}/openair3/S1AP/s1ap_eNB.c
-  ${OAI}/openair3/S1AP/s1ap_eNB_context_management_procedures.c
-  ${OAI}/openair3/S1AP/s1ap_eNB_decoder.c
-  ${OAI}/openair3/S1AP/s1ap_eNB_encoder.c
-  ${OAI}/openair3/S1AP/s1ap_eNB_handlers.c
-  ${OAI}/openair3/S1AP/s1ap_eNB_itti_messaging.c
-  ${OAI}/openair3/S1AP/s1ap_eNB_management_procedures.c
-  ${OAI}/openair3/S1AP/s1ap_eNB_nas_procedures.c
-  ${OAI}/openair3/S1AP/s1ap_eNB_nnsf.c
-  ${OAI}/openair3/S1AP/s1ap_eNB_trace.c
-  ${OAI}/openair3/S1AP/s1ap_eNB_ue_context.c
+  ${OAI}/openair3/S1AP/enlace_sctp.c
+  ${OAI}/openair3/S1AP/s1ap_nb.c
 )
+set_source_files_properties(${OAI}/openair3/S1AP/codec_s1ap.c ${OAI}/openair3/S1AP/enlace_sctp.c ${OAI}/openair3/S1AP/s1ap_nb.c
+  PROPERTIES COMPILE_FLAGS "-Wall -Wextra")
 nb_biblioteca(GTPV1U
   ${OAI}/openair3/GTPV1-U/nw-gtpv1u/src/NwGtpv1uTunnelEndPoint.c
   ${OAI}/openair3/GTPV1-U/nw-gtpv1u/src/NwGtpv1uTrxn.c
@@ -304,11 +297,6 @@ nb_biblioteca(UTIL
 )
 nb_biblioteca(HASHTABLE
   ${OAI}/common/utils/hashtable/hashtable.c
-)
-nb_biblioteca(SCTP_CLIENT
-  ${OAI}/openair3/SCTP/sctp_common.c
-  ${OAI}/openair3/SCTP/sctp_eNB_task.c
-  ${OAI}/openair3/SCTP/sctp_eNB_itti_messaging.c
 )
 nb_biblioteca(UDP
   ${OAI}/openair3/UDP/udp_eNB_task.c
@@ -463,7 +451,7 @@ set_target_properties(lte-softmodem PROPERTIES LINK_FLAGS "-Wl,-rpath -Wl,${CMAK
 # BUILD_RPATH existe desde CMake 3.8; en la cadena de 16.04 (3.5) se ignora y queda la ruta de compilación.
 set_target_properties(lte-softmodem PROPERTIES BUILD_RPATH "$ORIGIN")
 target_link_libraries(lte-softmodem
-  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB GTPV1U SECU_OSA UTIL HASHTABLE SCTP_CLIENT UDP SCHED_LIB PHY LFDS L2 ITTI ${NB_NUCLEO_LIBS} -Wl,--end-group
+  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB GTPV1U SECU_OSA UTIL HASHTABLE UDP SCHED_LIB PHY LFDS L2 ITTI ${NB_NUCLEO_LIBS} -Wl,--end-group
   -lxml2 -lpthread -lm -lconfig -lrt -lcrypt -lcrypto -lssl -lcrypto -lnettle -lsctp -lforms -ldl -lssl -lnettle -lsctp -lforms -ldl -Wl,-rpath,/usr/lib64/atlas)
 
 # ---------------------------------------------------------------- controlador del USRP (dlopen liboai_device.so)

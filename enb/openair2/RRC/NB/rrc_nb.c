@@ -5,6 +5,7 @@
  * vez al arrancar. */
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "rrc_nb.h"
 #include "codec_nb.h"
 #include "nb_rrc.h"
@@ -130,11 +131,10 @@ static rrc_establishment_cause_t causa_s1ap(uint8_t causa)
 
 static void s1_inicial(const nb_rrc_inicial_t *i)
 {
-  if (!EPC_MODE_ENABLED) return;
   MessageDef *m = itti_alloc_new_message(TASK_RRC_ENB, S1AP_NAS_FIRST_REQ);
   s1ap_nas_first_req_t *q = &S1AP_NAS_FIRST_REQ(m);
   memset(q, 0, sizeof(*q));
-  q->ue_initial_id = i->id_inicial;
+  q->eNB_ue_s1ap_id = i->s1;
   q->establishment_cause = causa_s1ap(i->causa);
   q->nas_pdu = copia(i->nas); /* lo libera S1AP */
   if (i->identidad.tipo == NB_RRC_ID_S_TMSI) {
@@ -158,7 +158,6 @@ static void s1_inicial(const nb_rrc_inicial_t *i)
 
 static void s1_nas(uint32_t s1, nb_rrc_nas_t nas)
 {
-  if (!EPC_MODE_ENABLED) return;
   MessageDef *m = itti_alloc_new_message(TASK_RRC_ENB, S1AP_UPLINK_NAS);
   S1AP_UPLINK_NAS(m).eNB_ue_s1ap_id = s1;
   S1AP_UPLINK_NAS(m).nas_pdu = copia(nas); /* lo libera S1AP */
@@ -201,8 +200,6 @@ static void s1_perdido(uint32_t s1)
 {
   MessageDef *m = itti_alloc_new_message(TASK_RRC_ENB, S1AP_UE_CONTEXT_RELEASE_REQ);
   S1AP_UE_CONTEXT_RELEASE_REQ(m).eNB_ue_s1ap_id = s1;
-  S1AP_UE_CONTEXT_RELEASE_REQ(m).cause = S1AP_CAUSE_RADIO_NETWORK;
-  S1AP_UE_CONTEXT_RELEASE_REQ(m).cause_value = 21; /* radio-connection-with-ue-lost, TS 36.413 9.2.1.3 */
   itti_send_msg_to_task(TASK_S1AP, INSTANCIA, m);
 }
 
@@ -254,7 +251,7 @@ static void configurar(const RrcConfigurationReq *q)
       .s1_contexto_hecho = s1_contexto_hecho, .s1_liberado = s1_liberado, .s1_perdido = s1_perdido,
       .crear_tuneles = crear_tuneles, .borrar_tuneles = borrar_tuneles, .aviso = aviso};
   AssertFatal(nb_ajustes()->cp_ciot, "cp_ciot = false ya no existe: el eNB solo lleva los datos por NAS (CP-CIoT)\n");
-  AssertFatal(nb_rrc_iniciar(&salida) == 0, "el nucleo RRC no arranca\n");
+  AssertFatal(nb_rrc_iniciar(&salida, (uint32_t)time(NULL)) == 0, "el nucleo RRC no arranca\n");
 
   SRB_ToAddModList_NB_r13_t *srb = NULL;
   struct PhysicalConfigDedicated_NB_r13 *fisica = NULL;
@@ -277,7 +274,7 @@ static void contexto_inicial(s1ap_initial_context_setup_req_t *q)
     p[k].nas = (nb_rrc_nas_t){e->nas_pdu.buffer, e->nas_pdu.length};
     if (e->nas_pdu.length) LOG_N(RRC, "CP-CIoT: NAS del Initial Context Setup (%u bytes) por SRB1bis\n", e->nas_pdu.length);
   }
-  nb_rrc_contexto_inicial(q->ue_initial_id, q->eNB_ue_s1ap_id, p, n);
+  nb_rrc_contexto_inicial(q->eNB_ue_s1ap_id, p, n);
   for (int k = 0; k < n; k++) free(q->e_rab_param[k].nas_pdu.buffer); /* los copió S1AP para el RRC */
 }
 
@@ -338,8 +335,9 @@ static void atender(MessageDef *m)
   }
 
   case S1AP_DOWNLINK_NAS:
-    nb_rrc_bajada_nas(S1AP_DOWNLINK_NAS(m).ue_initial_id, S1AP_DOWNLINK_NAS(m).eNB_ue_s1ap_id,
+    nb_rrc_bajada_nas(S1AP_DOWNLINK_NAS(m).eNB_ue_s1ap_id,
                       (nb_rrc_nas_t){S1AP_DOWNLINK_NAS(m).nas_pdu.buffer, S1AP_DOWNLINK_NAS(m).nas_pdu.length});
+    free(S1AP_DOWNLINK_NAS(m).nas_pdu.buffer);
     break;
 
   case S1AP_INITIAL_CONTEXT_SETUP_REQ:

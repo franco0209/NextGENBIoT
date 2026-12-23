@@ -20,8 +20,7 @@ struct Conexion {
   uint16_t rnti = 0;
   nb_rrc_identidad_t identidad{};
   uint8_t causa = 0;
-  std::optional<uint16_t> id_inicial;  // desde el Initial UE Message
-  std::optional<uint32_t> s1;          // desde el primer mensaje del MME
+  std::optional<uint32_t> s1;          // desde el Initial UE Message
   std::array<uint8_t, NB_RRC_MAX_PORTADORES> tuneles{};
   int n_tuneles = 0;
   uint32_t orden = 0;                  // para echar a la que más lleva esperando el Msg5
@@ -34,7 +33,7 @@ inline bool misma(const nb_rrc_identidad_t &a, const nb_rrc_identidad_t &b) {
 
 class Conexiones {
  public:
-  explicit Conexiones(const nb_rrc_salida_t &s) : sal_(s) {}
+  Conexiones(const nb_rrc_salida_t &s, uint32_t semilla) : sal_(s), s1_(semilla) {}
 
   int peticion(uint16_t rnti, const nb_rrc_identidad_t &id, uint8_t causa) {
     // Primero la del mismo RNTI; si no, la de la misma identidad (el módem ha vuelto con otro RNTI)
@@ -62,16 +61,16 @@ class Conexiones {
     const Estado e = estado(i);
 
     if (m.tipo == NB_RRC_UL_SETUP_COMPLETE && e == Estado::EsperaMsg5) {
-      if (++id_inicial_ == 0xFFFF) id_inicial_ = 0;    // 0xFFFF es «ninguno» en S1AP
-      c.id_inicial = id_inicial_;
+      do {
+        s1_ = (s1_ + 1) & 0xFFFFFF;                    // 24 bits
+      } while (s1_ < NB_RRC_S1_MIN || del_mme(s1_) >= 0);
+      c.s1 = s1_;
       publicar(i, Estado::Conectada);
-      const nb_rrc_inicial_t ini{id_inicial_, rnti, c.causa, c.identidad, m.mme, m.nas};
+      const nb_rrc_inicial_t ini{s1_, rnti, c.causa, c.identidad, m.mme, m.nas};
       sal_.s1_inicial(&ini);
       return 0;
     }
     if (m.tipo == NB_RRC_UL_NAS && e == Estado::Conectada) {
-      // Sin ningún mensaje del MME todavía no hay a quién decirle de qué conexión es
-      if (!c.s1) { sal_.aviso(rnti, "NAS de subida antes de que conteste el MME", (int)m.nas.n); return -1; }
       sal_.s1_nas(*c.s1, m.nas);
       return 0;
     }
@@ -80,14 +79,14 @@ class Conexiones {
     return -1;
   }
 
-  int bajada_nas(uint16_t id_inicial, uint32_t s1, nb_rrc_nas_t nas) {
-    const int i = del_mme(id_inicial, s1);
+  int bajada_nas(uint32_t s1, nb_rrc_nas_t nas) {
+    const int i = del_mme(s1);
     if (i < 0) { sal_.s1_nas_no_entregado(s1, nas); return -1; }
     return enviar(tabla_[i], nas);
   }
 
-  int contexto_inicial(uint16_t id_inicial, uint32_t s1, std::span<const nb_rrc_portador_t> pide) {
-    const int i = del_mme(id_inicial, s1);
+  int contexto_inicial(uint32_t s1, std::span<const nb_rrc_portador_t> pide) {
+    const int i = del_mme(s1);
     if (i < 0) { sal_.aviso(0, "Initial Context Setup de una conexión que no existe", (int)s1); return -1; }
     Conexion &c = tabla_[i];
     if (pide.size() > (size_t)NB_RRC_MAX_PORTADORES) {
@@ -114,13 +113,13 @@ class Conexiones {
   }
 
   int liberar(uint32_t s1) {
-    const int i = buscar([&](const Conexion &c) { return c.s1 == s1; });
-    if (i < 0) {                         // ya no está: para el MME, liberada
-      sal_.aviso(0, "orden de liberar una conexión que no existe", (int)s1);
+    const int i = del_mme(s1);
+    if (i < 0) {                         // ya no está (se perdió, o el módem volvió a entrar): para el MME, liberada
       sal_.s1_liberado(s1);
       return -1;
     }
     sal_.enviar_liberacion(tabla_[i].rnti, transaccion());
+    tabla_[i].s1.reset();                // la ha acabado el MME: no hay que avisarle
     olvidar(i);
     sal_.s1_liberado(s1);
     return 0;
@@ -129,10 +128,6 @@ class Conexiones {
   int perdido(uint16_t rnti) {
     const int i = buscar([&](const Conexion &c) { return c.rnti == rnti; });
     if (i < 0) return -1;
-    if (tabla_[i].s1) {                  // la cierra el MME, con su orden de liberar
-      sal_.s1_perdido(*tabla_[i].s1);
-      return 0;
-    }
     sal_.enviar_liberacion(rnti, transaccion());
     olvidar(i);
     return 0;
@@ -165,13 +160,8 @@ class Conexiones {
     return viejo;
   }
 
-  // La conexión de un mensaje del MME. El id inicial solo vale mientras no se conoce el s1: después, lo que llegue con el
-  // s1 de una conexión que ya acabó no es de la nueva
-  int del_mme(uint16_t id_inicial, uint32_t s1) {
-    int i = buscar([&](const Conexion &c) { return c.s1 == s1; });
-    if (i < 0) i = buscar([&](const Conexion &c) { return !c.s1 && c.id_inicial == id_inicial; });
-    if (i >= 0) tabla_[i].s1 = s1;
-    return i;
+  int del_mme(uint32_t s1) const {
+    return buscar([&](const Conexion &c) { return c.s1 == s1; });
   }
 
   int enviar(Conexion &c, nb_rrc_nas_t nas) {
@@ -187,6 +177,7 @@ class Conexiones {
 
   void olvidar(int i) {
     borrar_tuneles(tabla_[i]);
+    if (tabla_[i].s1) sal_.s1_perdido(*tabla_[i].s1);
     tabla_[i] = Conexion{};
     publicar(i, Estado::Libre);
   }
@@ -197,7 +188,7 @@ class Conexiones {
   nb_rrc_salida_t sal_;
   std::array<Conexion, NB_RRC_MAX_UE> tabla_{};
   std::array<std::atomic<uint32_t>, NB_RRC_MAX_UE> visible_{};
-  uint16_t id_inicial_ = 0;
+  uint32_t s1_;
   uint32_t orden_ = 0;
   uint8_t tx_ = 0;
 };

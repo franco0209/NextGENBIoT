@@ -3,7 +3,6 @@
 #include <stdint.h>
 #include <string.h>
 #include <sys/types.h>
-#include "../../openair3/SCTP/sctp_peer.h"
 #include "LAYER2/MAC/defs_NB_IoT.h"
 
 #include "PHY/defs.h"
@@ -13,20 +12,6 @@
 #include "UTIL/MEM/mem_block.h"
 
 #include "../../openair2/RRC/LITE/ccch_nb.h"
-
-static void test_sctp_peer(void)
-{
-  uint16_t port = 0;
-  union sctp_peer peer = {.v4 = {.sin_family = AF_INET, .sin_port = htons(36412)}};
-  assert(sctp_peer_port(&peer, sizeof(peer.v4), &port) == 0 && port == htons(36412));
-  assert(sctp_peer_port(&peer, sizeof(peer.v4) - 1, &port) < 0);
-  peer.v6 = (struct sockaddr_in6){.sin6_family = AF_INET6, .sin6_port = htons(12345)};
-  assert(sctp_peer_port(&peer, sizeof(peer.v6), &port) == 0 && port == htons(12345));
-  assert(sctp_peer_port(&peer, sizeof(peer.v4), &port) < 0);
-  assert(sctp_peer_port(&peer, sizeof(peer) + 1, &port) < 0);
-  peer.addr.sa_family = AF_UNSPEC;
-  assert(sctp_peer_port(&peer, sizeof(peer), &port) < 0);
-}
 
 /* SDU del Msg3 simulado, 72 bits tras retirar la cabecera MAC y PHR/DVI. */
 static void test_msg3(void)
@@ -66,7 +51,6 @@ static void test_sin_lte(void)
 
 int __wrap_main(void)
 {
-  test_sctp_peer();
   test_msg3();
   test_sin_lte();
   static mem_block_t *blocks[65537];

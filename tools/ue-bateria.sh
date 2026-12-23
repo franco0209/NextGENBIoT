@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 IMG=${1:?imagen}; SALIDA=${2:?directorio de salida}; PRB=${3:-25}
 shift $(( $# < 3 ? $# : 3 ))
 casos=("$@")
+DOS=MODEMS=2,SEPARA=15000,PLAZO=60000   # el segundo módem llega cuando el MME ya ha vuelto
 (( ${#casos[@]} )) || casos=(
   normal nack nackdl sordodl rlcmalo rrcmalo rrcantes mudo desfase
   normal:VECES=3 normal:NAS_BAJADA=1400 normal:NAS_BAJADA=1596 normal:LIBERAR=2,NAS_BAJADA=1400
@@ -18,6 +19,9 @@ casos=("$@")
   normal:CAUSA=0 normal:CAUSA=3 normal:CAUSA=4 normal:CAUSA=7 normal:STMSI=1,VECES=3
   normal:STMSI=2,VECES=2,GUMMEI=1 normal:GUMMEI=2 rrcmalo:VECES=2
   normal:MODEMS=2,SEPARA=0 normal:MODEMS=4 normal:MODEMS=4,SEPARA=0 normal:MODEMS=3,DESAPARECEN=1
+  normal:ESM=1 normal:SUCESO=tarde normal:SUCESO=rechaza normal:SUCESO=error normal:SUCESO=nuevo
+  normal:SUCESO=cierra,$DOS normal:SUCESO=aborta,$DOS normal:SUCESO=cierradentro,$DOS normal:SUCESO=abortadentro,$DOS
+  normal:SUCESO=reset,$DOS normal:SUCESO=resetuno,$DOS
   normal:NAS_BAJADA=4000 normal:NAS_SUBIDA=9010 normal:ICS=1,NAS_BAJADA=4000
 )
 mkdir -p "$SALIDA"

@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-enum { NB_RRC_MAX_UE = 32, NB_RRC_MAX_PORTADORES = 8, NB_RRC_SDU_MAX = 1600 /* SDU de PDCP en NB-IoT, TS 36.323 4.3.1 */ };
+enum { NB_RRC_MAX_UE = 32, NB_RRC_MAX_PORTADORES = 8, NB_RRC_S1_MIN = 0x10000, NB_RRC_SDU_MAX = 1600 /* SDU de PDCP en NB-IoT, TS 36.323 4.3.1 */ };
 
 typedef enum { NB_RRC_ID_ALEATORIA, NB_RRC_ID_S_TMSI } nb_rrc_tipo_id_t;
 typedef struct {
@@ -51,7 +51,7 @@ typedef struct {
 } nb_rrc_portador_t;
 
 typedef struct {                  /* Initial UE Message */
-  uint16_t id_inicial;
+  uint32_t s1;                    /* lo pone el RRC: único, y nunca menor de NB_RRC_S1_MIN */
   uint16_t rnti;
   uint8_t causa;                  /* de NB-IoT, 0..7 */
   nb_rrc_identidad_t identidad;
@@ -70,7 +70,7 @@ typedef struct {
   void (*s1_nas_no_entregado)(uint32_t s1, nb_rrc_nas_t nas);
   void (*s1_contexto_hecho)(uint32_t s1, const nb_rrc_portador_t *p, int n);
   void (*s1_liberado)(uint32_t s1);
-  void (*s1_perdido)(uint32_t s1);    /* pedir al MME que la libere: el módem ya no está */
+  void (*s1_perdido)(uint32_t s1);    /* la conexión ha acabado sin que la liberara el MME: que se entere */
   /* GTP-U. crear cambia el extremo de cada portador (el del MME) por el propio; devuelve cuántos ha creado, por orden */
   int  (*crear_tuneles)(uint16_t rnti, nb_rrc_portador_t *p, int n);
   void (*borrar_tuneles)(uint16_t rnti, const uint8_t *ids, int n);
@@ -78,19 +78,19 @@ typedef struct {
 } nb_rrc_salida_t;
 
 /* Olvida todas las conexiones. La salida se copia; no puede tener funciones nulas (-1) */
-int nb_rrc_iniciar(const nb_rrc_salida_t *salida);
+int nb_rrc_iniciar(const nb_rrc_salida_t *salida, uint32_t semilla /* del primer eNB-UE-S1AP-ID */);
 
 /* Msg3 (RRCConnectionRequest-NB). Una petición con un RNTI o una identidad que ya tienen conexión acaba con la anterior.
  * El Msg4 lo manda el MAC por su cuenta: es el mismo para todos. -1 si no cabe */
 int nb_rrc_peticion(uint16_t rnti, const nb_rrc_identidad_t *id, uint8_t causa);
 /* Mensaje del módem por SRB1bis o SRB1. -1 si no toca en el estado de la conexión: se descarta */
 int nb_rrc_subida(uint16_t rnti, const nb_rrc_ul_t *m);
-/* El módem ya no contesta. Si el MME conoce la conexión, se le pide que la libere; si no, se cierra. -1 si no hay */
+/* El módem ya no contesta: se cierra la conexión y se avisa al MME. -1 si no hay */
 int nb_rrc_perdido(uint16_t rnti);
 
-/* Del MME. id_inicial es el que llevaba s1_inicial: sirve hasta que se conoce el s1 de esa conexión */
-int nb_rrc_bajada_nas(uint16_t id_inicial, uint32_t s1, nb_rrc_nas_t nas);
-int nb_rrc_contexto_inicial(uint16_t id_inicial, uint32_t s1, const nb_rrc_portador_t *p, int n);
+/* Del MME */
+int nb_rrc_bajada_nas(uint32_t s1, nb_rrc_nas_t nas);
+int nb_rrc_contexto_inicial(uint32_t s1, const nb_rrc_portador_t *p, int n);
 int nb_rrc_liberar(uint32_t s1);
 
 int nb_rrc_conectado(uint16_t rnti);

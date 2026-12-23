@@ -55,6 +55,8 @@ El UE está escrito a partir de las especificaciones (TS 36.211, 36.212, 36.213,
 | `CAUSA=0..7` | Causa de establecimiento del Msg3 (1, `mo-Signalling`). Se exige que al MME llegue la equivalente |
 | `STMSI` | 1: los accesos pares se identifican con un S-TMSI; 2: los impares (con `VECES`). Se exige que al MME llegue la identidad de cada conexión |
 | `GUMMEI` | El Msg5 dice en qué MME se registró: 1, con PLMN; 2, sin él |
+| `ESM=1` | El Attach Request pide el procedimiento de información ESM; al MME tiene que llegar sin esa petición |
+| `SUCESO` | Algo que le pasa al MME. `cierra`, `aborta`: se cae 3 s al acabar la primera conexión; `cierradentro`, `abortadentro`: con un módem dentro; `reset`, `resetuno`; `tarde`: arranca 15 s después; `rechaza`: el primer S1 Setup; `error`; `nuevo`: un elemento desconocido ([S1AP](s1ap.md)) |
 | `RLC_MALO=1..6` | Con `rlcmalo`: 1, STATUS con un CPT reservado; 2, NACK de una SN no enviada; 3, tramo que acaba antes de empezar; 4, LI mayor que la PDU; 5, LI 0; 6, tramo de 3 bytes, sin sitio para su cabecera |
 | `PLAZO` | Subtramas antes de rendirse (40000) |
 | `RITMO_US` | Microsegundos por subtrama (1000, tiempo real; 0, sin esperar) |
@@ -64,7 +66,7 @@ En `SALIDA` quedan `ue.log` (lo que ve el UE, subtrama a subtrama), `enb.log`, `
 
 ## La batería
 
-`tools/ue-bateria.sh IMAGEN SALIDA [25|6]` pasa los 40 casos y variantes y dice cuáles fallan. Tres son mensajes demasiado largos (`NAS_BAJADA=4000`, `NAS_SUBIDA=9010` e `ICS=1,NAS_BAJADA=4000`): lo correcto es que el intercambio no termine y que el eNB ni caiga ni deje informe. Con `PROCESOS=5` pasa cinco a la vez, cada uno en su contenedor y con su red. Detrás del PRB se pueden poner casos sueltos (`normal:ICS=1,VECES=2`).
+`tools/ue-bateria.sh IMAGEN SALIDA [25|6]` pasa los 51 casos y variantes y dice cuáles fallan. Tres son mensajes demasiado largos (`NAS_BAJADA=4000`, `NAS_SUBIDA=9010` e `ICS=1,NAS_BAJADA=4000`): lo correcto es que el intercambio no termine y que el eNB ni caiga ni deje informe. Con `PROCESOS=5` pasa cinco a la vez, cada uno en su contenedor y con su red. Detrás del PRB se pueden poner casos sueltos (`normal:ICS=1,VECES=2`).
 
 ```sh
 HERRAMIENTAS=nextgenbiot/compilacion:22.04 tools/ue-bateria.sh nextgenbiot/enb:22.04 /tmp/bateria 25

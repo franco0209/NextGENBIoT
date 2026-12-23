@@ -29,27 +29,18 @@
 #define S1AP_REGISTER_ENB_REQ(mSGpTR)           (mSGpTR)->ittiMsg.s1ap_register_enb_req
 
 #define S1AP_REGISTER_ENB_CNF(mSGpTR)           (mSGpTR)->ittiMsg.s1ap_register_enb_cnf
-#define S1AP_DEREGISTERED_ENB_IND(mSGpTR)       (mSGpTR)->ittiMsg.s1ap_deregistered_enb_ind
 
 #define S1AP_NAS_FIRST_REQ(mSGpTR)              (mSGpTR)->ittiMsg.s1ap_nas_first_req
 #define S1AP_UPLINK_NAS(mSGpTR)                 (mSGpTR)->ittiMsg.s1ap_uplink_nas
-#define S1AP_UE_CAPABILITIES_IND(mSGpTR)        (mSGpTR)->ittiMsg.s1ap_ue_cap_info_ind
 #define S1AP_INITIAL_CONTEXT_SETUP_RESP(mSGpTR) (mSGpTR)->ittiMsg.s1ap_initial_context_setup_resp
-#define S1AP_INITIAL_CONTEXT_SETUP_FAIL(mSGpTR) (mSGpTR)->ittiMsg.s1ap_initial_context_setup_fail
-#define S1AP_UE_CONTEXT_RELEASE_RESP(mSGpTR)    (mSGpTR)->ittiMsg.s1ap_ue_release_resp
 #define S1AP_NAS_NON_DELIVERY_IND(mSGpTR)       (mSGpTR)->ittiMsg.s1ap_nas_non_delivery_ind
-#define S1AP_UE_CTXT_MODIFICATION_RESP(mSGpTR)  (mSGpTR)->ittiMsg.s1ap_ue_ctxt_modification_resp
-#define S1AP_UE_CTXT_MODIFICATION_FAIL(mSGpTR)  (mSGpTR)->ittiMsg.s1ap_ue_ctxt_modification_fail
 #define S1AP_E_RAB_SETUP_RESP(mSGpTR)           (mSGpTR)->ittiMsg.s1ap_e_rab_setup_resp
-#define S1AP_E_RAB_SETUP_FAIL(mSGpTR)           (mSGpTR)->ittiMsg.s1ap_e_rab_setup_req_fail
 
 #define S1AP_DOWNLINK_NAS(mSGpTR)               (mSGpTR)->ittiMsg.s1ap_downlink_nas
 #define S1AP_INITIAL_CONTEXT_SETUP_REQ(mSGpTR)  (mSGpTR)->ittiMsg.s1ap_initial_context_setup_req
-#define S1AP_UE_CTXT_MODIFICATION_REQ(mSGpTR)   (mSGpTR)->ittiMsg.s1ap_ue_ctxt_modification_req
 #define S1AP_UE_CONTEXT_RELEASE_COMMAND(mSGpTR) (mSGpTR)->ittiMsg.s1ap_ue_release_command
 #define S1AP_UE_CONTEXT_RELEASE_COMPLETE(mSGpTR) (mSGpTR)->ittiMsg.s1ap_ue_release_complete
 #define S1AP_E_RAB_SETUP_REQ(mSGpTR)              (mSGpTR)->ittiMsg.s1ap_e_rab_setup_req
-#define S1AP_PAGIND_IND(mSGpTR)                 (mSGpTR)->ittiMsg.s1ap_paging_ind
 
 #define S1AP_UE_CONTEXT_RELEASE_REQ(mSGpTR)     (mSGpTR)->ittiMsg.s1ap_ue_release_req
 
@@ -262,17 +253,6 @@ typedef struct e_rab_failed_s {
   //     cause_t cause;
 } e_rab_failed_t;
 
-typedef enum s1ap_ue_ctxt_modification_present_s {
-  S1AP_UE_CONTEXT_MODIFICATION_SECURITY_KEY = (1 << 0),
-  S1AP_UE_CONTEXT_MODIFICATION_UE_AMBR      = (1 << 1),
-  S1AP_UE_CONTEXT_MODIFICATION_UE_SECU_CAP  = (1 << 2),
-} s1ap_ue_ctxt_modification_present_t;
-
-typedef enum s1ap_paging_ind_present_s {
-  S1AP_PAGING_IND_PAGING_DRX      = (1 << 0),
-  S1AP_PAGING_IND_PAGING_PRIORITY = (1 << 1),
-} s1ap_paging_ind_present_t;
-
 //-------------------------------------------------------------------------------------------//
 // eNB application layer -> S1AP messages
 typedef struct s1ap_register_enb_req_s {
@@ -323,11 +303,6 @@ typedef struct s1ap_register_enb_cnf_s {
   uint8_t          nb_mme;
 } s1ap_register_enb_cnf_t;
 
-typedef struct s1ap_deregistered_enb_ind_s {
-  /* Nb of MME connected */
-  uint8_t          nb_mme;
-} s1ap_deregistered_enb_ind_t;
-
 //-------------------------------------------------------------------------------------------//
 // RRC -> S1AP messages
 
@@ -337,8 +312,8 @@ typedef struct s1ap_deregistered_enb_ind_s {
  * will be the unique identifier used between RRC and S1AP.
  */
 typedef struct s1ap_nas_first_req_s {
-  /* UE id for initial connection to S1AP */
-  uint16_t ue_initial_id;
+  /* Lo pone el RRC */
+  unsigned eNB_ue_s1ap_id:24;
 
   /* Establishment cause as sent by UE */
   rrc_establishment_cause_t establishment_cause;
@@ -360,11 +335,6 @@ typedef struct s1ap_uplink_nas_s {
   nas_pdu_t nas_pdu;
 } s1ap_uplink_nas_t;
 
-typedef struct s1ap_ue_cap_info_ind_s {
-  unsigned  eNB_ue_s1ap_id:24;
-  ue_radio_cap_t ue_radio_cap;
-} s1ap_ue_cap_info_ind_t;
-
 typedef struct s1ap_initial_context_setup_resp_s {
   unsigned  eNB_ue_s1ap_id:24;
 
@@ -379,39 +349,11 @@ typedef struct s1ap_initial_context_setup_resp_s {
   e_rab_failed_t e_rabs_failed[S1AP_MAX_E_RAB];
 } s1ap_initial_context_setup_resp_t;
 
-typedef struct s1ap_initial_context_setup_fail_s {
-  unsigned  eNB_ue_s1ap_id:24;
-
-  /* TODO add cause */
-} s1ap_initial_context_setup_fail_t, s1ap_ue_ctxt_modification_fail_t, s1ap_e_rab_setup_req_fail_t;
-
 typedef struct s1ap_nas_non_delivery_ind_s {
   unsigned  eNB_ue_s1ap_id:24;
   nas_pdu_t nas_pdu;
   /* TODO: add cause */
 } s1ap_nas_non_delivery_ind_t;
-
-typedef struct s1ap_ue_ctxt_modification_req_s {
-  unsigned  eNB_ue_s1ap_id:24;
-
-  /* Bit-mask of possible present parameters */
-  s1ap_ue_ctxt_modification_present_t present;
-
-  /* Following fields are optionnaly present */
-
-  /* Security key */
-  uint8_t security_key[SECURITY_KEY_LENGTH];
-
-  /* UE aggregate maximum bitrate */
-  ambr_t ue_ambr;
-
-  /* Security capabilities */
-  security_capabilities_t security_capabilities;
-} s1ap_ue_ctxt_modification_req_t;
-
-typedef struct s1ap_ue_ctxt_modification_resp_s {
-  unsigned  eNB_ue_s1ap_id:24;
-} s1ap_ue_ctxt_modification_resp_t;
 
 typedef struct s1ap_ue_release_complete_s {
 
@@ -422,9 +364,6 @@ typedef struct s1ap_ue_release_complete_s {
 //-------------------------------------------------------------------------------------------//
 // S1AP -> RRC messages
 typedef struct s1ap_downlink_nas_s {
-  /* UE id for initial connection to S1AP */
-  uint16_t ue_initial_id;
-
   /* Unique UE identifier within an eNB */
   unsigned eNB_ue_s1ap_id:24;
 
@@ -434,20 +373,8 @@ typedef struct s1ap_downlink_nas_s {
 
 
 typedef struct s1ap_initial_context_setup_req_s {
-  /* UE id for initial connection to S1AP */
-  uint16_t ue_initial_id;
-
   /* eNB ue s1ap id as initialized by S1AP layer */
   unsigned eNB_ue_s1ap_id:24;
-
-  /* UE aggregate maximum bitrate */
-  ambr_t ue_ambr;
-
-  /* Security algorithms */
-  security_capabilities_t security_capabilities;
-
-  /* Security key */
-  uint8_t security_key[SECURITY_KEY_LENGTH];
 
   /* Number of e_rab to be setup in the list */
   uint8_t  nb_of_e_rabs;
@@ -455,31 +382,7 @@ typedef struct s1ap_initial_context_setup_req_s {
   e_rab_t  e_rab_param[S1AP_MAX_E_RAB];
 } s1ap_initial_context_setup_req_t;
 
-typedef struct s1ap_paging_ind_s {
-  /* UE identity index value.
-   * Specified in 3GPP TS 36.304
-   */
-  unsigned ue_index_value:10;
-
-  /* UE paging identity */
-  ue_paging_identity_t ue_paging_identity;
-
-  /* Indicates origin of paging */
-  cn_domain_t cn_domain;
-
-  /* Optional fields */
-  paging_drx_t paging_drx;
-
-  paging_priority_t paging_priority;
-} s1ap_paging_ind_t;
-
 typedef struct s1ap_e_rab_setup_req_s {
-  /* UE id for initial connection to S1AP */
-  uint16_t ue_initial_id;
-
-  /* MME UE id  */
-  uint16_t mme_ue_s1ap_id;
-
   /* eNB ue s1ap id as initialized by S1AP layer */
   unsigned eNB_ue_s1ap_id:24;
 
@@ -515,21 +418,9 @@ typedef struct s1ap_ue_release_command_s {
 
 
 //-------------------------------------------------------------------------------------------//
-typedef enum S1ap_Cause_e {
-  S1AP_CAUSE_NOTHING,  /* No components present */
-  S1AP_CAUSE_RADIO_NETWORK,
-  S1AP_CAUSE_TRANSPORT,
-  S1AP_CAUSE_NAS,
-  S1AP_CAUSE_PROTOCOL,
-  S1AP_CAUSE_MISC,
-  /* Extensions may appear below */
-
-} s1ap_Cause_t;
 // S1AP <-- RRC messages
 typedef struct s1ap_ue_release_req_s {
   unsigned      eNB_ue_s1ap_id:24;
-  s1ap_Cause_t  cause;
-  long          cause_value;
-} s1ap_ue_release_req_t, s1ap_ue_release_resp_t;
+} s1ap_ue_release_req_t;
 
 #endif /* S1AP_MESSAGES_TYPES_H_ */

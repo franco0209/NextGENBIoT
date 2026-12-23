@@ -56,6 +56,7 @@ struct opciones_ue {
   int reposo = 0;                    // acceso estando conectado: 1, con datos nuevos cuando ya no hay turnos; 2, en plena bajada
   int causa = -1;                    // establishmentCause-r13 del Msg3 (0..7); -1: mo-Signalling
   int stmsi = 0;                     // identidad del Msg3: 0, aleatoria; 1, S-TMSI en los accesos pares; 2, en los impares
+  bool esm = false;                  // el Attach pide el procedimiento de información ESM
   int gummei = 0;                    // registeredMME en el Msg5: 1, con PLMN; 2, sin él
   bool desaparece = false;           // se queda sin batería al recibir el NAS de bajada: ni oye ni transmite
   bool ndi_rar0 = false;             // otra lectura de TS 36.321 5.4.2.1: el Msg3 con la concesión del RAR cuenta como NDI 0
@@ -556,7 +557,7 @@ class ue {
     plazo_ = b.fin + 20000;   // con NAS de 1400 bytes el recorrido pasa de 6 s
     if (o_.fallo == "rrcantes")
       for (int k : {8, 1, 3}) cola_.push_back({rrc_malo(k), 3});
-    cola_.push_back({msg5(nas1(o_.largo_nas), o_.gummei), 0});
+    cola_.push_back({msg5(nas1(o_.largo_nas, o_.esm), o_.gummei), 0});
     if (o_.fallo == "rrcmalo")
       for (int k = 1; k <= 7; k++) cola_.push_back({rrc_malo(k), 3});
   }
@@ -746,9 +747,10 @@ class ue {
     return w.v;
   }
   // Peticiones NAS de prueba (su contenido no lo mira el eNB; el MME comprueba que llegan intactas)
-  static std::vector<uint8_t> nas1(int largo) {   // con largo, se alarga para obligar a partir el Msg5 en bloques
+  static std::vector<uint8_t> nas1(int largo, bool esm) {   // con largo, se alarga para obligar a partir el Msg5 en bloques
     std::vector<uint8_t> v = {0x07, 0x41, 0x71, 0x08, 0x09, 0x99, 0x07, 0x00, 0x00, 0x00, 0x00, 0x10, 0x02, 0xe0, 0xe0,
                               0x00, 0x05, 0x02, 0x01, 0xd0, 0x11};
+    if (esm) v.push_back(0xd1);   // ESM information transfer flag (TS 24.301 9.9.4.5)
     for (int i = int(v.size()); i < largo; i++) v.push_back(uint8_t(i * 7 + 1));
     return v;
   }
@@ -907,7 +909,7 @@ class ue {
         if (ultimo) {
           if (p.tipo == 0) {
             msg5_sn_ = tx_sn_;
-            escribir("NAS de subida (Msg5): %s", hex(nas1(o_.largo_nas)).c_str());
+            escribir("NAS de subida (Msg5): %s", hex(nas1(o_.largo_nas, o_.esm)).c_str());
             hito("MSG5");
           } else if (p.tipo == 1) {
             nas2_sn_ = tx_sn_;

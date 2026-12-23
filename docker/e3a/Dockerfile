@@ -47,7 +47,8 @@ RUN --mount=type=cache,target=/ccache,id=nextgenbiot-ccache \
     && g++ -std=c++20 -O3 -march=haswell -ffast-math -Wall -Wextra -Werror /opt/nb/pruebas/concesion.cpp /opt/nb/phy/ul/nb_ul.cpp -o /tmp/concesion && /tmp/concesion \
     && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Wno-missing-field-initializers -Werror /opt/nb/pruebas/mac.cpp -o /tmp/mac && /tmp/mac \
     && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror /opt/nb/pruebas/rrc.cpp /opt/nb/rrc/nb_rrc.cpp -o /tmp/rrc \
-    && ASAN_OPTIONS=detect_leaks=0 /tmp/rrc
+    && ASAN_OPTIONS=detect_leaks=0 /tmp/rrc \
+    && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror /opt/nb/pruebas/s1ap.cpp /opt/nb/s1ap/nb_s1ap.cpp -o /tmp/s1ap && /tmp/s1ap
 # Para la imagen final, sin la información de depuración (más de la mitad del binario); queda en lte-softmodem.debug.
 RUN mkdir -p /opt/nextgenbiot \
     && objcopy --only-keep-debug lte-softmodem /opt/nextgenbiot/lte-softmodem.debug \

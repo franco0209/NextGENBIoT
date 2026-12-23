@@ -42,14 +42,11 @@
 
 # include "intertask_interface.h"
 # include "timer.h"
-#   include "s1ap_eNB.h"
-#   include "sctp_eNB_task.h"
 #   include "gtpv1u_eNB_task.h"
 
 extern unsigned char NB_eNB_INST;
 
 /*------------------------------------------------------------------------------*/
-#   define ENB_REGISTER_RETRY_DELAY 10
 
 /*------------------------------------------------------------------------------*/
 static void configure_phy(module_id_t enb_id, const Enb_properties_array_t* enb_properties)
@@ -237,12 +234,11 @@ static void configure_rrc(uint32_t enb_id, const Enb_properties_array_t *enb_pro
 }
 
 /*------------------------------------------------------------------------------*/
-static uint32_t eNB_app_register(uint32_t enb_id_start, uint32_t enb_id_end, const Enb_properties_array_t *enb_properties)
+static void eNB_app_register(uint32_t enb_id_start, uint32_t enb_id_end, const Enb_properties_array_t *enb_properties)
 {
   uint32_t         enb_id;
   uint32_t         mme_id;
   MessageDef      *msg_p;
-  uint32_t         register_enb_pending = 0;
   char            *str                  = NULL;
   struct in_addr   addr;
 
@@ -293,12 +289,8 @@ static uint32_t eNB_app_register(uint32_t enb_id_start, uint32_t enb_id_end, con
       LOG_I(ENB_APP,"[eNB %d] eNB_app_register for instance %d\n", enb_id, ENB_MODULE_ID_TO_INSTANCE(enb_id));
 
       itti_send_msg_to_task (TASK_S1AP, ENB_MODULE_ID_TO_INSTANCE(enb_id), msg_p);
-
-      register_enb_pending++;
     }
   }
-
-  return register_enb_pending;
 }
 
 /*------------------------------------------------------------------------------*/
@@ -308,9 +300,6 @@ void *eNB_app_task(void *args_p)
   uint32_t                        enb_nb = 1; /* Default number of eNB is 1 */
   uint32_t                        enb_id_start = 0;
   uint32_t                        enb_id_end = enb_id_start + enb_nb;
-  uint32_t                        register_enb_pending;
-  uint32_t                        registered_enb;
-  long                            enb_register_retry_timer_id;
   uint32_t                        enb_id;
   MessageDef                     *msg_p           = NULL;
   const char                     *msg_name        = NULL;
@@ -334,8 +323,7 @@ void *eNB_app_task(void *args_p)
   }
 
   /* Try to register each eNB */
-  registered_enb = 0;
-  register_enb_pending = eNB_app_register (enb_id_start, enb_id_end, enb_properties_p);
+  eNB_app_register (enb_id_start, enb_id_end, enb_properties_p);
 
   do {
     // Wait for a message
@@ -353,65 +341,13 @@ void *eNB_app_task(void *args_p)
       LOG_I(ENB_APP, "Received %s\n", ITTI_MSG_NAME(msg_p));
       break;
 
-    case S1AP_REGISTER_ENB_CNF:
-      LOG_I(ENB_APP, "[eNB %d] Received %s: associated MME %d\n", instance, msg_name,
-            S1AP_REGISTER_ENB_CNF(msg_p).nb_mme);
-
-      DevAssert(register_enb_pending > 0);
-      register_enb_pending--;
-
-      /* Check if at least eNB is registered with one MME */
-      if (S1AP_REGISTER_ENB_CNF(msg_p).nb_mme > 0) {
-        registered_enb++;
-      }
-
-      /* Check if all register eNB requests have been processed */
-      if (register_enb_pending == 0) {
-        if (registered_enb == enb_nb) {
-          /* If all eNB are registered, start L2L1 task */
-          MessageDef *msg_init_p;
-
-          msg_init_p = itti_alloc_new_message (TASK_ENB_APP, INITIALIZE_MESSAGE);
-          itti_send_msg_to_task (TASK_L2L1, INSTANCE_DEFAULT, msg_init_p);
-
-        } else {
-          uint32_t not_associated = enb_nb - registered_enb;
-
-          LOG_W(ENB_APP, " %d eNB %s not associated with a MME, retrying registration in %d seconds ...\n",
-                not_associated, not_associated > 1 ? "are" : "is", ENB_REGISTER_RETRY_DELAY);
-
-          /* Restart the eNB registration process in ENB_REGISTER_RETRY_DELAY seconds */
-          if (timer_setup (ENB_REGISTER_RETRY_DELAY, 0, TASK_ENB_APP, INSTANCE_DEFAULT, TIMER_ONE_SHOT,
-                           NULL, &enb_register_retry_timer_id) < 0) {
-            LOG_E(ENB_APP, " Can not start eNB register retry timer, use \"sleep\" instead!\n");
-
-            sleep(ENB_REGISTER_RETRY_DELAY);
-            /* Restart the registration process */
-            registered_enb = 0;
-            register_enb_pending = eNB_app_register (enb_id_start, enb_id_end, enb_properties_p);
-          }
-        }
-      }
-
+    case S1AP_REGISTER_ENB_CNF: {
+      /* Primer enlace con el MME: se enciende la celda. De mantenerlo se ocupa S1AP */
+      LOG_I(ENB_APP, "[eNB %d] %s\n", instance, msg_name);
+      MessageDef *msg_init_p = itti_alloc_new_message (TASK_ENB_APP, INITIALIZE_MESSAGE);
+      itti_send_msg_to_task (TASK_L2L1, INSTANCE_DEFAULT, msg_init_p);
       break;
-
-    case S1AP_DEREGISTERED_ENB_IND:
-      LOG_W(ENB_APP, "[eNB %d] Received %s: associated MME %d\n", instance, msg_name,
-            S1AP_DEREGISTERED_ENB_IND(msg_p).nb_mme);
-
-      /* TODO handle recovering of registration */
-      break;
-
-    case TIMER_HAS_EXPIRED:
-      LOG_I(ENB_APP, " Received %s: timer_id %ld\n", msg_name, TIMER_HAS_EXPIRED(msg_p).timer_id);
-
-      if (TIMER_HAS_EXPIRED (msg_p).timer_id == enb_register_retry_timer_id) {
-        /* Restart the registration process */
-        registered_enb = 0;
-        register_enb_pending = eNB_app_register (enb_id_start, enb_id_end, enb_properties_p);
-      }
-
-      break;
+    }
 
     default:
       LOG_E(ENB_APP, "Received unexpected message %s\n", msg_name);

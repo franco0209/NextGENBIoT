@@ -21,6 +21,7 @@
 # CAUSA=0..7: establishmentCause-NB del Msg3 (1, mo-Signalling). STMSI=1: los accesos pares se identifican con un S-TMSI;
 # 2: los impares (usar con VECES). GUMMEI=1: el Msg5 lleva el MME en que se registró, con PLMN; 2: sin PLMN. En todos
 # los accesos se comprueba que al MME lleguen la identidad y la causa de esa conexión.
+# ESM=1: el Attach Request pide el procedimiento de información ESM; al MME tiene que llegar sin esa petición.
 # UL_EN_NPRACH=1: el eNB concede los datos de subida por un tono fuera del NPRACH (ul_en_nprach en docs/configuracion.md).
 # UL_ADAPTATIVA=1: concesiones de subida según la SNR medida (ul_adaptativa).
 # PIERDE=n: una de cada n subidas de datos no sale al aire; el eNB la pide otra vez y todo tiene que llegar igual.
@@ -29,6 +30,11 @@
 # exige el recorrido entero. Registros en ue.log, ue2.log...
 # DESAPARECEN=n (con MODEMS): los n primeros se apagan al recibir el NAS de bajada; el eNB tiene que pedir al MME que los
 # libere, y los demás no enterarse.
+# SUCESO: algo que le pasa al MME. cierra|aborta: se cae 3 s (con SHUTDOWN o de golpe) al acabar la primera conexión;
+# cierradentro|abortadentro: con el primer módem dentro; el eNB tiene que liberarlo. reset|resetuno: manda un Reset en vez de
+# liberar al primer módem. tarde: el MME arranca 15 s después que el eNB. rechaza: contesta al primer S1 Setup que vuelva en 1 s.
+# error: manda un Error Indication. nuevo: el NAS de bajada lleva un elemento que el eNB no conoce. Los que se caen o
+# reinician, con MODEMS=2 y SEPARA=15000: el segundo módem llega con todo ya en orden y tiene que completar su intercambio.
 # HERRAMIENTAS: imagen con g++ y python si IMAGEN es la de ejecución.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -71,7 +77,7 @@ test -s "$SALIDA/liboai_device.so"
 
 MME=$(docker run -d --rm --network none -v "$SALIDA:/captura" -v "$PWD/tools/mme-minimo:/mme:ro" \
       --entrypoint python3 "$HERR" /mme/mme_nas.py 127.0.0.2 /captura/mme.log "${NAS_BAJADA:-0}" "${LIBERAR:-1}" \
-      $([[ ${ICS:-0} == 0 ]] || echo ics))
+      $([[ ${ICS:-0} == 0 ]] && echo no || echo ics) ${SUCESO:-})
 trap 'docker stop -t 1 "$MME" >/dev/null 2>&1 || true' EXIT
 sleep 1
 if [[ -z ${HERRAMIENTAS:-} ]]; then
@@ -88,7 +94,7 @@ docker run --rm --network "container:$MME" --cap-add SYS_NICE --cap-add IPC_LOCK
   -e NB_UE_SEMILLA="${SEMILLA:-0}" -e NB_UE_PLAZO="${PLAZO:-40000}" -e NB_UE_RITMO_US="${RITMO_US:-1000}" \
   -e NB_UE_NAS="${NAS_SUBIDA:-0}" -e NB_UE_LIBERACION="${LIBERAR:-1}" -e NB_UE_VECES="${VECES:-1}" \
   -e NB_UE_REPOSO="${REPOSO:-0}" -e NB_UE_NDI_RAR="${NDI_RAR:-0}" \
-  -e NB_UE_CAUSA="${CAUSA:--1}" -e NB_UE_STMSI="${STMSI:-0}" -e NB_UE_GUMMEI="${GUMMEI:-0}" -e NB_UE_PIERDE="${PIERDE:-0}" -e NB_UE_G_CSS="${G_CSS:-16}" \
+  -e NB_UE_CAUSA="${CAUSA:--1}" -e NB_UE_STMSI="${STMSI:-0}" -e NB_UE_ESM="${ESM:-0}" -e NB_UE_GUMMEI="${GUMMEI:-0}" -e NB_UE_PIERDE="${PIERDE:-0}" -e NB_UE_G_CSS="${G_CSS:-16}" \
   -e NB_UE_MODEMS="${MODEMS:-1}" -e NB_UE_DESAPARECEN="${DESAPARECEN:-0}" -e NB_UE_SEPARA="${SEPARA:-320}" -e NB_UE_RLC_MALO="${RLC_MALO:-0}" "${ARRANQUE[@]}"
 
 # Veredicto
@@ -105,6 +111,7 @@ nas() {
   local enviado llegado
   enviado=$(sed -n "s/.* $1: \([0-9a-f]*\)\$/\1/p" "$LOG")
   llegado=$(sed -n "s/.* $2 \([0-9a-f]*\)\$/\1/p" "$MLOG")
+  [[ ${ESM:-0} == 0 ]] || { [[ $2 != INITIAL_UE_NAS || $enviado == *0201d011d1 ]] || falla "el UE no pidió la información ESM"; enviado=${enviado/%0201d011d1/0201d011d0}; }
   [[ -n $enviado && $enviado == "$llegado" ]] || falla "$2: enviado '$enviado', llegado '$llegado'"
 }
 echo "caso $CASO, PRB $PRB, receptor $RECEPTOR"
@@ -126,7 +133,9 @@ if (( ${MODEMS:-1} > 1 )); then
       falla "módem $k: el NAS de bajada no es el del MME"
   done
   for m in "INITIAL_UE_NAS $MODEMS" "UPLINK_NAS $(( MODEMS - ${DESAPARECEN:-0} ))" "UE_CONTEXT_RELEASE_COMPLETE $MODEMS" \
-           "UE_CONTEXT_RELEASE_REQUEST ${DESAPARECEN:-0}"; do
+           "UE_CONTEXT_RELEASE_REQUEST ${DESAPARECEN:-0}" "RESET_ACKNOWLEDGE $(( $([[ ${SUCESO:-} == reset* ]] && echo 1 || echo 0) ))"; do
+    # al módem que estaba dentro lo libera el eNB por su cuenta: el MME ya no lo conoce
+    case ${SUCESO:-} in *dentro|reset*) [[ $m != UE_CONTEXT_RELEASE_COMPLETE* ]] || m="UE_CONTEXT_RELEASE_COMPLETE $(( MODEMS - 1 ))" ;; esac
     n=$(grep -c " ${m% *}" "$MLOG" || true)
     (( n == ${m##* } )) || falla "en el MME, ${m% *}: $n de ${m##* }"
   done

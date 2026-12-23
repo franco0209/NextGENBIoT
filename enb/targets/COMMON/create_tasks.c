@@ -24,8 +24,7 @@
 # include "create_tasks.h"
 # include "log.h"
 
-#     include "sctp_eNB_task.h"
-#     include "s1ap_eNB.h"
+#     include "s1ap_nb.h"
 #     include "nas_ue_task.h"
 #     include "udp_eNB_task.h"
 #     include "gtpv1u_eNB_task.h"
@@ -52,11 +51,6 @@ int create_tasks(uint32_t enb_nb, uint32_t ue_nb)
   {
     {
       if (enb_nb > 0) {
-        if (itti_create_task (TASK_SCTP, sctp_eNB_task, NULL) < 0) {
-          LOG_E(SCTP, "Create task for SCTP failed\n");
-          return -1;
-        }
-
         if (itti_create_task (TASK_S1AP, s1ap_eNB_task, NULL) < 0) {
           LOG_E(S1AP, "Create task for S1AP failed\n");
           return -1;

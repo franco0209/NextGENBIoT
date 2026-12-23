@@ -94,16 +94,7 @@ La prueba de memoria enlazada con el eNB comprueba los MCS 0 y 3, los cuatro ret
 
 La aceptación de conexiones reservaba un `struct sockaddr` y lo interpretaba como IPv6. La recepción de datos reservaba solo espacio para IPv4. Ambos caminos admiten ahora el tamaño de `sockaddr_storage`. Se valida la familia y la longitud antes de leer el puerto, conservando el orden de red para ITTI. Si falla la validación al aceptar, se cierra el nuevo descriptor. En recepción el puerto solo se usa para el registro.
 
-La prueba de memoria comprueba las dos familias, direcciones truncadas, tamaño excesivo y familia desconocida. Para verificar el puerto contra `getsockname` con conexiones SCTP locales, ejecutar desde la raíz en Linux con SCTP e IPv6 habilitados.
-
-```sh
-gcc -Wall -Wextra -Werror enb/tests/narrowcast/sctp_loop.c -o /tmp/sctp_loop
-timeout 10 /tmp/sctp_loop
-```
-
-Ambas familias pasaron dentro de un contenedor sin red externa. La prueba verifica la extracción del puerto en sockets reales. Queda pendiente una conexión S1 completa por IPv6.
-
-La regresión conjunta O13/O14 con el binario montado en el contenedor dio coincidencia bit a bit con O8 en 27 263 bloques de reposo, 27 260 de acceso, 27 260 de X300 simulada y 8 523 con desbordes. La recepción se recuperó dos veces. Ambos receptores recuperaron los 170 bloques limpios. En acceso se midieron 326 MiB y ninguna de las 71 876 subtramas superó 1 ms de reloj.
+Ese código ya no existe: lo sustituye el [S1AP propio](s1ap.md), que solo se conecta, no acepta conexiones. Queda pendiente una conexión S1 completa por IPv6.
 
 ## O15 — NSSS equivocada en uno de cada cuatro envíos con PCI 252–377
 

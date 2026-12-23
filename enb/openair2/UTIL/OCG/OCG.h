@@ -41,7 +41,6 @@
 #include "PHY/impl_defs_top.h"
 #include "platform_types.h"
 
-# include "s1ap_eNB.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -710,8 +709,6 @@ typedef struct {
   unsigned char transmission_mode[MAX_NUM_CCs];
   int max_predefined_traffic_config_index;
   int max_customized_traffic_config_index;
-
-  s1ap_eNB_config_t s1ap_config;
 
   /* Per-Slot ISR
    * Interval between two ISR = 500usec

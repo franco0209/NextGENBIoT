@@ -13,6 +13,11 @@ RRC_Rel10=(
   "SystemInformation-r8-IEs.h" 603cd6615cff36ec7020692d72c0d6de7c4859cb "fix_asn1.data/RRC.rel10/SystemInformation-r8-IEs.h.diff"
 )
 
+# el mismo fichero de asn1c, y el mismo parche, que en el RRC
+S1AP_R10=(
+  "constr_SEQUENCE.c" 511ef9e2ca95c2f5bded0068937b0651eb3739f5 "fix_asn1.data/RRC.rel14/constr_SEQUENCE.c.diff"
+)
+
 X2AP_Rel11_2=(
   "X2ap-CriticalityDiagnostics-IE-List.h" ae96308b37fcbcbf39da5012e42968135fc5f27b "fix_asn1.data/X2AP.rel11.2/X2ap-CriticalityDiagnostics-IE-List.h.diff"
 )
@@ -133,7 +138,7 @@ function patch_s1ap()
 
   case "$version" in
     R10 )
-      #nothing to do anymore (fixes went to asn1c)
+      apply_patches "$directory" S1AP_R10 ${#S1AP_R10[*]}
       ;;
     * )
       error unknwon/unhandled S1AP version \'"$version"\'

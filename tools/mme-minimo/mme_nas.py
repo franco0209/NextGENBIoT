@@ -11,6 +11,7 @@ Un NAS de bajada largo obliga al eNB a partirlo en varios bloques. Con «1», tr
 contexto del UE; con «2», justo detrás del NAS de bajada, sin esperar respuesta.
 """
 import os
+import select
 import socket
 import struct
 import sys
@@ -129,6 +130,31 @@ def liberar_contexto(enb_id):
     return bytes([0x00, LIBERAR, 0x00]) + longitud(len(cuerpo)) + cuerpo
 
 
+CAUSA_PROTOCOLO, CAUSA_SOBRECARGA = b"\x30", b"\x40"
+
+
+def pdu(tipo, procedimiento, lista):
+    cuerpo = ies(lista)
+    return bytes([tipo, procedimiento, 0]) + longitud(len(cuerpo)) + cuerpo
+
+
+def con_elemento_nuevo(mensaje):
+    """El mismo mensaje con un IE que el eNB no conoce, de criticidad ignore: los añade cada versión de la norma."""
+    n, p = leer_longitud(mensaje, 3)
+    cuerpo = b"\x00" + (int.from_bytes(mensaje[p + 1:p + 3], "big") + 1).to_bytes(2, "big") + mensaje[p + 3:]
+    cuerpo += (999).to_bytes(2, "big") + b"\x40\x02\xab\xcd"
+    return mensaje[:3] + longitud(len(cuerpo)) + cuerpo
+
+
+def reinicio(enb_id=None):
+    """RESET de toda la interfaz o, con enb_id, solo de esa conexión."""
+    tipo = b"\x00"
+    if enb_id:
+        uno = bytes([0x60, id_mme(enb_id)[-1]]) + enb_id
+        tipo = b"\x40\x00" + (91).to_bytes(2, "big") + b"\x00" + longitud(len(uno)) + uno
+    return pdu(0x00, 14, [(2, CAUSA_PROTOCOLO), (92, tipo)])
+
+
 def main():
     ip = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.2"
     registro = open(sys.argv[2] if len(sys.argv) > 2 else "/dev/stderr", "a", buffering=1, encoding="ascii")
@@ -136,16 +162,46 @@ def main():
     libera = sys.argv[4] if len(sys.argv) > 4 else "0"
     ics = len(sys.argv) > 5 and sys.argv[5] == "ics"
     nas_bajada = NAS_BAJADA + bytes((i * 11 + 5) & 0xFF for i in range(len(NAS_BAJADA), largo))
-    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_SCTP)
-    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    srv.bind((ip, 36412))
-    srv.listen(1)
+    suceso = sys.argv[6] if len(sys.argv) > 6 else ""      # ver SUCESO en tools/ue-simulado.sh
+    cae = suceso if suceso.startswith(("cierra", "aborta")) else ""
+    rechaza = suceso == "rechaza"
+    if suceso == "tarde":
+        registro.write("%.3f MME APAGADO\n" % time.time())
+        time.sleep(15)
+
+    def escuchar():
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_SCTP)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind((ip, 36412))
+        s.listen(1)
+        return s
+
+    srv = escuchar()
     registro.write("%.3f escuchando en %s:36412\n" % (time.time(), ip))
     abiertas = set()
+
+    def caer():
+        nonlocal srv, cae
+        if cae.startswith("aborta"):     # ABORT de SCTP en vez de SHUTDOWN
+            conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        cae = ""
+        srv.close()
+        conn.close()
+        abiertas.clear()
+        registro.write("%.3f MME CAIDO\n" % time.time())
+        time.sleep(3)
+        srv = escuchar()
+        registro.write("%.3f MME DE VUELTA\n" % time.time())
+
     while True:
         conn, origen = srv.accept()
         registro.write("%.3f asociacion SCTP desde %s\n" % (time.time(), origen[0]))
         while True:
+            if srv in select.select([conn, srv], [], [])[0]:   # el eNB dio la anterior por perdida (corte de red) y vuelve
+                registro.write("%.3f asociacion sustituida por otra\n" % time.time())
+                conn.close()
+                abiertas.clear()
+                break
             datos = conn.recv(65536)
             if not datos:
                 registro.write("%.3f asociacion cerrada\n" % time.time())
@@ -153,6 +209,11 @@ def main():
                 break
             registro.write("%.3f recibido %d bytes: %s\n" % (time.time(), len(datos), datos.hex()))
             if datos[:2] == S1_SETUP_REQUEST:
+                if rechaza:
+                    rechaza = False
+                    conn.send(pdu(0x40, 17, [(2, CAUSA_SOBRECARGA), (65, b"\x00")]))   # vuelve en 1 s
+                    registro.write("%.3f S1 Setup Failure enviado\n" % time.time())
+                    continue
                 conn.send(S1_SETUP_RESPONSE)
                 registro.write("%.3f S1 Setup Response enviado\n" % time.time())
                 continue
@@ -160,6 +221,13 @@ def main():
                 registro.write("%.3f UE_CONTEXT_RELEASE_COMPLETE\n" % time.time())
                 comprobar_id(registro, elementos(datos), abiertas, "Release Complete")
                 abiertas.discard(elementos(datos).get(ID_ENB))
+                if cae in ("cierra", "aborta"):
+                    caer()
+                    break
+                continue
+            if datos[:2] == bytes([0x20, 14]):
+                registro.write("%.3f RESET_ACKNOWLEDGE\n" % time.time())
+                abiertas.clear()
                 continue
             if datos[:2] == bytes([0x20, CONTEXTO_INICIAL]):
                 registro.write("%.3f INITIAL_CONTEXT_SETUP_RESPONSE\n" % time.time())
@@ -176,7 +244,11 @@ def main():
                     abiertas.add(ie[ID_ENB])
                     registro.write("%.3f IDENTIDAD %s\n" % (time.time(), identidad(ie)))
                     registro.write("%.3f INITIAL_UE_NAS %s\n" % (time.time(), nas_de(ie[ID_NAS]).hex()))
-                    enviar_de_ue(conn, (contexto_inicial if ics else bajada_nas)(ie[ID_ENB], nas_bajada))
+                    if suceso == "error":
+                        conn.send(pdu(0x00, 15, [(2, CAUSA_PROTOCOLO)]))
+                        registro.write("%.3f ERROR_INDICATION enviado\n" % time.time())
+                    mensaje = (contexto_inicial if ics else bajada_nas)(ie[ID_ENB], nas_bajada)
+                    enviar_de_ue(conn, con_elemento_nuevo(mensaje) if suceso == "nuevo" else mensaje)
                     registro.write("%.3f DOWNLINK_NAS %s enviado\n" % (time.time(), nas_bajada.hex()))
                     if libera == "2":
                         enviar_de_ue(conn, liberar_contexto(ie[ID_ENB]))
@@ -184,7 +256,14 @@ def main():
                 elif datos[1] == UPLINK_NAS:
                     comprobar_id(registro, ie, abiertas, "Uplink NAS")
                     registro.write("%.3f UPLINK_NAS %s\n" % (time.time(), nas_de(ie[ID_NAS]).hex()))
-                    if libera == "1":
+                    if cae.endswith("dentro"):
+                        caer()
+                        break
+                    if suceso.startswith("reset"):
+                        conn.send(reinicio(ie[ID_ENB] if suceso == "resetuno" else None))
+                        registro.write("%.3f RESET enviado\n" % time.time())
+                        suceso = ""
+                    elif libera == "1":
                         enviar_de_ue(conn, liberar_contexto(ie[ID_ENB]))
                         registro.write("%.3f UE_CONTEXT_RELEASE_COMMAND enviado\n" % time.time())
                 elif datos[1] == PIDE_LIBERAR:

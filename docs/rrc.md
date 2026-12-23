@@ -40,8 +40,5 @@ Libre --Msg3--> EsperaMsg5 --Msg5--> Conectada --orden del MME--> Libre
 
 ## Requisitos anotados para las capas siguientes
 
-- **S1AP:** `S1AP_E_RAB_SETUP_RESP` lleva la lista de portadores que fallan, pero el codificador no la pone en el mensaje.
-- **S1AP:** si el MME libera sin haber mandado antes ningún otro mensaje, el RRC no puede saber de qué conexión habla: la orden solo trae el identificador S1AP. Contesta que está liberada, pero el módem no se entera.
-- **S1AP:** el NAS de bajada apunta al mensaje S1AP descodificado, que nadie libera.
-- **S1AP:** cuando un módem vuelve a acceder sin haber liberado, no se avisa al MME de que la conexión anterior acabó.
+- **S1AP:** los cuatro que había están resueltos en el [S1AP propio](s1ap.md). El identificador `eNB-UE-S1AP-ID` lo pone ahora el RRC.
 - **MAC:** paging, y volver a pedir un Msg3 que llega mal.

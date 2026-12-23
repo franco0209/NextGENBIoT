@@ -138,6 +138,7 @@ extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
   o.rlc_malo = int(entero("NB_UE_RLC_MALO", 0));
   o.causa = int(entero("NB_UE_CAUSA", -1));
   o.stmsi = int(entero("NB_UE_STMSI", 0));
+  o.esm = entero("NB_UE_ESM", 0) != 0;
   o.gummei = int(entero("NB_UE_GUMMEI", 0));
   o.pierde = int(entero("NB_UE_PIERDE", 0));
   o.g_css = int(entero("NB_UE_G_CSS", 16));
