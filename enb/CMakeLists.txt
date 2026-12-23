@@ -229,7 +229,7 @@ add_custom_command(OUTPUT ${GEN}/messages_xml.h
 if(NOT CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 10)
   message(FATAL_ERROR "nextGeNBIot necesita g++ >= 10: la bajada (nb/phy/dl) y la subida nueva son C++20")
 endif()
-list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/rrc)
+list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/rrc ${OAI}/../nb/mac)
 # Subida: -ffast-math solo aquí y solo al compilar; al enlazar cambiaría el redondeo de todo el eNB.
 add_library(nb_phy STATIC ${OAI}/../nb/phy/ul/nb_ul.cpp)
 set_target_properties(nb_phy PROPERTIES COMPILE_FLAGS
@@ -242,7 +242,9 @@ set_target_properties(nb_dl PROPERTIES COMPILE_FLAGS
 # Conexiones RRC (CP-CIoT)
 add_library(nb_rrc STATIC ${OAI}/../nb/rrc/nb_rrc.cpp)
 set_target_properties(nb_rrc PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
-set(NB_NUCLEO_LIBS nb_phy nb_dl nb_rrc stdc++)
+add_library(nb_mac STATIC ${OAI}/../nb/mac/nb_mac.cpp)
+set_target_properties(nb_mac PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
+set(NB_NUCLEO_LIBS nb_phy nb_dl nb_rrc nb_mac stdc++)
 
 # ---------------------------------------------------------------- bibliotecas
 function(nb_biblioteca nombre)

@@ -114,7 +114,7 @@ static int nb_aj_int(config_setting_t *grupo, const char *clave, int *destino, i
 static void nb_ajustes_leer(config_t *cfg)
 {
   static const char *const claves[] = { "modo_operacion", "crs_lte", "sib_rel13_5", "tx_escala", "tx_adelanto_4",
-    "ul_receptor", "ul_msg3_1807", "ul_cfo_hz", "ul_en_nprach", "ul_turbo2", "uss_g8", "cp_ciot", "msg3_mcs", "depuracion", "pruebas", NULL };
+    "ul_receptor", "ul_msg3_1807", "ul_cfo_hz", "ul_en_nprach", "ul_adaptativa", "ul_turbo2", "uss_g8", "cp_ciot", "msg3_mcs", "depuracion", "pruebas", NULL };
   static const char *const claves_dep[] = { "volcado_ul", "volcado_ul_max", NULL };
   static const char *const claves_pru[] = { "msg1_falso", "msg1b_falso", "hsfn_inicial", "msg3_falso", NULL };
   nb_ajustes_t *a = &nb_ajustes_vigentes;
@@ -152,6 +152,7 @@ static void nb_ajustes_leer(config_t *cfg)
     a->ul_cfo = config_setting_type(m) == CONFIG_TYPE_FLOAT ? config_setting_get_float(m) : config_setting_get_int(m);
   }
   nb_aj_bool(g, "ul_en_nprach", &a->ul_en_nprach);
+  nb_aj_bool(g, "ul_adaptativa", &a->ul_adaptativa);
   nb_aj_bool(g, "ul_turbo2", &a->turbo2);
   nb_aj_bool(g, "uss_g8", &a->uss_g8);
   nb_aj_bool(g, "cp_ciot", &a->cp_ciot);

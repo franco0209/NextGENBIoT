@@ -47,7 +47,7 @@ int main(void) {
 
   /* Valores de campo por defecto (fix21) */
   assert(a->opmode == 3 && a->lte_crs == 0 && a->rel13_5 == 1 && a->tx_shift == 2 && a->tx_lead4 == 1);
-  assert(a->ul_1807 == 1 && a->ul_cfo == 0 && a->turbo2 == 1 && a->ul_en_nprach == 0 && a->ul_dump == NULL);
+  assert(a->ul_1807 == 1 && a->ul_cfo == 0 && a->turbo2 == 1 && a->ul_en_nprach == 0 && a->ul_adaptativa == 0 && a->ul_dump == NULL);
   assert(a->uss_g8 == 1 && a->cp_ciot == 1 && a->msg3_mcs == 2);
   assert(!a->fake_msg1_def && !a->fake_msg1b_def && !a->fake_msg3);
 
@@ -57,12 +57,12 @@ int main(void) {
 
   /* Sección completa */
   assert(leer("NB_IoT_ajustes = { modo_operacion = \"inband\"; crs_lte = true; sib_rel13_5 = false; tx_escala = 0;"
-              " tx_adelanto_4 = false; ul_msg3_1807 = false; ul_cfo_hz = 1.5; ul_en_nprach = true; ul_turbo2 = false;"
+              " tx_adelanto_4 = false; ul_msg3_1807 = false; ul_cfo_hz = 1.5; ul_en_nprach = true; ul_adaptativa = true; ul_turbo2 = false;"
               " uss_g8 = false; cp_ciot = false; msg3_mcs = 4;"
               " depuracion = { volcado_ul = \"/iq/ul.iq\"; volcado_ul_max = 30000; };"
               " pruebas = { msg1_falso = 15000; msg1b_falso = 10485759; hsfn_inicial = 1021; msg3_falso = true; }; };") == 0);
   assert(a->opmode == 0 && a->lte_crs == 1 && a->rel13_5 == 0 && a->tx_shift == 0 && a->tx_lead4 == 0);
-  assert(a->ul_1807 == 0 && a->ul_cfo == 1.5 && a->ul_en_nprach == 1 && a->turbo2 == 0 && strcmp(a->ul_dump, "/iq/ul.iq") == 0);
+  assert(a->ul_1807 == 0 && a->ul_cfo == 1.5 && a->ul_en_nprach == 1 && a->ul_adaptativa == 1 && a->turbo2 == 0 && strcmp(a->ul_dump, "/iq/ul.iq") == 0);
   assert(a->ul_dump_max == 30000);
   assert(a->uss_g8 == 0 && a->cp_ciot == 0 && a->msg3_mcs == 4);
   assert(a->fake_msg1_def && a->fake_msg1 == 15000 && a->fake_msg1b_def && a->fake_msg1b == 10485759 && a->hsfn_inicial == 1021 && a->fake_msg3);

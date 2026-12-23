@@ -47,6 +47,8 @@ El UE está escrito a partir de las especificaciones (TS 36.211, 36.212, 36.213,
 | `VECES` | Accesos completos seguidos, como un módem que se reinicia |
 | `LIBERAR` | 1 (por defecto): el MME libera el contexto tras el NAS de subida; 2: detrás del NAS de bajada, sin esperar la respuesta; 0: no lo libera |
 | `REPOSO` | Acceso estando conectado. 1: datos nuevos cuando el eNB ya no da turnos; 2: con un NAS de bajada a medias (usar `NAS_BAJADA=1400`). No se libera |
+| `PIERDE=n` | Una de cada n subidas de datos no sale al aire. El eNB la pide otra vez con el mismo NDI y el mismo tamaño, y todo tiene que llegar igual |
+| `UL_EN_NPRACH=1`, `UL_ADAPTATIVA=1`, `G_CSS=4` | Las mejoras de [mac.md](mac.md), apagadas si no se piden |
 | `NDI_RAR=1` | Con `REPOSO=1`: el UE cuenta el Msg3 del RAR como NDI 0 (otra lectura de la norma). Se exige un acceso fallido y que el siguiente pase |
 | `CAUSA=0..7` | Causa de establecimiento del Msg3 (1, `mo-Signalling`). Se exige que al MME llegue la equivalente |
 | `STMSI` | 1: los accesos pares se identifican con un S-TMSI; 2: los impares (con `VECES`). Se exige que al MME llegue la identidad de cada conexión |
@@ -60,7 +62,7 @@ En `SALIDA` quedan `ue.log` (lo que ve el UE, subtrama a subtrama), `enb.log`, `
 
 ## La batería
 
-`tools/ue-bateria.sh IMAGEN SALIDA [25|6]` pasa los 34 casos y variantes y dice cuáles fallan. Tres son mensajes demasiado largos (`NAS_BAJADA=4000`, `NAS_SUBIDA=9010` e `ICS=1,NAS_BAJADA=4000`): lo correcto es que el intercambio no termine y que el eNB ni caiga ni deje informe. Con `PROCESOS=5` pasa cinco a la vez, cada uno en su contenedor y con su red. Detrás del PRB se pueden poner casos sueltos (`normal:ICS=1,VECES=2`).
+`tools/ue-bateria.sh IMAGEN SALIDA [25|6]` pasa los 36 casos y variantes y dice cuáles fallan. Tres son mensajes demasiado largos (`NAS_BAJADA=4000`, `NAS_SUBIDA=9010` e `ICS=1,NAS_BAJADA=4000`): lo correcto es que el intercambio no termine y que el eNB ni caiga ni deje informe. Con `PROCESOS=5` pasa cinco a la vez, cada uno en su contenedor y con su red. Detrás del PRB se pueden poner casos sueltos (`normal:ICS=1,VECES=2`).
 
 ```sh
 HERRAMIENTAS=nextgenbiot/compilacion:22.04 tools/ue-bateria.sh nextgenbiot/enb:22.04 /tmp/bateria 25

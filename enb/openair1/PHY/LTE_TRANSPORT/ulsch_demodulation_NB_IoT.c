@@ -1039,6 +1039,7 @@ static void nb_ul_redemod(const int16_t *rx, int16_t *rxF, int frame, int subfra
 /* NB_UL_REDEMOD_END */
 
 #include "nb_ul.h"
+#include "nb_mac.h"
 /* nextGeNBIot E6b: receptor NPUSCH nuevo (nb/phy/ul, docs/subida.md). Entrega al MAC lo mismo que el heredado. */
 static struct { int activo, fin, ndi, tbs, veces, ok_nuevo, ok_heredado; nb_ul_resultado_t r; } nb_rx = { .ndi = -1 };
 
@@ -1174,6 +1175,7 @@ if( (nb_ph >= nb_s0) && (nb_ph < nb_s0 + 12) && !nb_sigue )
   if (ulsch_NB_IoT->Msg3_active  == 1)    
   {    
       nb_rx.fin = nb_nuevo ? nb_ul_recibir(eNB, ulsch_NB_IoT, rx_frame, rx_subframe) : 0;
+      if (nb_rx.fin && ulsch_NB_IoT->npusch_format == 0) nb_mac_subida_medida(nb_rx.r.snr_db, nb_rx.r.recibido);
       if (nb_rx.fin) {
         LOG_I(PHY, "[NPUSCH] formato %d %s: SNR %.1f dB, CFO %.0f Hz, TBS %d bits, envio %d\n", ulsch_NB_IoT->npusch_format + 1,
               ulsch_NB_IoT->npusch_format ? (nb_rx.r.recibido ? (nb_rx.r.ack ? "ACK" : "NACK") : "sin senal")

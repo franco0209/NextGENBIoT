@@ -44,6 +44,7 @@ RUN --mount=type=cache,target=/ccache,id=nextgenbiot-ccache \
     && python3 /opt/oai/tests/narrowcast/bajada.py \
     && g++ -std=c++17 -O2 -Wall -Werror /opt/oai/tests/narrowcast/x300_start.cpp -luhd -o /tmp/x300_start && /tmp/x300_start \
     && g++ -std=c++20 -O3 -march=haswell -ffast-math -Wall -Wextra -Werror /opt/nb/pruebas/subida.cpp /opt/nb/phy/ul/nb_ul.cpp -o /tmp/subida && /tmp/subida \
+    && g++ -std=c++20 -O3 -march=haswell -ffast-math -Wall -Wextra -Werror /opt/nb/pruebas/concesion.cpp /opt/nb/phy/ul/nb_ul.cpp /opt/nb/mac/nb_mac.cpp -o /tmp/concesion && /tmp/concesion \
     && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror /opt/nb/pruebas/rrc.cpp /opt/nb/rrc/nb_rrc.cpp -o /tmp/rrc \
     && ASAN_OPTIONS=detect_leaks=0 /tmp/rrc
 # Para la imagen final, sin la información de depuración (más de la mitad del binario); queda en lte-softmodem.debug.

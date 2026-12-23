@@ -22,6 +22,8 @@
 # 2: los impares (usar con VECES). GUMMEI=1: el Msg5 lleva el MME en que se registró, con PLMN; 2: sin PLMN. En todos
 # los accesos se comprueba que al MME lleguen la identidad y la causa de esa conexión.
 # UL_EN_NPRACH=1: el eNB concede los datos de subida por un tono fuera del NPRACH (ul_en_nprach en docs/configuracion.md).
+# UL_ADAPTATIVA=1: concesiones de subida según la SNR medida (ul_adaptativa).
+# PIERDE=n: una de cada n subidas de datos no sale al aire; el eNB la pide otra vez y todo tiene que llegar igual.
 # G_CSS=4: espacio de búsqueda común cada 64 subtramas en vez de 256, con los temporizadores del módem iguales en ms.
 # HERRAMIENTAS: imagen con g++ y python si IMAGEN es la de ejecución.
 set -euo pipefail
@@ -53,6 +55,7 @@ if [[ ${G_CSS:-16} != 16 ]]; then
       -e "s/(rach_macContentionResolutionTimer_NB *= *)4/\1$(( 64 / G_CSS ))/" "$SALIDA/enb.conf"
 fi
 EN_NPRACH=; [[ ${UL_EN_NPRACH:-0} == 0 ]] || EN_NPRACH=' ul_en_nprach = true;'
+[[ ${UL_ADAPTATIVA:-0} == 0 ]] || EN_NPRACH+=' ul_adaptativa = true;'
 printf '\nNB_IoT_ajustes = { ul_receptor = "%s";%s };\n' "$RECEPTOR" "$EN_NPRACH" >> "$SALIDA/enb.conf"
 
 docker run --rm --network none -v "$PWD/nb:/nb:ro" --entrypoint bash "$HERR" -ec '
@@ -80,7 +83,7 @@ docker run --rm --network "container:$MME" --cap-add SYS_NICE --cap-add IPC_LOCK
   -e NB_UE_SEMILLA="${SEMILLA:-0}" -e NB_UE_PLAZO="${PLAZO:-40000}" -e NB_UE_RITMO_US="${RITMO_US:-1000}" \
   -e NB_UE_NAS="${NAS_SUBIDA:-0}" -e NB_UE_LIBERACION="${LIBERAR:-1}" -e NB_UE_VECES="${VECES:-1}" \
   -e NB_UE_REPOSO="${REPOSO:-0}" -e NB_UE_NDI_RAR="${NDI_RAR:-0}" \
-  -e NB_UE_CAUSA="${CAUSA:--1}" -e NB_UE_STMSI="${STMSI:-0}" -e NB_UE_GUMMEI="${GUMMEI:-0}" -e NB_UE_G_CSS="${G_CSS:-16}" \
+  -e NB_UE_CAUSA="${CAUSA:--1}" -e NB_UE_STMSI="${STMSI:-0}" -e NB_UE_GUMMEI="${GUMMEI:-0}" -e NB_UE_PIERDE="${PIERDE:-0}" -e NB_UE_G_CSS="${G_CSS:-16}" \
   -e NB_UE_RLC_MALO="${RLC_MALO:-0}" "${ARRANQUE[@]}"
 
 # Veredicto
@@ -137,7 +140,9 @@ case $CASO in
     if [[ ${LIBERAR:-1} != 0 ]]; then
       (( $(grep -c 'UE_CONTEXT_RELEASE_COMPLETE' "$MLOG") == ${VECES:-1} )) || falla "falta algún UE Context Release Complete"
       # el eNB deja de dar turnos cuando el módem confirma la liberación
-      (( $(grep -a -c 'conexion liberada (confirmada por el modem)' "$SALIDA/enb.log") == ${VECES:-1} )) ||
+      # (con PIERDE puede perderse esa última subida: entonces la cierra sin ella)
+      cierre='confirmada por el modem'; [[ ${PIERDE:-0} == 0 ]] || cierre='confirmada por el modem\|entregada; no llega su estado RLC'
+      (( $(grep -a -c "conexion liberada ($cierre)" "$SALIDA/enb.log") == ${VECES:-1} )) ||
         falla "el eNB no dio por confirmada la liberación"
       sobran=$(awk '/conexion liberada/{f=1} /Receive MSG3/{f=0} f && /DCI N0 content|DCI N1 PDU content/{n++} END{print n+0}' "$SALIDA/enb.log")
       (( sobran == 0 )) || falla "$sobran concesiones después de liberar"

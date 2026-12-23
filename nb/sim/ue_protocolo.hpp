@@ -49,6 +49,7 @@ struct opciones_ue {
                                      // "rrcmalo" (mensajes RRC que no tocan, tras el Msg5) o "rrcantes" (antes del Msg5)
   int rlc_malo = 0;                  // con "rlcmalo": solo esta (1..6); 0: las seis
   uint32_t semilla = 0;              // 0: el Msg3 lleva la identidad original
+  int pierde = 0;                    // una de cada tantas subidas de datos no sale al aire: el eNB tiene que pedirla otra vez
   int largo_nas = 0;                 // bytes del NAS del Msg5; 0: la petición corta
   bool espera_release = false;       // el MME liberará el contexto: se espera el RRCConnectionRelease-NB
   int veces = 1;                     // accesos completos seguidos, como un módem que se reinicia
@@ -356,9 +357,15 @@ class ue {
       iq[2 * i] = int16_t(std::lrint(o_.amplitud * x[i].real()));
       iq[2 * i + 1] = int16_t(std::lrint(o_.amplitud * x[i].imag()));
     }
+    if (o_.pierde && p.formato == 1 && fase_ == fase::conectado && ++datos_subidos_ % o_.pierde == 0) {
+      escribir("esta subida se pierde");
+      return;
+    }
     if (o_.n_rb == 6) iq = a_1920(iq);
     tramos_.push_back({inicio * spt_ + o_.retardo * spt_ / SUBTRAMA, std::move(iq)});
   }
+
+  long datos_subidos_ = 0;
 
   void enviar(long inicio, const npusch &p, const std::vector<uint8_t> &bytes) {
     std::vector<uint8_t> bits;

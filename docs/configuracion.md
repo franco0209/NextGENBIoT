@@ -7,7 +7,7 @@ Desde E4, los ajustes que el fork activaba con variables `OAI_NB_*` se leen del 
 El eNB valida la sección al arrancar. Una clave desconocida, un tipo equivocado o un valor fuera de rango lo detienen con un mensaje: así una errata no pasa desapercibida. También escribe una línea con los ajustes vigentes:
 
 ```
-[nextGeNBIot] ajustes NB-IoT: modo=standalone crs=0 rel13_5=1 tx_shift=2 tx_lead4=1 ul_1807=1 ul_cfo=0 turbo2=1 uss_g8=1 cp_ciot=1 msg3_mcs=2 ul_receptor=nuevo ul_en_nprach=0 volcado_ul=no
+[nextGeNBIot] ajustes NB-IoT: modo=standalone crs=0 rel13_5=1 tx_shift=2 tx_lead4=1 ul_1807=1 ul_cfo=0 turbo2=1 uss_g8=1 cp_ciot=1 msg3_mcs=2 ul_receptor=nuevo ul_en_nprach=0 ul_adaptativa=0 volcado_ul=no
 ```
 
 ## Claves
@@ -23,6 +23,7 @@ El eNB valida la sección al arrancar. Una clave desconocida, un tipo equivocado
 | `ul_msg3_1807` | booleano | `true` | Mezcla a +1807,5 kHz (25 PRB) o +457,5 kHz (6 PRB, obligatorio) | `OAI_NB_UL_1807` |
 | `ul_cfo_hz` | número | `0` | Corrección de frecuencia de subida, en Hz | `OAI_NB_UL_CFO` |
 | `ul_en_nprach` | booleano | `false` | Concede los datos de subida por el tono más alejado del NPRACH y los sigue recibiendo mientras dura. Más rápido, pero sin probar con un módem real ([medidas](mac.md#subida-durante-el-nprach)). Si el NPRACH ocupa los doce tonos no hace nada | — |
+| `ul_adaptativa` | booleano | `false` | Duración de cada concesión de subida según la SNR que mide el receptor nuevo; con el heredado no hace nada. Sin probar con un módem real ([medidas](mac.md#concesiones-según-la-señal)) | — |
 | `ul_turbo2` | booleano | `true` | Segundo decodificador turbo para bloques cortos | `OAI_NB_TURBO2` |
 | `uss_g8` | booleano | `true` | Espacio de búsqueda USS con G = 8 | `OAI_NB_USS_G8` |
 | `cp_ciot` | booleano | `true` | Datos por NAS (CP-CIoT), sin DRB. Es lo único que hay: con `false` el eNB no arranca ([RRC](rrc.md)) | `OAI_NB_CP_CIOT` |

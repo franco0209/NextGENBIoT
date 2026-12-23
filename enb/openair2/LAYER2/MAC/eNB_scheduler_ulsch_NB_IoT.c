@@ -53,6 +53,8 @@ int nbiot_cr_desde = 0;    /* subtrama en que llego su Msg3 */
 int nbiot_ul_dci_ndi = 0;  /* NDI de la ultima DCI N0 mandada a su C-RNTI */
 
 // scheduling UL
+#include "nb_mac.h"
+#include "nb_ajustes.h"
 int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info,uint32_t subframe, uint32_t frame, uint32_t H_SFN, UE_SCHED_CTRL_NB_IoT_t *UE_sched_ctrl_info){
 	int i,ndi = 0,check_DCI_result = 0,check_UL_result = 0,candidate;
 	uint32_t DL_end;
@@ -68,6 +70,8 @@ int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info
     int TBS = 0;
     int Iru = 0, Nru, I_rep,N_rep,total_ru;
     int dly = 0,uplink_time = 0;
+    static nb_mac_concesion_t ultima;
+    nb_mac_concesion_t nueva = {0};
 
     if(UE_info->ul_total_buffer<=0)
     {
@@ -125,6 +129,11 @@ int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info
                         TBS=get_TBS_UL_NB_IoT(mcs,UE_info->multi_tone,Iru);
                     }
             }
+            if (nb_ajustes()->ul_adaptativa) {
+                /* un bloque perdido se repite con el mismo NDI y tiene que ser del mismo tamano */
+                nueva = nbiot_ul_lost > 0 && ndi == nbiot_ul_dci_ndi && ultima.n_ru ? ultima : nb_mac_subida_concesion(UE_info->ul_total_buffer);
+                mcs = nueva.mcs; Iru = nueva.i_ru; TBS = nueva.tbs;
+            }
 
 
             LOG_D(MAC,"TBS : %d MCS %d I_RU %d\n", TBS, mcs, Iru);
@@ -160,6 +169,7 @@ int schedule_UL_NB_IoT(eNB_MAC_INST_NB_IoT *mac_inst,UE_TEMPLATE_NB_IoT *UE_info
                 maintain_resource_DL(mac_inst,NPDCCH_info,NULL);
 
                 adjust_UL_resource_list(NPUSCH_info);
+                ultima = nueva;
 
                 //Fill result to Output structure
                     UE_sched_ctrl_info->NPDCCH_sf_end=NPDCCH_info->sf_end;

@@ -63,13 +63,43 @@ La mejora hasta el Msg4 sale solo del periodo. Con el NAS largo casi no se nota:
 
 El módem lee estos valores en el SIB2, así que no hay nada propio que tenga que aceptar, pero **no se ha probado con el SIM7000G**. La plantilla sigue con los valores de campo. Menos de 64 no sirve: el Msg3 acaba unas 28 subtramas después del RAR y el Msg4 cae en el mismo sitio. En el simulador, `G_CSS=4 tools/ue-simulado.sh ...`.
 
+## Concesiones según la señal
+
+`ul_adaptativa` en el `.conf`, **apagado por defecto**. Es la primera pieza de `nb/mac` (`subida.hpp`, sin nada de OAI) y pasará tal cual al MAC nuevo. Antes, casi toda concesión duraba 80 ms, aunque el módem mandara 13 bytes: se elegía siempre el MCS más bajo.
+
+Ahora se usa la SNR que mide el receptor en cada bloque, con 8 dB de margen, y se concede lo más corto que esa señal aguanta. Nunca dura más que antes. Un bloque perdido resta 6 dB a la medida, y se repite con el mismo tamaño.
+
+| Duración en ms según la SNR | 9 dB o menos, o sin medida | 12 dB | 15 dB | 18 dB o más |
+|---|---|---|---|---|
+| 13 bytes | 16 | 16 | 8 | 8 |
+| 25 bytes | 32 | 24 | 16 | 16 |
+| 60 bytes (el turno por si acaso) | 80 | 48 | 32 | 24 |
+| 125 bytes (el máximo) | 80 | 80 | 64 | 48 |
+
+`nb/pruebas/concesion.cpp` pasa los 56 tamaños por el receptor de verdad a la SNR que se les supone, sin el margen y en canal fijo: el peor pierde 2 bloques de 60.
+
+Las tres mejoras juntas (`ul_en_nprach`, `ul_adaptativa` y espacio común cada 64 ms), UE simulado sin ruido, 25 PRB:
+
+| | Configuración de campo | Con las tres |
+|---|---|---|
+| Preámbulo → Msg4, media de 41 accesos | 373 ms | 132 ms (-65 %) |
+| Preámbulo → respuesta NAS confirmada, intercambio corto | 788 ms | 438 ms (-44 %) |
+| Subida de 3000 bytes, hasta el final | 4691 ms | 3123 ms (-33 %) |
+| La misma, perdiendo una subida de cada tres | 6838 ms | 4403 ms (-36 %) |
+| Subida sostenida | 5,5 kbit/s | 8,0 kbit/s (+45 %) |
+| NAS de bajada de 1400 bytes, hasta el final | 2834 ms | 2708 ms (-4 %) |
+| Batería a 25 y 6 PRB | 36 de 36 | 36 de 36 |
+
+Es el mejor caso: en campo, lo que aporte `ul_adaptativa` depende de la señal.
+
 ## Lo que falta saber
 
+- Qué SNR llega del SIM7000G en la instalación real: de eso depende cuánto se gana con `ul_adaptativa`. En simulación no hay ruido (72 dB).
 - Si el SIM7000G transmite por un tono distinto de 0 a 2 mientras pasa el NPRACH. TS 36.211 10.1.3.6 aplaza la subida cuando coinciden elementos de recurso, o sea también en frecuencia; se ha contrastado con textos que reproducen la norma, no con el original. Si no lo hace, con `ul_en_nprach` se perderían bloques; por eso viene apagado.
 
 ## Orden
 
 1. Núcleo `nb/mac` en C++20, sin globales: estado por módem, calendario de bajada y rejilla de subida por tono y subtrama. Incluye lo que hoy está en `IF_Module_L2_primitives_NB_IoT.c` (turnos, reenvíos, liberación).
 2. Sustituir el de OAI **con las mismas decisiones**, para que la bajada idéntica bit a bit siga sirviendo de comprobación. Antes de borrar el viejo, grabar por subtrama lo que recibe y lo que ordena, y reproducirlo contra el nuevo: las capturas de bajada no cubren los datos, las concesiones ni los reenvíos. El reenvío del Msg3 no se porta: es código muerto.
-3. Una mejora por commit, con su antes y después: concesiones de subida a medida (hoy ocupan 80 ms aunque el módem mande 13 bytes) con el MCS según la SNR que mide el receptor, y repeticiones de bajada configurables.
+3. Una mejora por commit, con su antes y después: repeticiones de bajada configurables.
 4. Varios módems: RNTI propio, inactividad que libere la conexión (hoy un módem que desaparece dejaría su sitio ocupado en el RRC), RLC por RNTI y dos módems en el UE simulado. El receptor de subida es único: al principio, una subida a la vez.

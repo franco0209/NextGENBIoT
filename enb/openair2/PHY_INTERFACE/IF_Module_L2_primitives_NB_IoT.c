@@ -1,4 +1,5 @@
 /* Modificado para nextGeNBIot (2026-12): O23, O27-O29 y O37 (docs/correcciones.md). */
+#include "nb_mac.h"
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h> /* getenv: patch16 */
 #include "IF_Module_L2_primitives_NB_IoT.h"
@@ -193,6 +194,7 @@ void UL_indication_NB_IoT(UL_IND_NB_IoT_t *UL_INFO)
         if(UE_state_machine == initial_access )
         {
           // initiate_ra here, some useful inforamtion : 
+          nb_mac_subida_olvidar();
           nbiot_ra_until = abs_subframe + 596; /* Narrowcast-NB */
           LOG_D(MAC,"Init_RA_NB_IoT in, index of sc = %d\n",(UL_INFO->nrach_ind.nrach_pdu_list+i)->nrach_indication_rel13.initial_sc);
           init_RA_NB_IoT(mac_inst,
