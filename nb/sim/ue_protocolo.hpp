@@ -61,7 +61,7 @@ struct opciones_ue {
 
 // Temporizadores que el eNB da al módem (RRCConnectionSetup-NB y SIB2), en subtramas
 inline constexpr long SR_PROHIBIDO = 128 * 4 * 8;   // logicalChannelSR-ProhibitTimer pp128, periodo USS de 4 x 8
-inline constexpr long CONTENCION = 4 * 16 * 16;     // mac-ContentionResolutionTimer pp4, periodo del espacio común 16 x 16
+inline constexpr long CONTENCION = 4 * 16 * 16;     // mac-ContentionResolutionTimer: 4 periodos comunes de 16 x 16 o 16 de 16 x 4
 
 class ue {
  public:

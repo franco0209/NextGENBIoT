@@ -22,6 +22,7 @@
 # 2: los impares (usar con VECES). GUMMEI=1: el Msg5 lleva el MME en que se registró, con PLMN; 2: sin PLMN. En todos
 # los accesos se comprueba que al MME lleguen la identidad y la causa de esa conexión.
 # UL_EN_NPRACH=1: el eNB concede los datos de subida por un tono fuera del NPRACH (ul_en_nprach en docs/configuracion.md).
+# G_CSS=4: espacio de búsqueda común cada 64 subtramas en vez de 256, con los temporizadores del módem iguales en ms.
 # HERRAMIENTAS: imagen con g++ y python si IMAGEN es la de ejecución.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -47,6 +48,10 @@ rm -f "$SALIDA"/ue.log "$SALIDA"/mme.log "$SALIDA"/enb.log "$SALIDA"/asan.*
 sed -e 's/@BAND@/8/' -e 's/@UL_OFFSET@/-45000000/' -e 's/@TX_GAIN@/0/' -e 's/@MCC@/999/' -e 's/@MNC@/70/' \
     -e "s/@N_RB_DL@/$PRB/" -e "s/929992500L/${CENTRO}L/" -e 's/@MME_IP@/127.0.0.2/' -e 's#@ENB_IP@#127.0.0.1#g' \
     config/enb.fix21.conf.tmpl > "$SALIDA/enb.conf"
+if [[ ${G_CSS:-16} != 16 ]]; then
+  sed -i -E -e "s/(npdcch_StartSF_CSS_RA *= *)16/\1$G_CSS/" -e "s/(rach_raResponseWindowSize_NB *= *)2/\1$(( 32 / G_CSS ))/" \
+      -e "s/(rach_macContentionResolutionTimer_NB *= *)4/\1$(( 64 / G_CSS ))/" "$SALIDA/enb.conf"
+fi
 EN_NPRACH=; [[ ${UL_EN_NPRACH:-0} == 0 ]] || EN_NPRACH=' ul_en_nprach = true;'
 printf '\nNB_IoT_ajustes = { ul_receptor = "%s";%s };\n' "$RECEPTOR" "$EN_NPRACH" >> "$SALIDA/enb.conf"
 
@@ -75,7 +80,7 @@ docker run --rm --network "container:$MME" --cap-add SYS_NICE --cap-add IPC_LOCK
   -e NB_UE_SEMILLA="${SEMILLA:-0}" -e NB_UE_PLAZO="${PLAZO:-40000}" -e NB_UE_RITMO_US="${RITMO_US:-1000}" \
   -e NB_UE_NAS="${NAS_SUBIDA:-0}" -e NB_UE_LIBERACION="${LIBERAR:-1}" -e NB_UE_VECES="${VECES:-1}" \
   -e NB_UE_REPOSO="${REPOSO:-0}" -e NB_UE_NDI_RAR="${NDI_RAR:-0}" \
-  -e NB_UE_CAUSA="${CAUSA:--1}" -e NB_UE_STMSI="${STMSI:-0}" -e NB_UE_GUMMEI="${GUMMEI:-0}" \
+  -e NB_UE_CAUSA="${CAUSA:--1}" -e NB_UE_STMSI="${STMSI:-0}" -e NB_UE_GUMMEI="${GUMMEI:-0}" -e NB_UE_G_CSS="${G_CSS:-16}" \
   -e NB_UE_RLC_MALO="${RLC_MALO:-0}" "${ARRANQUE[@]}"
 
 # Veredicto

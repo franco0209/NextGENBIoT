@@ -7,7 +7,7 @@
 // rrcantes), NB_UE_CAUSA, NB_UE_STMSI y NB_UE_GUMMEI (identidad y causa: ver opciones_ue), NB_UE_RLC_MALO
 // (con rlcmalo, solo esa PDU), NB_UE_RETARDO (muestras a 7,68),
 // NB_UE_AMPLITUD, NB_UE_SEMILLA, NB_UE_PREAMBULO, NB_UE_DESDE (subtrama), NB_UE_NAS (bytes del NAS del Msg5),
-// NB_UE_REPOSO (acceso estando conectado: 1, datos nuevos cuando el eNB deja de dar turnos; 2, en plena bajada),
+// NB_UE_G_CSS (G del espacio de búsqueda común, 16), NB_UE_REPOSO (acceso estando conectado: 1, datos nuevos cuando el eNB deja de dar turnos; 2, en plena bajada),
 // NB_UE_PLAZO (subtramas; al pasarlas, se rinde), NB_UE_RITMO_US (microsegundos por subtrama; 0: sin esperar).
 #include <cinttypes>
 #include <cstdio>
@@ -136,6 +136,7 @@ extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
   o.causa = int(entero("NB_UE_CAUSA", -1));
   o.stmsi = int(entero("NB_UE_STMSI", 0));
   o.gummei = int(entero("NB_UE_GUMMEI", 0));
+  o.g_css = int(entero("NB_UE_G_CSS", 16));
   o.preambulo = int(entero("NB_UE_PREAMBULO", 3));
   o.desde = entero("NB_UE_DESDE", 2000);
   r->spt = n_rb == 6 ? 1920 : 7680;

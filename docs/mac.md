@@ -42,6 +42,27 @@ Hecho el 22-12-2026 sobre el MAC heredado: `ul_en_nprach` en el `.conf`, **apaga
 - El receptor atiende una transmisión a la vez: se anota cada subida concedida y ninguna otra puede coincidir en el tiempo ni ir pegada.
 - **Preámbulo de otro módem con una subida al lado** (`enb/tests/narrowcast/nprach_vecino.py`, sin desvanecimiento, 150 pruebas por caso): por el tono 11 no se pierde ninguno con datos hasta 25 dB más fuertes; a 30 dB, entre 0 y 8 %; a 40 dB, todos. Por el tono 4, junto al NPRACH, ya se pierden entre 6 y 17 % a 25 dB. Los datos por el tono 11 nunca parecieron un preámbulo.
 
+## Espacio común cada 64 ms
+
+Medido el 22-12-2026. No cambia código, solo el `.conf`; los temporizadores del módem se cuentan en periodos y se multiplican por cuatro para que duren lo mismo:
+
+```
+npdcch_StartSF_CSS_RA                = 4;    # antes 16: periodo Rmax x G = 64 en vez de 256
+rach_raResponseWindowSize_NB         = 8;    # antes 2
+rach_macContentionResolutionTimer_NB = 16;   # antes 4
+```
+
+| UE simulado, 38 accesos | Campo (256 ms) | 64 ms y `ul_en_nprach` |
+|---|---|---|
+| Preámbulo → Msg4, media | 367 ms | 140 ms (-62 %) |
+| Preámbulo → Msg4, peor | 705 ms | 191 ms |
+| Preámbulo → respuesta NAS confirmada, media (23 accesos) | 1036 ms | 773 ms (-25 %) |
+| Batería a 25 y 6 PRB | 34 de 34 | 34 de 34 |
+
+La mejora hasta el Msg4 sale solo del periodo. Con el NAS largo casi no se nota: 3000 bytes de subida tardan 3860 ms, frente a 3891 con solo `ul_en_nprach`.
+
+El módem lee estos valores en el SIB2, así que no hay nada propio que tenga que aceptar, pero **no se ha probado con el SIM7000G**. La plantilla sigue con los valores de campo. Menos de 64 no sirve: el Msg3 acaba unas 28 subtramas después del RAR y el Msg4 cae en el mismo sitio. En el simulador, `G_CSS=4 tools/ue-simulado.sh ...`.
+
 ## Lo que falta saber
 
 - Si el SIM7000G transmite por un tono distinto de 0 a 2 mientras pasa el NPRACH. TS 36.211 10.1.3.6 aplaza la subida cuando coinciden elementos de recurso, o sea también en frecuencia; se ha contrastado con textos que reproducen la norma, no con el original. Si no lo hace, con `ul_en_nprach` se perderían bloques; por eso viene apagado.
@@ -50,5 +71,5 @@ Hecho el 22-12-2026 sobre el MAC heredado: `ul_en_nprach` en el `.conf`, **apaga
 
 1. Núcleo `nb/mac` en C++20, sin globales: estado por módem, calendario de bajada y rejilla de subida por tono y subtrama. Incluye lo que hoy está en `IF_Module_L2_primitives_NB_IoT.c` (turnos, reenvíos, liberación).
 2. Sustituir el de OAI **con las mismas decisiones**, para que la bajada idéntica bit a bit siga sirviendo de comprobación. Antes de borrar el viejo, grabar por subtrama lo que recibe y lo que ordena, y reproducirlo contra el nuevo: las capturas de bajada no cubren los datos, las concesiones ni los reenvíos. El reenvío del Msg3 no se porta: es código muerto.
-3. Una mejora por commit, con su antes y después: periodo del espacio común, repeticiones y MCS configurables.
+3. Una mejora por commit, con su antes y después: concesiones de subida a medida (hoy ocupan 80 ms aunque el módem mande 13 bytes) con el MCS según la SNR que mide el receptor, y repeticiones de bajada configurables.
 4. Varios módems: RNTI propio, inactividad que libere la conexión (hoy un módem que desaparece dejaría su sitio ocupado en el RRC), RLC por RNTI y dos módems en el UE simulado. El receptor de subida es único: al principio, una subida a la vez.
