@@ -11,7 +11,7 @@ shift $(( $# < 3 ? $# : 3 ))
 casos=("$@")
 DOS=MODEMS=2,SEPARA=15000,PLAZO=60000   # el segundo módem llega cuando el MME ya ha vuelto
 (( ${#casos[@]} )) || casos=(
-  normal nack nackdl sordodl rlcmalo rrcmalo rrcantes mudo desfase
+  normal nack nackdl sordodl sinack sinack:G_CSS=4,VECES=2 nack:TURNO_SIN_ACK=1 rlcmalo rrcmalo rrcantes mudo desfase
   normal:VECES=3 normal:NAS_BAJADA=1400 normal:NAS_BAJADA=1596 normal:LIBERAR=2,NAS_BAJADA=1400
   normal:NAS_SUBIDA=1000 normal:NAS_SUBIDA=3000 normal:PIERDE=3,NAS_SUBIDA=3000 normal:PIERDE=2,VECES=2
   normal:REPOSO=1 normal:REPOSO=1,VECES=2 normal:REPOSO=1,NDI_RAR=1 normal:REPOSO=2,NAS_BAJADA=1400

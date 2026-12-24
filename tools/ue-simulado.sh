@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # UE simulado (docs/ue-simulado.md): el eNB completo contra un UE de prueba, sin radio ni red. Recorre NPRACH, RAR,
 # Msg3, Msg4, ACK, Msg5 con NAS, estado RLC, NAS de bajada y su respuesta. No emite nada.
-#   tools/ue-simulado.sh IMAGEN SALIDA [normal|nack|nackdl|sordodl|rlcmalo|rrcmalo|rrcantes|mudo|desfase]
+#   tools/ue-simulado.sh IMAGEN SALIDA [normal|nack|nackdl|sordodl|sinack|rlcmalo|rrcmalo|rrcantes|mudo|desfase]
 # nack: el UE rechaza el primer Msg4 (debe repetirse); nackdl, los primeros datos de bajada; sordodl: no oye el segundo
 # bloque de datos (ni ACK ni NACK). En los dos últimos el reenvío tiene que ser el mismo bloque con el mismo NDI.
+# sinack: el ACK del Msg4 no sale al aire (con TURNO_SIN_ACK=1): el eNB tiene que darse cuenta de que el módem está conectado y
+# el recorrido se completa sin otro preámbulo.
 # rlcmalo: antes de su primer estado RLC envía PDU de RLC mal formadas (RLC_MALO=1..6: solo esa); el eNB las
 # descarta y el intercambio termina en la misma conexión.
 # rrcmalo: tras el Msg5 envía mensajes RRC bien codificados que no tocan (y uno cortado); rrcantes, antes del Msg5. El
@@ -24,6 +26,7 @@
 # ESM=1: el Attach Request pide el procedimiento de información ESM; al MME tiene que llegar sin esa petición.
 # UL_EN_NPRACH=1: el eNB concede los datos de subida por un tono fuera del NPRACH (ul_en_nprach en docs/configuracion.md).
 # UL_ADAPTATIVA=1: concesiones de subida según la SNR medida (ul_adaptativa).
+# TURNO_SIN_ACK=1: si no se oye el ACK del Msg4, turno de subida por si el módem ya está conectado (turno_sin_ack).
 # MSG3_MCS=0..2: MCS del Msg3 (msg3_mcs): 2, 8 ms en QPSK, el de campo; 0, 32 ms en BPSK, que aguanta mucha menos señal.
 # PIERDE=n: una de cada n subidas de datos no sale al aire; el eNB la pide otra vez y todo tiene que llegar igual.
 # G_CSS=4: espacio de búsqueda común cada 64 subtramas en vez de 256, con los temporizadores del módem iguales en ms.
@@ -48,6 +51,7 @@ HERR=${HERRAMIENTAS:-$IMG}
 case $CASO in
   normal) FALLO= ;;
   nack|nackdl|rlcmalo|rrcmalo|rrcantes|mudo|desfase) FALLO=$CASO ;;
+  sinack) FALLO=$CASO; TURNO_SIN_ACK=${TURNO_SIN_ACK:-1} ;;
   sordodl) FALLO=$CASO; NAS_BAJADA=${NAS_BAJADA:-1400} ;;   # hace falta más de un bloque de datos
   *) echo "caso desconocido: $CASO" >&2; exit 64 ;;
 esac
@@ -74,6 +78,7 @@ if [[ ${G_CSS:-16} != 16 ]]; then
 fi
 EN_NPRACH=; [[ ${UL_EN_NPRACH:-0} == 0 ]] || EN_NPRACH=' ul_en_nprach = true;'
 [[ ${UL_ADAPTATIVA:-0} == 0 ]] || EN_NPRACH+=' ul_adaptativa = true;'
+[[ ${TURNO_SIN_ACK:-0} == 0 ]] || EN_NPRACH+=' turno_sin_ack = true;'
 [[ -z ${MSG3_MCS:-} ]] || EN_NPRACH+=" msg3_mcs = $MSG3_MCS;"
 printf '\nNB_IoT_ajustes = { ul_receptor = "%s";%s };\n' "$RECEPTOR" "$EN_NPRACH" >> "$SALIDA/enb.conf"
 
@@ -176,7 +181,7 @@ if (( ${MODEMS:-1} > 1 )); then
 fi
 grep '^RESULTADO' "$LOG" || falla "el UE no terminó"
 case $CASO in
-  normal|nack|nackdl|sordodl|rlcmalo|rrcmalo|rrcantes)
+  normal|nack|nackdl|sordodl|sinack|rlcmalo|rrcmalo|rrcantes)
     hitos=(PREAMBULO RAR MSG3 CR_OK MSG4 ACK_MSG4 MSG5 RLC_ACK_MSG5 NAS_BAJADA)
     # con LIBERAR=2 la liberación llega detrás del NAS de bajada y el UE ya no contesta
     [[ ${LIBERAR:-1} == 2 ]] || hitos+=(NAS_SUBIDA RLC_ACK_NAS)
@@ -221,6 +226,10 @@ case $CASO in
     if [[ $CASO == nack ]]; then
       grep -q ' NACK en ' "$LOG" || falla "no se llegó a rechazar el Msg4"
       (( $(grep -c ' RRCConnectionSetup-NB: ' "$LOG") >= 2 )) || falla "el Msg4 no se repitió"
+    fi
+    if [[ $CASO == sinack ]]; then
+      grep -a -q 'estaba conectado, se perdio el ACK del Msg4' "$SALIDA/enb.log" || falla "el eNB no se dio cuenta de que estaba conectado"
+      (( $(grep -c ' preámbulo en la subtrama ' "$LOG") == ${VECES:-1} )) || falla "hizo falta otro preámbulo"
     fi
     if [[ $CASO == nackdl ]]; then
       grep -q ' NACK a los primeros datos' "$LOG" || falla "no se llegaron a rechazar datos de bajada"

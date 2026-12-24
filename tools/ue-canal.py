@@ -4,7 +4,7 @@
   tools/ue-canal.py IMAGEN SALIDA --snr=-4,-2,0,2 [--accesos 100] [--prb 6|25] [--a-la-vez 12] [VAR=valor ...]
 
 Por cada SNR reparte los accesos en varios contenedores con semillas distintas y resume lo que dicen ue.log y enb.log. Las
-VAR son las de tools/ue-simulado.sh (DOPPLER=1, CFO=200, SNR_DL=40, UL_ADAPTATIVA=1...); SNR_UL o SNR_DL fija ese sentido y
+VAR son las de tools/ue-simulado.sh (MODEMS=4, DOPPLER=1, CFO=200, SNR_DL=40, UL_ADAPTATIVA=1...); SNR_UL o SNR_DL fija ese sentido y
 --snr mueve el otro. Repetir una pasada da el mismo ruido, pero dos configuraciones no lo comparten: en cuanto una tarda
 distinto, ve otro trozo. Se comparan como muestras independientes, y por eso la columna «±» (95 %, Wilson).
 Con --ritmo 250 el MME, que va con el reloj de verdad, parece más lento y el NAS sale unos 30 ms tarde: los porcentajes
@@ -13,6 +13,7 @@ Deja en SALIDA los registros, tabla.txt y puntos.json. Sale con error si el eNB 
 equipo no dio abasto.
 """
 import argparse
+import glob
 import json
 import os
 import re
@@ -46,18 +47,21 @@ def leer(carpeta):
     r = {"accesos": [], "preambulos": 0, "detectados": 0, "inventados": 0, "msg3": 0, "msg3_bien": 0, "datos_ul": 0,
          "datos_ul_mal": 0, "tarde": 0}
     enviados = set()
-    with open(carpeta + "/ue.log", encoding="utf-8", errors="replace") as f:
-        for linea in f:
-            if m := RESUMEN.search(linea):
-                campos = dict(x.split("=") for x in m[1].split())
-                r["accesos"].append({k: v if k == "etapa" else int(v) for k, v in campos.items()})
-            elif m := PREAMBULO.search(linea):
-                enviados.add((int(m[1]) // 10 % 1024, int(m[2])))
-                r["preambulos"] += 1
-            elif " RAR: TA " in linea:
-                r["msg3"] += 1
-    for antes, x in zip(r["accesos"][-2::-1], r["accesos"][:0:-1]):   # el módem lleva la cuenta desde que arranca
-        x["falsas"] -= antes["falsas"]
+    for registro in sorted(glob.glob(glob.escape(carpeta) + "/ue*.log")):   # uno por módem
+        suyos = []
+        with open(registro, encoding="utf-8", errors="replace") as f:
+            for linea in f:
+                if m := RESUMEN.search(linea):
+                    campos = dict(x.split("=") for x in m[1].split())
+                    suyos.append({k: v if k == "etapa" else int(v) for k, v in campos.items()})
+                elif m := PREAMBULO.search(linea):
+                    enviados.add((int(m[1]) // 10 % 1024, int(m[2])))
+                    r["preambulos"] += 1
+                elif " RAR: TA " in linea:
+                    r["msg3"] += 1
+        for antes, x in zip(suyos[-2::-1], suyos[:0:-1]):   # el módem lleva la cuenta desde que arranca
+            x["falsas"] -= antes["falsas"]
+        r["accesos"] += suyos
     with open(carpeta + "/enb.log", "rb") as f:
         texto = f.read()
     trama = None

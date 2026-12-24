@@ -439,13 +439,25 @@ El lector de OAI convertía `bcch_modificationPeriodCoeff_NB` = 32, 64 y 128 en 
 
 ## O46 — Si no se oye el ACK del Msg4, el eNB olvida al módem
 
-**Estado: pendiente (23-12-2026).** Base: [Medido] con el UE simulado con mala señal. En los 529 accesos que se quedaron a medias (32 del primer barrido y 497 del definitivo), el eNB no había oído el ACK y no dio ni un turno después.
+**Estado: corregido en simulación (24-12-2026) y apagado por defecto.** Se enciende con `turno_sin_ack = true`. Sin probar con un módem real.
 
-El módem recibe el Msg4, contesta el ACK, da el acceso por hecho y pasa a buscar en su propio espacio (USS). Si el ACK se pierde, el eNB repite el Msg4 hasta cuatro veces en el espacio común, donde el módem ya no mira, y después lo borra (`nb/mac/mac.hpp`, `ack` y `cerrar`). El módem se queda conectado sin turnos y, cuando vuelve a acceder con su C-RNTI, el eNB contesta «acceso de un RNTI que no esta conectado» y no sigue.
+**Qué pasaba [Medido].** El módem recibe el Msg4, contesta el ACK, da el acceso por hecho y pasa a buscar en su propio espacio (USS). Si el ACK se pierde, el eNB repetía el Msg4 hasta cuatro veces en el espacio común, donde el módem ya no mira, y después lo borraba. Tenía dos consecuencias:
 
-Es el fallo que más accesos cuesta con `msg3_mcs = 0` a partir de −3 dB y con desvanecimiento ([medidas](ue-simulado.md#con-mala-señal)). Que el módem no atienda el Msg4 repetido es nuestra lectura de la norma; falta verlo con uno real.
+- **El módem se queda conectado y sin turnos.** Cuando vuelve con su C-RNTI, el eNB contesta «acceso de un RNTI que no esta conectado» y no sigue. Es lo que les pasó a los 529 accesos que se quedaron a medias en las medidas del 23-12.
+- **Con varios módems, dos acaban con el mismo RNTI.** El eNB da por libre el número del que olvidó y se lo asigna a otro. Los dos contestan a las mismas órdenes, y lo que manda uno puede entrar en la conexión del otro. Con cuatro módems y desvanecimiento a 4 dB le pasó a 49 de 384 conexiones; a 1 dB sin desvanecimiento, a ninguna. De ahí salían los `ERROR retransmisión con otro tamaño` del UE simulado: los nueve casos que se miraron eran dos módems con el mismo RNTI.
 
-**Por dónde arreglarlo:** cuando no se oye nada (no cuando llega un NACK), dar también un turno de subida en el USS. Si el módem contesta, está conectado.
+**Qué se cambió** (`nb/mac/mac.hpp`). Sin ACK no se sabe si se perdió el Msg4 o la respuesta, así que se atienden los dos casos:
+
+- El Msg4 se repite como antes, en las mismas subtramas.
+- Además, el módem queda «en duda»: se le guarda el RNTI 15 s y se le dan hasta cuatro turnos de subida en su espacio, fuera del espacio común y sin tapar el Msg4. Si contesta, o si vuelve con su C-RNTI, está conectado.
+- Cada turno son 344 bits en 80 ms: cabe el Msg5 habitual y aguanta poca señal.
+- Con el ajuste encendido, una subida perdida se repite siempre con el mismo tamaño, como ya hacía `ul_adaptativa`.
+
+**Comprobado** ([medidas](ue-simulado.md#el-turno-sin-ack-24-12-2026)). Los accesos perdidos por esta causa bajan de 10 a 0 de cada 96 a −2 dB, y de 13 a 0 con desvanecimiento a 4 dB. Con cuatro módems no se repite ningún RNTI en 383 conexiones. Quedan 4 accesos entre 2592 que no logran volver a entrar: el módem agotó diez preámbulos seguidos, casi siempre sin recibir el RAR. Tampoco hay fallos de memoria con el eNB entero bajo AddressSanitizer.
+
+Pasan las 54 pruebas de la batería a 25 y 6 PRB, con el ajuste apagado y encendido. El caso nuevo `sinack` calla el primer ACK y exige completar sin otro preámbulo; apagado, falla. Con el ajuste apagado la bajada es idéntica bit a bit.
+
+Que el módem no atienda el Msg4 repetido es nuestra lectura de la norma; falta verlo con uno real.
 
 ## O47 — El RLC de la conexión nueva se prepara después de mandar el Msg4
 

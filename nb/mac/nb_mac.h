@@ -30,6 +30,7 @@ typedef struct {
   int msg3_mcs;
   int tono_apartado;                        /* tono de los datos fuera del NPRACH, o -1 */
   int ul_adaptativa;
+  int turno_sin_ack;                        /* sin ACK del Msg4, además de repetirlo se le da turno por si ya está conectado */
 } nb_mac_config_t;
 
 /* Lo que el MAC pide al resto del eNB */

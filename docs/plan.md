@@ -97,7 +97,9 @@ Lo del 20-12, a continuación.
 
 ### Módem simulado con mala señal: hecho (23-12-2026)
 
-`tools/ue-canal.py` mide cuántos accesos conectan según la señal, sin radio ([medidas](ue-simulado.md#medidas-23-12-2026)). Con los valores de campo el eNB necesita unos 2 dB, y lo limita el Msg3; con `msg3_mcs = 0`, unos −2 dB. Salieron dos fallos sin corregir: [O46 y O47](correcciones.md). O46 es lo que más accesos cuesta con poca señal y con desvanecimiento.
+`tools/ue-canal.py` mide cuántos accesos conectan según la señal, sin radio ([medidas](ue-simulado.md#medidas-23-12-2026)). Con los valores de campo el eNB necesita unos 2 dB, y lo limita el Msg3; con `msg3_mcs = 0`, unos −2 dB. Salieron dos fallos, [O46 y O47](correcciones.md); O47 sigue pendiente.
+
+**O46 corregido (24-12-2026)**, con `turno_sin_ack`, apagado por defecto: a −3 dB y con `msg3_mcs = 0` conecta el 94 % en vez del 66, y dos módems ya no acaban con el mismo RNTI ([medidas](ue-simulado.md#el-turno-sin-ack-24-12-2026)).
 
 ### Bajada propia (`nb/phy/dl`): hecha
 

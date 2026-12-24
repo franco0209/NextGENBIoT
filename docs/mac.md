@@ -158,6 +158,10 @@ Las tres mejoras juntas (`ul_en_nprach`, `ul_adaptativa` y espacio común cada 6
 
 Es el mejor caso: en campo, lo que aporte `ul_adaptativa` depende de la señal.
 
+## Turno cuando no se oye el ACK del Msg4
+
+`turno_sin_ack` en el `.conf`, **apagado por defecto** (24-12-2026). Si el ACK del Msg4 no llega, el módem puede estar ya conectado: además de repetir el Msg4, se le da turno en su espacio de búsqueda y se le guarda el RNTI. Con `msg3_mcs = 0` y −3 dB conecta el 94 % de los accesos en vez del 66 ([qué pasaba y qué se hizo](correcciones.md), O46; [medidas](ue-simulado.md#el-turno-sin-ack-24-12-2026)).
+
 ## Lo que falta saber
 
 - Qué SNR llega del SIM7000G en la instalación real: de eso depende cuánto se gana con `ul_adaptativa`. En simulación no hay ruido (72 dB).

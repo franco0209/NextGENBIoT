@@ -1,6 +1,6 @@
 # UE simulado: el eNB entero contra un módem de libro, sin radio
 
-`tools/ue-simulado.sh IMAGEN SALIDA [normal|nack|nackdl|sordodl|rlcmalo|rrcmalo|rrcantes|mudo|desfase]` arranca el eNB de esa imagen con la configuración de campo, un MME de prueba (`tools/mme-minimo/mme_nas.py`) y, en lugar del USRP, `nb/sim/ue_simulado.cpp`: lo que el eNB transmite lo oye un UE simulado y lo que el UE transmite, con un ruido de ±1 LSB, es lo que el eNB recibe. No se emite nada ni hace falta red.
+`tools/ue-simulado.sh IMAGEN SALIDA [normal|nack|nackdl|sordodl|sinack|rlcmalo|rrcmalo|rrcantes|mudo|desfase]` arranca el eNB de esa imagen con la configuración de campo, un MME de prueba (`tools/mme-minimo/mme_nas.py`) y, en lugar del USRP, `nb/sim/ue_simulado.cpp`: lo que el eNB transmite lo oye un UE simulado y lo que el UE transmite, con un ruido de ±1 LSB, es lo que el eNB recibe. No se emite nada ni hace falta red.
 
 ## Qué recorre
 
@@ -16,7 +16,7 @@ El UE está escrito a partir de las especificaciones (TS 36.211, 36.212, 36.213,
 
 - los tiempos (medio dúplex, k0 del ACK, el NPUSCH después de la concesión);
 - los tamaños de bloque que admite un Cat-NB1;
-- las DCI, que solo se buscan en su espacio de búsqueda;
+- las DCI, que solo se buscan en su espacio de búsqueda (desde el 24-12-2026, tampoco detrás de su último candidato);
 - el NDI (el del Msg4 no cuenta para el C-RNTI, TS 36.321 5.3.2.2);
 - los estados RLC, que tienen que llegar: si tras 2 s no hay estado de una PDU con sondeo, es un error (un módem habría llegado al máximo de retransmisiones).
 
@@ -28,6 +28,7 @@ El UE está escrito a partir de las especificaciones (TS 36.211, 36.212, 36.213,
 | `nack` | El UE rechaza el primer Msg4 | El Msg4 se repite y el recorrido se completa |
 | `nackdl` | El UE rechaza los primeros datos de bajada | El eNB repite el mismo bloque con el mismo NDI y el recorrido se completa |
 | `sordodl` | El UE no oye el segundo bloque de datos: ni ACK ni NACK (usa `NAS_BAJADA=1400`) | Lo mismo |
+| `sinack` | El ACK del Msg4 no sale al aire (enciende `TURNO_SIN_ACK=1`) | El eNB se da cuenta de que el módem está conectado y el recorrido se completa sin otro preámbulo |
 | `rlcmalo` | Antes de su primer estado RLC, el UE envía seis PDU de RLC mal formadas, una por concesión (`RLC_MALO=n`: solo esa) | El eNB las descarta y el recorrido se completa en la misma conexión |
 | `rrcmalo` | Tras el Msg5, el UE envía siete mensajes RRC que no tocan (respuestas a algo que nadie pidió, otro SetupComplete, uno cortado...) | El eNB los descarta, al MME solo llega lo que toca y el recorrido se completa en la misma conexión |
 | `rrcantes` | Lo mismo antes del Msg5, con un NAS de subida | Lo mismo |
@@ -51,6 +52,7 @@ El UE está escrito a partir de las especificaciones (TS 36.211, 36.212, 36.213,
 | `REPOSO` | Acceso estando conectado. 1: datos nuevos cuando el eNB ya no da turnos; 2: con un NAS de bajada a medias (usar `NAS_BAJADA=1400`). No se libera |
 | `PIERDE=n` | Una de cada n subidas de datos no sale al aire. El eNB la pide otra vez con el mismo NDI y el mismo tamaño, y todo tiene que llegar igual |
 | `UL_EN_NPRACH=1`, `UL_ADAPTATIVA=1`, `G_CSS=4` | Las mejoras de [mac.md](mac.md), apagadas si no se piden |
+| `TURNO_SIN_ACK=1` | `turno_sin_ack`: turno de subida por si el módem está conectado cuando no se oye el ACK del Msg4 ([O46](correcciones.md)) |
 | `NDI_RAR=1` | Con `REPOSO=1`: el UE cuenta el Msg3 del RAR como NDI 0 (otra lectura de la norma). Se exige un acceso fallido y que el siguiente pase |
 | `CAUSA=0..7` | Causa de establecimiento del Msg3 (1, `mo-Signalling`). Se exige que al MME llegue la equivalente |
 | `STMSI` | 1: los accesos pares se identifican con un S-TMSI; 2: los impares (con `VECES`). Se exige que al MME llegue la identidad de cada conexión |
@@ -71,7 +73,7 @@ En `SALIDA` quedan `ue.log` (lo que ve el UE, subtrama a subtrama), `enb.log`, `
 
 ## La batería
 
-`tools/ue-bateria.sh IMAGEN SALIDA [25|6]` pasa los 51 casos y variantes y dice cuáles fallan. Tres son mensajes demasiado largos (`NAS_BAJADA=4000`, `NAS_SUBIDA=9010` e `ICS=1,NAS_BAJADA=4000`): lo correcto es que el intercambio no termine y que el eNB ni caiga ni deje informe. Con `PROCESOS=5` pasa cinco a la vez, cada uno en su contenedor y con su red. Detrás del PRB se pueden poner casos sueltos (`normal:ICS=1,VECES=2`).
+`tools/ue-bateria.sh IMAGEN SALIDA [25|6]` pasa los 54 casos y variantes y dice cuáles fallan. Tres son mensajes demasiado largos (`NAS_BAJADA=4000`, `NAS_SUBIDA=9010` e `ICS=1,NAS_BAJADA=4000`): lo correcto es que el intercambio no termine y que el eNB ni caiga ni deje informe. Con `PROCESOS=5` pasa cinco a la vez, cada uno en su contenedor y con su red. Detrás del PRB se pueden poner casos sueltos (`normal:ICS=1,VECES=2`).
 
 ```sh
 HERRAMIENTAS=nextgenbiot/compilacion:22.04 tools/ue-bateria.sh nextgenbiot/enb:22.04 /tmp/bateria 25
@@ -97,7 +99,7 @@ Va a cuatro veces el tiempo real. El MME sigue el reloj de verdad y parece más 
 
 ### Medidas (23-12-2026)
 
-Todo en simulación, con la capa de radio propia (`756522f`), a 1,92 MS/s y 96 accesos por punto (margen de hasta ±10 puntos al 95 %). «Conecta» es completar el recorrido: Msg4, NAS en los dos sentidos y sus acuses, con hasta 10 preámbulos.
+Son anteriores a `turno_sin_ack`, que viene apagado; lo que cambia con él está [más abajo](#el-turno-sin-ack-24-12-2026). Todo en simulación, con la capa de radio propia (`756522f`), a 1,92 MS/s y 96 accesos por punto (margen de hasta ±10 puntos al 95 %). «Conecta» es completar el recorrido: Msg4, NAS en los dos sentidos y sus acuses, con hasta 10 preámbulos.
 
 Accesos que conectan, con la misma SNR en los dos sentidos y sin desvanecimiento:
 
@@ -129,6 +131,28 @@ Con desvanecimiento, `msg3_mcs = 0` baja los Msg3 perdidos (a 4 dB, del 44 al 13
 
 **Comprobaciones de la medida.** El Msg3 se pierde en el lazo como en el receptor suelto con la misma señal (a 3 dB, entre el 13 y el 20 % según la tanda, frente al 18-21 %). Ninguna tanda final dio un `ERROR` del eNB ni un NAS cambiado. En los 497 accesos que se quedaron conectados y sin turnos, el eNB no había oído el ACK del Msg4 (O46). Las tres primeras configuraciones se midieron tres veces: con 24 eNB a la vez, dos tandas se descartaron por [O47](correcciones.md), porque el equipo se retrasaba y se atascaban conexiones con buena señal; con 12 salió limpia. `ue-canal.py` lo detecta y avisa.
 
+### El turno sin ACK (24-12-2026)
+
+`turno_sin_ack` corrige [O46](correcciones.md): cuando el eNB no oye el ACK del Msg4, da un turno al módem por si ya está conectado. Mismo canal, mismas semillas y 96 accesos por punto. La columna de antes es la del 23-12; repetidos dos puntos con el UE de ahora y el ajuste apagado, dan lo mismo (90 % a −2 dB; 86 % con desvanecimiento a 4 dB, antes 85). Accesos que conectan, sin el ajuste → con él:
+
+| `msg3_mcs = 0` | −5 dB | −4 | −3 | −2 | −1 | 0 |
+|---|---|---|---|---|---|---|
+| Misma señal en los dos sentidos | | 22 → 29 % | 66 → 94 % | 90 → 100 % | 98 → 100 % | 99 → 100 % |
+| Bajada limpia (`SNR_DL=40`) | 29 → 88 % | 61 → 100 % | 83 → 100 % | 85 → 100 % | 99 → 100 % | |
+| Subida limpia (`SNR_UL=40`) | | 59 → 60 % | 98 → 99 % | 100 → 100 % | | |
+| Con las tres mejoras | | | 69 → 91 % | 84 → 100 % | 94 → 100 % | |
+
+| Desvanecimiento de 1 Hz (SNR media) | 0 dB | 4 | 8 | 12 |
+|---|---|---|---|---|
+| `msg3_mcs = 0` | 65 → 94 % | 85 → 100 % | 92 → 100 % | 98 → 100 % |
+| Valores de campo | | 86 → 98 % | 95 → 100 % | 96 → 100 % |
+
+- **El 90 % de los accesos se alcanza a −3 dB en vez de a −2.** Por debajo manda el RAR, que va sin repetir.
+- **Con los valores de campo ayuda cuando la señal se desvanece.** Sin desvanecimiento lo que falla ahí es el Msg3, y eso no cambia.
+- **Con cuatro módems a la vez** (384 accesos, desvanecimiento, 4 dB) conecta el 99,7 % en vez del 88. Sin el ajuste, además, algunos módems comparten RNTI; con él, ninguno.
+- **Lo que cuesta:** a 1 dB y con cuatro módems, nada que se pueda medir (640 ms hasta el Msg4 en los dos casos). Con desvanecimiento y cuatro módems, el Msg4 tarda un 3 % más de media (1383 ms frente a 1340); la mediana sube de 960 a 1151 ms, menos que un periodo del espacio común (256 ms). Los tiempos son a cuatro veces el real: sirven para comparar.
+- **Sigue sin conectar algún módem suelto** (4 de 2592 accesos): perdió los turnos y tampoco consiguió volver a entrar en diez preámbulos.
+
 ## Con AddressSanitizer
 
 `docker/asan/Dockerfile` compila el eNB entero con AddressSanitizer a partir de la imagen de compilación. Se pasa con `RITMO_US=4000` (es más lento) y cualquier fallo de memoria hace fallar el caso y deja su informe en `SALIDA`:
@@ -144,7 +168,7 @@ Así aparecieron [O34, O35 y parte de O39](correcciones.md).
 
 - **La batería va con canal ideal.** La mala señal se mide aparte ([arriba](#con-mala-señal)) y sin interferencia, sin varios trayectos y sin desfase de frecuencia en la bajada.
 - **La sensibilidad de la bajada es la de nuestro UE,** no la del SIM7000G. Sirve para comparar configuraciones, no para prometer una cobertura. La de la subida sí es la del receptor del eNB, pero sin la cadena de radio.
-- **Tras el Msg4, el UE solo busca en su propio espacio (USS).** Si el eNB repite el Msg4 porque no oyó el ACK, no lo atiende. Un módem real podría hacer otra cosa.
+- **Tras el Msg4, el UE solo busca en su propio espacio (USS).** Si el eNB repite el Msg4 porque no oyó el ACK, no lo atiende. Un módem real podría hacer otra cosa; con `turno_sin_ack` el eNB atiende los dos casos.
 - **Un solo UE, cobertura normal.** Sin CE1 ni CE2, sin repeticiones altas, sin seguridad AS ni portadoras de datos.
 - **No es un SIM7000G.** El UE es nuestra lectura de la norma: que el módulo real se comporte igual sigue por demostrar en campo (`referencia-campo.md`).
 - El MME de prueba acepta cualquier NAS: no autentica ni valida.

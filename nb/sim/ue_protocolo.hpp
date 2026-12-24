@@ -457,7 +457,7 @@ class ue {
     const long T = long(uss ? o_.rmax_uss * o_.g_uss : o_.rmax_css * o_.g_css), desp = uss ? T / 4 : 0;
     const long k0 = (d.inicio - desp + 10 * T) / T * T - 10 * T + desp;
     const int n = rx_.nb_entre(k0, d.inicio);
-    if (n % d.r == 0) return true;
+    if (n % d.r == 0 && n < (uss ? o_.rmax_uss : o_.rmax_css)) return true;
     escribir("aviso: DCI del RNTI %04x fuera de nuestro espacio de búsqueda, no se ve (empieza en %ld, %d subtramas NB "
              "tras k0 %ld, R %d)", d.dci.rnti, d.inicio, n, k0, d.r);
     return false;
@@ -749,7 +749,12 @@ class ue {
       escribir("control negativo: NACK al Msg4; debe repetirse");
       return;
     }
-    enviar_ack(b.fin, true);
+    if (o_.fallo == "sinack" && !nack_dado_) {
+      nack_dado_ = true;
+      escribir("sinack: el ACK del Msg4 no sale al aire");
+    } else {
+      enviar_ack(b.fin, true);
+    }
     hito("ACK_MSG4");
     fase_ = fase::conectado;
     if (con_canal_) {

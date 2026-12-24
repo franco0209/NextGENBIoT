@@ -153,7 +153,7 @@ uint32_t ipv4(const char *texto, const string &clave) {
 void ajustes(const Grupo &g, nb_ajustes_t &a) {
   if (!g) return;
   g.admite({"modo_operacion", "crs_lte", "sib_rel13_5", "tx_escala", "tx_adelanto_4", "ul_receptor", "ul_msg3_1807", "ul_cfo_hz",
-            "ul_en_nprach", "ul_adaptativa", "ul_turbo2", "uss_g8", "cp_ciot", "msg3_mcs", "depuracion", "pruebas"}, {}, nullptr);
+            "ul_en_nprach", "ul_adaptativa", "turno_sin_ack", "ul_turbo2", "uss_g8", "cp_ciot", "msg3_mcs", "depuracion", "pruebas"}, {}, nullptr);
   static const int modos[] = {0, 2, 3};   // los de MasterInformationBlock-NB que usa el PHY
   a.opmode = modos[g.nombres("modo_operacion", {"inband", "guardband", "standalone"}, a.opmode == 0 ? 0 : a.opmode == 2 ? 1 : 2)];
   g.logico("crs_lte", a.lte_crs);
@@ -172,6 +172,7 @@ void ajustes(const Grupo &g, nb_ajustes_t &a) {
   }
   g.logico("ul_en_nprach", a.ul_en_nprach);
   g.logico("ul_adaptativa", a.ul_adaptativa);
+  g.logico("turno_sin_ack", a.turno_sin_ack);
   g.logico("ul_turbo2", a.turbo2);
   g.logico("uss_g8", a.uss_g8);
   g.logico("cp_ciot", a.cp_ciot);

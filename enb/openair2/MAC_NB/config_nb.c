@@ -45,6 +45,7 @@ void mac_nb_configurar(int cc, const rrc_eNB_carrier_data_NB_IoT_t *p)
     .msg3_mcs = nb_ajustes()->msg3_mcs,
     .tono_apartado = en_nprach ? nb_radio_tono_libre() : -1,
     .ul_adaptativa = nb_ajustes()->ul_adaptativa,
+    .turno_sin_ack = nb_ajustes()->turno_sin_ack,
   };
   for (int i = 0; i < 3; i++)
     c.css_rmax[i] = 1 << r->nprach_Config_r13.nprach_ParametersList_r13.list.array[i < niveles ? i : 0]->npdcch_NumRepetitions_RA_r13;

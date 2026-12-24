@@ -25,6 +25,7 @@ typedef struct {
   double ul_cfo;       /* corrección de frecuencia de subida, Hz */
   int ul_en_nprach;    /* datos de subida por un tono fuera del NPRACH, tambien mientras dura (docs/mac.md) */
   int ul_adaptativa;   /* duracion de las concesiones de subida segun la SNR medida (nb/mac/subida.hpp) */
+  int turno_sin_ack;   /* si no se oye el ACK del Msg4, un turno de subida por si el modem ya esta conectado (O46) */
   int turbo2;          /* segundo decodificador turbo para bloques cortos (Msg3) */
   const char *ul_dump; /* depuración: archivo de volcado IQ de subida, o NULL */
   int ul_dump_max;     /* depuración: máximo de subtramas volcadas */
