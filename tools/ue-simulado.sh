@@ -24,6 +24,7 @@
 # ESM=1: el Attach Request pide el procedimiento de información ESM; al MME tiene que llegar sin esa petición.
 # UL_EN_NPRACH=1: el eNB concede los datos de subida por un tono fuera del NPRACH (ul_en_nprach en docs/configuracion.md).
 # UL_ADAPTATIVA=1: concesiones de subida según la SNR medida (ul_adaptativa).
+# MSG3_MCS=0..2: MCS del Msg3 (msg3_mcs): 2, 8 ms en QPSK, el de campo; 0, 32 ms en BPSK, que aguanta mucha menos señal.
 # PIERDE=n: una de cada n subidas de datos no sale al aire; el eNB la pide otra vez y todo tiene que llegar igual.
 # G_CSS=4: espacio de búsqueda común cada 64 subtramas en vez de 256, con los temporizadores del módem iguales en ms.
 # MODEMS=n (caso normal): n módems en la misma celda, que entran con SEPARA subtramas entre uno y otro (320); a cada uno se le
@@ -35,6 +36,10 @@
 # liberar al primer módem. tarde: el MME arranca 15 s después que el eNB. rechaza: contesta al primer S1 Setup que vuelva en 1 s.
 # error: manda un Error Indication. nuevo: el NAS de bajada lleva un elemento que el eNB no conoce. Los que se caen o
 # reinician, con MODEMS=2 y SEPARA=15000: el segundo módem llega con todo ya en orden y tiene que completar su intercambio.
+# SNR (los dos sentidos), SNR_UL, SNR_DL (dB por tono de 15 kHz), CFO (Hz, en la subida), DOPPLER (Hz): canal con ruido,
+# desfase y desvanecimiento; con cualquiera de ellas el módem repite lo que se pierde y el veredicto es otro: que el eNB no
+# se salga de la norma y que lo que llega, llegue entero. SEMILLA_CANAL: otra tirada. Para medir, tools/ue-canal.py.
+# BIBLIOTECA: el módem ya compilado (liboai_device.so), para no hacerlo en cada pasada.
 # HERRAMIENTAS: imagen con g++ y python si IMAGEN es la de ejecución.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -46,6 +51,8 @@ case $CASO in
   sordodl) FALLO=$CASO; NAS_BAJADA=${NAS_BAJADA:-1400} ;;   # hace falta más de un bloque de datos
   *) echo "caso desconocido: $CASO" >&2; exit 64 ;;
 esac
+CANAL=${SNR:-}${SNR_UL:-}${SNR_DL:-}${CFO:-}${DOPPLER:-}
+[[ -z $CANAL ]] || UL_RECEPTOR=${UL_RECEPTOR:-nuevo}   # con "ambos", los ACK los decide el heredado
 case ${PRB:-25} in
   25) PRB=25; CENTRO=929992500; RECEPTOR=${UL_RECEPTOR:-ambos} ;;
   6) CENTRO=931342500; RECEPTOR=${UL_RECEPTOR:-nuevo} ;;
@@ -67,12 +74,15 @@ if [[ ${G_CSS:-16} != 16 ]]; then
 fi
 EN_NPRACH=; [[ ${UL_EN_NPRACH:-0} == 0 ]] || EN_NPRACH=' ul_en_nprach = true;'
 [[ ${UL_ADAPTATIVA:-0} == 0 ]] || EN_NPRACH+=' ul_adaptativa = true;'
+[[ -z ${MSG3_MCS:-} ]] || EN_NPRACH+=" msg3_mcs = $MSG3_MCS;"
 printf '\nNB_IoT_ajustes = { ul_receptor = "%s";%s };\n' "$RECEPTOR" "$EN_NPRACH" >> "$SALIDA/enb.conf"
 
-docker run --rm --network none -v "$PWD/nb:/nb:ro" --entrypoint bash "$HERR" -ec '
+if [[ -n ${BIBLIOTECA:-} ]]; then cp "$BIBLIOTECA" "$SALIDA/liboai_device.so"
+else docker run --rm --network none -v "$PWD/nb:/nb:ro" --entrypoint bash "$HERR" -ec '
   g++ -std=c++20 -O3 -march=haswell -Wall -Wextra -shared -fPIC -Wl,-Bsymbolic -I/opt/oai/targets/ARCH/COMMON \
       /nb/sim/ue_simulado.cpp -o /tmp/ue.so
   cat /tmp/ue.so' > "$SALIDA/liboai_device.so"
+fi
 test -s "$SALIDA/liboai_device.so"
 
 MME=$(docker run -d --rm --network none -v "$SALIDA:/captura" -v "$PWD/tools/mme-minimo:/mme:ro" \
@@ -95,7 +105,9 @@ docker run --rm --network "container:$MME" --cap-add SYS_NICE --cap-add IPC_LOCK
   -e NB_UE_NAS="${NAS_SUBIDA:-0}" -e NB_UE_LIBERACION="${LIBERAR:-1}" -e NB_UE_VECES="${VECES:-1}" \
   -e NB_UE_REPOSO="${REPOSO:-0}" -e NB_UE_NDI_RAR="${NDI_RAR:-0}" \
   -e NB_UE_CAUSA="${CAUSA:--1}" -e NB_UE_STMSI="${STMSI:-0}" -e NB_UE_ESM="${ESM:-0}" -e NB_UE_GUMMEI="${GUMMEI:-0}" -e NB_UE_PIERDE="${PIERDE:-0}" -e NB_UE_G_CSS="${G_CSS:-16}" \
-  -e NB_UE_MODEMS="${MODEMS:-1}" -e NB_UE_DESAPARECEN="${DESAPARECEN:-0}" -e NB_UE_SEPARA="${SEPARA:-320}" -e NB_UE_RLC_MALO="${RLC_MALO:-0}" "${ARRANQUE[@]}"
+  -e NB_UE_MODEMS="${MODEMS:-1}" -e NB_UE_DESAPARECEN="${DESAPARECEN:-0}" -e NB_UE_SEPARA="${SEPARA:-320}" -e NB_UE_RLC_MALO="${RLC_MALO:-0}" \
+  -e NB_UE_SNR_UL="${SNR_UL:-${SNR:-}}" -e NB_UE_SNR_DL="${SNR_DL:-${SNR:-}}" -e NB_UE_CFO="${CFO:-}" \
+  -e NB_UE_DOPPLER="${DOPPLER:-}" -e NB_UE_SEMILLA_CANAL="${SEMILLA_CANAL:-1}" "${ARRANQUE[@]}"
 
 # Veredicto
 if compgen -G "$SALIDA/asan.*" >/dev/null; then   # imagen de docker/asan
@@ -115,6 +127,25 @@ nas() {
   [[ -n $enviado && $enviado == "$llegado" ]] || falla "$2: enviado '$enviado', llegado '$llegado'"
 }
 echo "caso $CASO, PRB $PRB, receptor $RECEPTOR"
+if [[ -n $CANAL ]]; then   # no se exige que cada acceso acabe: eso es lo que mide tools/ue-canal.py
+  grep -q '^RESULTADO' "$LOG" || falla "el UE no terminó"
+  ! grep -a -q 'Exiting execution\|Assertion' "$SALIDA/enb.log" || falla "el eNB se paró"
+  enteros() {   # enteros <qué> <registro y patrón de lo recibido> <registro y patrón de lo enviado>
+    local ajenos
+    ajenos=$(comm -23 <(sed -n "s/.* $3 *\([0-9a-f]*\)\$/\1/p" "$2" | sort -u) <(cat "${@:5}" | sed -n "s/.* $4 *\([0-9a-f]*\)\( enviado\)*\$/\1/p" | sort -u))
+    [[ -z $ajenos ]] || falla "$1 que nadie mandó: $(head -n1 <<< "$ajenos")"
+  }
+  for l in "$SALIDA"/ue*.log; do
+    ! grep -q ' ERROR ' "$l" || falla "$(basename "$l"): $(grep -c ' ERROR ' "$l") errores del eNB; el primero: $(grep -m1 ' ERROR ' "$l")"
+    enteros "NAS de bajada" "$l" 'NAS de bajada:' DOWNLINK_NAS "$MLOG"
+  done
+  enteros "NAS inicial" "$MLOG" INITIAL_UE_NAS 'NAS de subida (Msg5):' "$SALIDA"/ue*.log
+  enteros "NAS de subida" "$MLOG" UPLINK_NAS 'NAS de subida:' "$SALIDA"/ue*.log
+  ! grep -q ' ERROR ' "$MLOG" || falla "el MME anotó errores: $(grep -m1 ' ERROR ' "$MLOG" | cut -d' ' -f2-)"
+  echo "accesos: $(cat "$SALIDA"/ue*.log | grep -c ' RESUMEN ' || true); completos: $(cat "$SALIDA"/ue*.log | grep -c ' RESUMEN .* ok=1 ' || true)"
+  if (( mal )); then echo FALLA; exit 1; fi
+  echo PASA; exit 0
+fi
 if (( ${MODEMS:-1} > 1 )); then
   for (( k = 1; k <= MODEMS; k++ )); do
     LOG="$SALIDA/ue$( (( k > 1 )) && echo "$k" || true ).log"

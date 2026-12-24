@@ -436,3 +436,21 @@ El código que genera asn1c no liberaba el mapa de extensiones si el mensaje se 
 **Estado: corregido (23-12-2026)** con el lector propio. Base: [Medido], comparando los dos lectores.
 
 El lector de OAI convertía `bcch_modificationPeriodCoeff_NB` = 32, 64 y 128 en 16, y `npdcch_StartSF_CSS_RA` = 64 en 48 (con 48 no arrancaba). La configuración de campo usa 16 y 16, así que lo que salió al aire no estaba afectado.
+
+## O46 — Si no se oye el ACK del Msg4, el eNB olvida al módem
+
+**Estado: pendiente (23-12-2026).** Base: [Medido] con el UE simulado con mala señal. En los 529 accesos que se quedaron a medias (32 del primer barrido y 497 del definitivo), el eNB no había oído el ACK y no dio ni un turno después.
+
+El módem recibe el Msg4, contesta el ACK, da el acceso por hecho y pasa a buscar en su propio espacio (USS). Si el ACK se pierde, el eNB repite el Msg4 hasta cuatro veces en el espacio común, donde el módem ya no mira, y después lo borra (`nb/mac/mac.hpp`, `ack` y `cerrar`). El módem se queda conectado sin turnos y, cuando vuelve a acceder con su C-RNTI, el eNB contesta «acceso de un RNTI que no esta conectado» y no sigue.
+
+Es el fallo que más accesos cuesta con `msg3_mcs = 0` a partir de −3 dB y con desvanecimiento ([medidas](ue-simulado.md#con-mala-señal)). Que el módem no atienda el Msg4 repetido es nuestra lectura de la norma; falta verlo con uno real.
+
+**Por dónde arreglarlo:** cuando no se oye nada (no cuando llega un NACK), dar también un turno de subida en el USS. Si el módem contesta, está conectado.
+
+## O47 — El RLC de la conexión nueva se prepara después de mandar el Msg4
+
+**Estado: pendiente (23-12-2026).** Base: [Medido] con 24 eNB a la vez y el tiempo a cuatro veces el real. En dos tandas de 1344 accesos se atascaron 70 y 36; en la primera, mirada uno a uno, todos tenían el RLC preparado detrás del Msg5. En las demás tandas, unos 6900 accesos, ninguno. No se sabe por qué el equipo se retrasa solo en los primeros minutos de algunas tandas.
+
+El MAC manda el Msg4 por su cuenta y el RLC lo prepara el hilo del RRC, sin que nadie lo espere. Si ese hilo se retrasa, el Msg5 lo atiende el RLC de la conexión anterior: lo toma por repetido, lo confirma y lo tira. El módem cree que llegó, el MME no se entera y el eNB sigue dando turnos vacíos.
+
+A velocidad real hacen falta unos 300 ms de retraso con los valores de campo, y menos con el espacio común cada 64 ms, así que es raro. Se arregla al reescribir el RLC, o esperando a que esté listo antes de mandar el Msg4.

@@ -95,6 +95,10 @@ Para seguir:
 
 Lo del 20-12, a continuación.
 
+### Módem simulado con mala señal: hecho (23-12-2026)
+
+`tools/ue-canal.py` mide cuántos accesos conectan según la señal, sin radio ([medidas](ue-simulado.md#medidas-23-12-2026)). Con los valores de campo el eNB necesita unos 2 dB, y lo limita el Msg3; con `msg3_mcs = 0`, unos −2 dB. Salieron dos fallos sin corregir: [O46 y O47](correcciones.md). O46 es lo que más accesos cuesta con poca señal y con desvanecimiento.
+
 ### Bajada propia (`nb/phy/dl`): hecha
 
 **Construcción desde cero hecha (20-12-2026)** con el árbol `30f1e06`, en otra PC (WSL 2, Ubuntu 22.04). Pasan todas las pruebas de `docker/e3a/Dockerfile`, el planificador en las 1152 celdas y la subida limpia. La bajada de la imagen liviana es idéntica a O8 en reposo (46 174 bloques), acceso (48 066) y X300 simulado (31 402). Las capturas O8 se regrabaron allí con el árbol `64c9ec7`, dos veces e iguales.

@@ -58,6 +58,11 @@ El UE está escrito a partir de las especificaciones (TS 36.211, 36.212, 36.213,
 | `ESM=1` | El Attach Request pide el procedimiento de información ESM; al MME tiene que llegar sin esa petición |
 | `SUCESO` | Algo que le pasa al MME. `cierra`, `aborta`: se cae 3 s al acabar la primera conexión; `cierradentro`, `abortadentro`: con un módem dentro; `reset`, `resetuno`; `tarde`: arranca 15 s después; `rechaza`: el primer S1 Setup; `error`; `nuevo`: un elemento desconocido ([S1AP](s1ap.md)) |
 | `RLC_MALO=1..6` | Con `rlcmalo`: 1, STATUS con un CPT reservado; 2, NACK de una SN no enviada; 3, tramo que acaba antes de empezar; 4, LI mayor que la PDU; 5, LI 0; 6, tramo de 3 bytes, sin sitio para su cabecera |
+| `SNR`, `SNR_UL`, `SNR_DL` | Señal en dB por tono de 15 kHz, en los dos sentidos o en uno. Con cualquiera de estas, o con las dos siguientes, hay canal ([Con mala señal](#con-mala-señal)) |
+| `CFO`, `DOPPLER` | Desfase de frecuencia de la subida, en Hz, y desvanecimiento Rayleigh (0, ganancia al azar que no cambia; sin `DOPPLER`, no hay desvanecimiento) |
+| `SEMILLA_CANAL` | Otro ruido y otro desvanecimiento |
+| `MSG3_MCS=0..2` | `msg3_mcs`: 2, el de campo, 8 ms; 0, 32 ms, que aguanta mucha menos señal |
+| `BIBLIOTECA` | El módem ya compilado, para no hacerlo en cada pasada |
 | `PLAZO` | Subtramas antes de rendirse (40000) |
 | `RITMO_US` | Microsegundos por subtrama (1000, tiempo real; 0, sin esperar) |
 | `HERRAMIENTAS` | Imagen con `g++` y `python3`, si `IMAGEN` es la de ejecución |
@@ -73,6 +78,57 @@ HERRAMIENTAS=nextgenbiot/compilacion:22.04 tools/ue-bateria.sh nextgenbiot/enb:2
 RITMO_US=4000 SEG=600 tools/ue-bateria.sh nextgenbiot/asan /tmp/bateria-asan   # la imagen de abajo
 ```
 
+## Con mala señal
+
+Con `SNR`, `SNR_UL`, `SNR_DL`, `CFO` o `DOPPLER` el UE deja de oírlo todo. El eNB recibe la señal con ruido gaussiano (30 LSB a 7,68 MS/s, 15 a 1,92) y el módem demodula con ruido, suma las repeticiones y los reenvíos y acepta por CRC. Repite lo que se pierde como manda la norma: hasta 10 preámbulos, reenvíos HARQ, RLC con acuse (`nb/sim/ue_rlc.hpp`) y acceso con C-RNTI si no le dan turno. La SNR es Es/N0 por tono de 15 kHz, como en el [banco de subida](subida.md).
+
+`ue.log` separa dos cosas: `ERROR`, el eNB se sale de la norma; `PERDIDA`, efecto del canal. El veredicto también cambia: no se exige que cada acceso acabe, sino que el eNB no caiga, que no haya ningún `ERROR` y que todo NAS que llega sea uno que alguien mandó. Con canal se usa solo el receptor nuevo: en `ambos`, los ACK los decide el heredado.
+
+`tools/ue-canal.py` hace el barrido, con varios contenedores a la vez:
+
+```sh
+tools/ue-canal.py nextgenbiot/enb:22.04 /tmp/canal --snr=-2,0,2,4 --accesos 96
+tools/ue-canal.py nextgenbiot/enb:22.04 /tmp/canal0 --snr=-4,-2,0 --accesos 96 MSG3_MCS=0 SNR_DL=40
+```
+
+Va a cuatro veces el tiempo real. El MME sigue el reloj de verdad y parece más lento, así que los porcentajes valen, pero los tiempos hay que medirlos con `--ritmo 1000`.
+
+`nb/pruebas/ue_canal.cpp` prueba sin eNB el receptor de bajada contra el transmisor real, y el RLC contra sí mismo con pérdidas. Con `curvas` da el límite del propio UE.
+
+### Medidas (23-12-2026)
+
+Todo en simulación, con la capa de radio propia (`756522f`), a 1,92 MS/s y 96 accesos por punto (margen de hasta ±10 puntos al 95 %). «Conecta» es completar el recorrido: Msg4, NAS en los dos sentidos y sus acuses, con hasta 10 preámbulos.
+
+Accesos que conectan, con la misma SNR en los dos sentidos y sin desvanecimiento:
+
+| Configuración | −4 dB | −3 | −2 | −1 | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|---|---|---|---|
+| Valores de campo | | | | | | 35 % | 98 % | 100 % | 100 % |
+| Con las tres mejoras (`G_CSS=4`, `ul_en_nprach`, `ul_adaptativa`) | | | | | | 40 % | 93 % | 100 % | 100 % |
+| `msg3_mcs = 0` | 22 % | 66 % | 90 % | 98 % | 99 % | 100 % | | | |
+| `msg3_mcs = 0` y las tres mejoras | 20 % | 69 % | 84 % | 94 % | 99 % | 100 % | | | |
+
+Con los valores de campo a 0 dB o menos no conectó ninguno de 96 (primer barrido, 48 por punto).
+
+- **El límite de hoy es el Msg3.** Con MCS 2 se pierde el 96 % a 1 dB, el 67 % a 2 y el 13 % a 3; a 2 dB hacen falta casi 3 preámbulos de media. Con `msg3_mcs = 0` dura 32 ms en vez de 8 y conecta con unos 4 dB menos: el 90 % se alcanza a −2 dB en vez de a 1,9.
+- **Con buena señal y un solo módem no se nota el coste:** a 6 dB, los mismos 1108 ms del preámbulo a la respuesta NAS. Con las tres mejoras, 660 ms en vez de 612. Con varios módems no se ha medido, y ahí el Msg3 ocupa la subida cuatro veces más tiempo.
+- **Las tres mejoras no dan alcance, dan velocidad.** Los porcentajes no se distinguen dentro del margen. A 6 dB y tiempo real, el Msg4 baja de 511 a 160 ms y el NAS de 1108 a 612.
+- **Con `msg3_mcs = 0`, entre −3 y −1 dB manda [O46](correcciones.md); a −4, el RAR.** En O46 el eNB no oye el ACK del Msg4 y olvida al módem. Con la bajada limpia (`SNR_DL=40`) es la causa de todos los fallos entre −3 y −1 dB.
+- **En la bajada lo primero que falla es el RAR,** que va sin repetir: con la subida limpia (`SNR_UL=40`) conecta el 98 % a −3 dB y el 59 % a −4, y lo que falta es siempre el RAR.
+- **El primer envío del Msg5 se pierde casi siempre a 1 dB o menos** (1000 bits en 80 ms). Entre −1 y 1 dB llega el segundo, unos 320 ms después; a −2 dB fallan los dos. `ul_adaptativa` no cambia esa concesión.
+
+Con otros canales:
+
+| Canal | Valores de campo | `msg3_mcs = 0` |
+|---|---|---|
+| Desfase de 200 Hz en la subida | 2 dB: 100 %; 3 dB: 100 % | −2 dB: 89 %; 0 dB: 99 % |
+| Desvanecimiento de 1 Hz (SNR media) | 4 dB: 86 %; 8 dB: 95 %; 12 dB: 96 %; 16 dB: 100 % | 0 dB: 65 %; 4 dB: 85 %; 8 dB: 92 %; 12 dB: 98 % |
+| 25 PRB (7,68 MS/s) | 2 dB: 99 %; 3 dB: 100 % | −2 dB: 88 %; 0 dB: 100 % |
+
+Con desvanecimiento, `msg3_mcs = 0` baja los Msg3 perdidos (a 4 dB, del 44 al 13 %), pero apenas conectan más: casi todo lo que falla es O46.
+
+**Comprobaciones de la medida.** El Msg3 se pierde en el lazo como en el receptor suelto con la misma señal (a 3 dB, entre el 13 y el 20 % según la tanda, frente al 18-21 %). Ninguna tanda final dio un `ERROR` del eNB ni un NAS cambiado. En los 497 accesos que se quedaron conectados y sin turnos, el eNB no había oído el ACK del Msg4 (O46). Las tres primeras configuraciones se midieron tres veces: con 24 eNB a la vez, dos tandas se descartaron por [O47](correcciones.md), porque el equipo se retrasaba y se atascaban conexiones con buena señal; con 12 salió limpia. `ue-canal.py` lo detecta y avisa.
+
 ## Con AddressSanitizer
 
 `docker/asan/Dockerfile` compila el eNB entero con AddressSanitizer a partir de la imagen de compilación. Se pasa con `RITMO_US=4000` (es más lento) y cualquier fallo de memoria hace fallar el caso y deja su informe en `SALIDA`:
@@ -86,7 +142,9 @@ Así aparecieron [O34, O35 y parte de O39](correcciones.md).
 
 ## Lo que no prueba
 
-- **El canal es ideal.** Sin desvanecimiento, sin error de frecuencia, sin interferencia y con relación señal/ruido alta. No dice nada de la sensibilidad del receptor.
+- **La batería va con canal ideal.** La mala señal se mide aparte ([arriba](#con-mala-señal)) y sin interferencia, sin varios trayectos y sin desfase de frecuencia en la bajada.
+- **La sensibilidad de la bajada es la de nuestro UE,** no la del SIM7000G. Sirve para comparar configuraciones, no para prometer una cobertura. La de la subida sí es la del receptor del eNB, pero sin la cadena de radio.
+- **Tras el Msg4, el UE solo busca en su propio espacio (USS).** Si el eNB repite el Msg4 porque no oyó el ACK, no lo atiende. Un módem real podría hacer otra cosa.
 - **Un solo UE, cobertura normal.** Sin CE1 ni CE2, sin repeticiones altas, sin seguridad AS ni portadoras de datos.
 - **No es un SIM7000G.** El UE es nuestra lectura de la norma: que el módulo real se comporte igual sigue por demostrar en campo (`referencia-campo.md`).
 - El MME de prueba acepta cualquier NAS: no autentica ni valida.

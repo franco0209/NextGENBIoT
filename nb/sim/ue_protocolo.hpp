@@ -4,6 +4,10 @@
 //
 // Es un UE «de libro»: los tiempos, los tamaños de bloque y los formatos salen de TS 36.211/212/213/321/322/331, no del
 // código del eNB. Si el eNB se aparta de la norma, el lazo no se cierra y el registro dice dónde.
+//
+// Sin canal, toda pérdida es un ERROR. Con canal (opciones_ue::canal) el módem hace lo que uno real cuando algo no llega:
+// repite el preámbulo, contesta NACK, suma reenvíos y repite en RLC. Lo que se lleva el canal se anota como PERDIDA; ERROR
+// sigue siendo solo lo que el eNB hace fuera de norma. Cada acceso acaba en una línea RESUMEN.
 #pragma once
 #include <algorithm>
 #include <cstdarg>
@@ -14,6 +18,8 @@
 #include "canal.hpp"
 #include "ue_bajada.hpp"
 #include "ue_npusch.hpp"
+#include "ue_receptor.hpp"
+#include "ue_rlc.hpp"
 
 namespace nb::sim {
 
@@ -59,24 +65,31 @@ struct opciones_ue {
   bool esm = false;                  // el Attach pide el procedimiento de información ESM
   int gummei = 0;                    // registeredMME en el Msg5: 1, con PLMN; 2, sin él
   bool desaparece = false;           // se queda sin batería al recibir el NAS de bajada: ni oye ni transmite
+  canal_ue canal;                    // ruido, desvanecimiento y desfase de frecuencia; apagado, el módem de libro
   bool ndi_rar0 = false;             // otra lectura de TS 36.321 5.4.2.1: el Msg3 con la concesión del RAR cuenta como NDI 0
 };
 
 // Temporizadores que el eNB da al módem (RRCConnectionSetup-NB y SIB2), en subtramas
 inline constexpr long SR_PROHIBIDO = 128 * 4 * 8;   // logicalChannelSR-ProhibitTimer pp128, periodo USS de 4 x 8
 inline constexpr long CONTENCION = 4 * 16 * 16;     // mac-ContentionResolutionTimer: 4 periodos comunes de 16 x 16 o 16 de 16 x 4
+// Solo con canal
+inline constexpr long VENTANA_RAR = 2 * 16 * 16;    // ra-ResponseWindowSize: 2 periodos comunes de 16 x 16 u 8 de 16 x 4
+inline constexpr int PREAMBULOS = 10;               // maxNumPreambleAttemptCE
+inline constexpr long RENDIRSE = 60000;             // un acceso que dura más se da por fallido
 
 class ue {
  public:
   ue(const opciones_ue &o, FILE *registro)
       : o_(o), log_(registro), celda_(celda_dl::de(o.n_rb, o.prb, o.pci)), rx_(celda_, o.sib1_info, o.si_tbs, o.si_nsf),
-        demod_(celda_), spt_(celda_.muestras()) {}
+        demod_(celda_), spt_(celda_.muestras()), con_canal_(o.canal.activo),
+        ruidoso_(celda_, o.sib1_info, o.canal), ganancia_ul_(o.canal.doppler, o.canal.semilla * 2), azar_(o.canal.semilla) {}
 
   // Una subtrama (abs = número absoluto, contado desde la primera que leyó el eNB) de lo que transmite el eNB
   void bajada(long abs, const int16_t *iq) {
     abs_ = abs;
     if (apagado_) return;
     if (!sincronizado_ && abs % 10 == 5) sincronizar(abs, iq);
+    if (con_canal_) return bajada_con_canal(abs, iq);
     const auto dcis = rx_.subtrama(abs, iq, [this](uint16_t r) { return rmax(r); });
     for (const auto &d : dcis) dci(d);
     if (const auto b = rx_.npdsch()) bloque(*b);
@@ -106,6 +119,26 @@ class ue {
     }
   }
 
+  // Lo mismo con canal: suma a y (n muestras complejas) la señal del UE tal como llega a la antena del eNB, sin ruido
+  void subida_con_canal(int64_t desde, cf *y, int n) {
+    // Es/N0 por tono de 15 kHz: A^2 N / (2 s^2), con N muestras por símbolo y s el ruido por componente
+    const double A = std::sqrt(2 * RUIDO_LSB * RUIDO_LSB * std::pow(10, o_.canal.snr_ul / 10) / FFT);
+    const double vueltas = o_.canal.cfo / (spt_ * 1000.0);
+    const int64_t paso = spt_ / 8;                                   // el desvanecimiento se actualiza 8 veces por ms
+    for (auto it = tramos_.begin(); it != tramos_.end();) {
+      const int64_t largo = int64_t(it->x.size());
+      if (it->inicio + largo <= desde) { it = tramos_.erase(it); continue; }
+      const int64_t fin = std::min(desde + n, it->inicio + largo);
+      for (int64_t t = std::max(desde, it->inicio); t < fin;) {
+        const int64_t hasta = std::min(fin, (t / paso + 1) * paso);
+        std::complex<double> g = A * ganancia_ul_.en(double(t / paso) / 8) * std::polar(1.0, 2 * std::numbers::pi * std::fmod(vueltas * double(t), 1.0));
+        const std::complex<double> giro = std::polar(1.0, 2 * std::numbers::pi * vueltas);
+        for (; t < hasta; t++, g *= giro) y[t - desde] += cf(g * std::complex<double>(it->x[size_t(t - it->inicio)]));
+      }
+      ++it;
+    }
+  }
+
   bool terminado() const { return fase_ == fase::fin && abs_ >= fin_en_; }
 
   // Hitos alcanzados, en orden
@@ -121,6 +154,7 @@ class ue {
   struct tramo {
     int64_t inicio = 0;
     std::vector<int16_t> iq;
+    std::vector<cf> x;               // con canal, en su lugar: de amplitud 1
   };
   struct sdu_mac {
     int lcid;
@@ -156,12 +190,14 @@ class ue {
   }
   void error(const std::string &m) {
     escribir("ERROR %s", m.c_str());
-    if (errores_++ > 50) terminar();
+    if (errores_++ > 50 && !con_canal_) terminar();
   }
+  void perdida(const std::string &m) { escribir("PERDIDA %s", m.c_str()); }
   // Fin de un acceso; si quedan más, vuelve a empezar desde reposo con otra identidad y otro preámbulo
   void terminar() {
     if (fase_ == fase::fin) return;
-    escribir("FIN del acceso %d, hitos: %s", acceso_, resumen().c_str());
+    if (con_canal_) resumir();
+    else escribir("FIN del acceso %d, hitos: %s", acceso_, resumen().c_str());
     rx_.cancelar();
     if (acceso_ < o_.veces) {
       acceso_++;
@@ -212,6 +248,141 @@ class ue {
     return 0;
   }
 
+  // ---- Con canal ----
+  void bajada_con_canal(long abs, const int16_t *iq) {
+    std::erase_if(subidas_, [=](const auto &s) { return s.second < abs - 1; });
+    // Semidúplex: no oye mientras transmite ni en la subtrama anterior ni en la siguiente
+    const bool sordo = std::ranges::any_of(subidas_, [=](const auto &s) { return s.first <= abs + 1; });
+    if (const auto d = ruidoso_.subtrama(abs, iq, donde_busca(abs), sordo)) dci(*d);
+    if (const auto b = ruidoso_.npdsch()) bloque(*b);
+    if (fase_ == fase::inicio && sincronizado_) preambulo(abs);
+    plazos_con_canal(abs);
+  }
+
+  busqueda donde_busca(long abs) const {
+    if (abs < mira_desde_) return {};
+    const int css = o_.rmax_css * o_.g_css, uss = o_.rmax_uss * o_.g_uss;
+    switch (fase_) {
+      case fase::rar: return {ra_rnti_, o_.rmax_css, css, 0};
+      case fase::msg4: return {tc_rnti_, o_.rmax_css, css, 0};
+      case fase::contencion: return {crnti_, o_.rmax_css, css, 0};
+      case fase::conectado: return {tc_rnti_, o_.rmax_uss, uss, uss / 4};
+      default: return {};
+    }
+  }
+
+  // Otro preámbulo, al azar, en la próxima ocasión (TS 36.321 5.1.4 y 5.1.5)
+  void otro_preambulo(const char *por_que) {
+    perdida(por_que);
+    ruidoso_.cancelar();
+    if (++intentos_ >= PREAMBULOS) {
+      perdida("diez preámbulos sin entrar");
+      return terminar();
+    }
+    o_.preambulo = int(azar_() % 12);
+    o_.desde = abs_ + 8;
+    fase_ = fase::inicio;
+  }
+
+  void plazos_con_canal(long abs) {
+    if (fase_ == fase::fin) return;
+    if (liberado_ >= 0) {
+      if (liberado_contestado_ || abs - liberado_ > 1000) terminar();
+      return;
+    }
+    if (fase_ == fase::rar && abs > fin_preambulo_ + 4 + VENTANA_RAR && !ruidoso_.esperando()) return otro_preambulo("sin RAR");
+    if (fase_ == fase::msg4 && abs > plazo_cr_ && !ruidoso_.esperando()) return otro_preambulo("sin Msg4");
+    if (fase_ == fase::contencion && abs > plazo_cr_) return otro_preambulo("sin resolución de la contención");
+    if (fase_ == fase::conectado) {
+      am_.plazos(abs);
+      if (am_.agotado()) {
+        perdida("RLC llega al máximo de reenvíos: conexión rota");
+        return terminar();
+      }
+      // Con algo que mandar y sin turno, acceso aleatorio (TS 36.321 5.4.4). La norma no lo repite sin datos nuevos si
+      // retxBSR-Timer es infinito, como aquí; este sí
+      if (!am_.pendiente() && !am_.debe_estado()) sr_vence_ = -1;
+      else if (sr_vence_ < 0) sr_vence_ = abs + SR_PROHIBIDO;
+      else if (abs >= sr_vence_) {
+        sr_vence_ = -1;
+        ra_conectado_ = true;
+        n_.ra++;
+        intentos_ = 0;
+        otro_preambulo("sin turno: acceso estando conectado");
+        return;
+      }
+      if (ack_nas2_ && abs - n_.nas > 10000) {
+        perdida("no llega la liberación");
+        return terminar();
+      }
+    }
+    if (n_.inicio >= 0 && abs - n_.inicio > RENDIRSE) {
+      perdida("un minuto sin acabar");
+      terminar();
+    }
+  }
+
+  // Una línea por acceso, para tools/ue-canal.py. Los tiempos, en subtramas desde el primer preámbulo; -1, no llegó
+  void resumir() {
+    static const char *const ETAPA[] = {"RAR", "RAR", "MSG4", "CONECTADO", "CONTENCION", "FIN"};
+    auto desde = [this](long t) { return t < 0 ? -1 : t - n_.inicio; };
+    escribir("RESUMEN acceso=%d ok=%d etapa=%s preambulos=%d msg4=%ld nas=%ld fin=%ld bajada_perdida=%d subida_repetida=%d "
+             "rlc=%d ra=%d falsas=%d", acceso_, ack_nas2_, ack_nas2_ ? "FIN" : ra_conectado_ ? "REENTRADA" : ETAPA[int(fase_)], n_.preambulos, desde(n_.msg4),
+             desde(n_.nas), desde(abs_), n_.bajada, n_.subida, am_.reenvios(), n_.ra, ruidoso_.inventadas());
+    n_ = {};
+    am_ = rlc_am{};
+    nas2_puesto_ = msg4_perdido_ = false;
+    mira_desde_ = 0;
+    ruidoso_.cancelar();
+    o_.preambulo = int(azar_() % 12);
+  }
+
+  void bloque_perdido(const receptor_bajada::bloque &b) {
+    n_.bajada++;
+    perdida("NPDSCH del RNTI " + std::to_string(b.rnti) + " en " + std::to_string(b.inicio) + ".." + std::to_string(b.fin));
+    if (fase_ == fase::msg4) msg4_perdido_ = true;   // sin contención resuelta no se contesta (TS 36.321 5.3.2.2)
+    if (fase_ != fase::conectado) return;
+    if (dl_.ndi == dl_ndi_ && dl_ok_) return enviar_ack(b.fin, true);   // ya lo tenía
+    dl_ndi_ = dl_.ndi;
+    dl_ok_ = false;
+    enviar_ack(b.fin, false);
+  }
+
+  void rlc_con_canal(const std::vector<uint8_t> &d) {
+    const rlc_am::recibido r = am_.recibir(d, abs_);
+    escribir("RLC %s: %s%s", r.estado ? "estado" : "datos", hex(d).c_str(), r.repetida ? " (repetida)" : "");
+    if (r.mal) error("PDU RLC mal formada");
+    for (int e : r.confirmados) {
+      if (e == 0) hito("RLC_ACK_MSG5");
+      if (e != 1) continue;
+      hito("RLC_ACK_NAS");
+      ack_nas2_ = true;
+      n_.nas = abs_;
+      if (!o_.espera_release) terminar();
+    }
+    for (const auto &m : r.sdus) rrc_bajada(m);
+  }
+
+  std::vector<uint8_t> tb_con_canal(size_t n) {
+    std::vector<sdu_mac> sdu;
+    size_t ocupado = 2;                                              // informe de búfer; cada SDU, hasta 3 de cabecera
+    if (n > ocupado + 3)
+      if (auto e = am_.estado(n - ocupado - 3)) {
+        ocupado += e->size() + 3;
+        sdu.push_back({3, std::move(*e)});
+      }
+    if (n > ocupado + 3)
+      if (auto d = am_.datos(n - ocupado - 3, abs_)) {
+        hito("MSG5");
+        sdu.push_back({3, std::move(*d)});
+      }
+    std::vector<uint8_t> t = componer_mac(n, sdu, indice_bsr(am_.pendiente()));
+    if (t.empty()) t = componer_mac(n, sdu, -1);
+    if (t.empty()) error("el bloque concedido no admite ni lo imprescindible");
+    if (liberado_ >= 0) liberado_contestado_ = true;
+    return t;
+  }
+
   // Un preámbulo NPRACH de formato 0 con una repetición (TS 36.211 10.1.6): cuatro grupos de 1,4 ms con salto de tono
   void preambulo(long abs) {
     long inicio = std::max(o_.desde, abs + 8);
@@ -223,11 +394,13 @@ class ue {
     const double f_ul = o_.n_rb == 6 ? 457.5e3 : 1807.5e3, fs = spt_ * 1000.0;
     tramo t;
     t.inicio = inicio * spt_ + o_.retardo * spt_ / SUBTRAMA;
-    t.iq.resize(size_t(2 * 4 * grupo));
+    if (con_canal_) t.x.resize(size_t(4 * grupo));
+    else t.iq.resize(size_t(2 * 4 * grupo));
     for (int g = 0; g < 4; g++) {
       const double f = f_ul + ((base + salto[g]) % 48 - 24 + 0.5) * 3750, cp = grupo / 21.0;   // prefijo: 66,7 us
       for (int i = 0; i < grupo; i++) {
         const double ph = 2 * std::numbers::pi * std::fmod(f * (i - cp) / fs, 1.0);
+        if (con_canal_) { t.x[size_t(g * grupo + i)] = std::polar(1.f, float(ph)); continue; }
         t.iq[size_t(2 * (g * grupo + i))] = int16_t(std::lrint(o_.amplitud * std::cos(ph)));
         t.iq[size_t(2 * (g * grupo + i) + 1)] = int16_t(std::lrint(o_.amplitud * std::sin(ph)));
       }
@@ -236,6 +409,12 @@ class ue {
     ra_rnti_ = uint16_t(1 + inicio / 10 % 1024 / 4);
     fin_preambulo_ = inicio + 5;
     fase_ = fase::rar;
+    if (con_canal_) {
+      subidas_.emplace_back(inicio, fin_preambulo_);
+      mira_desde_ = fin_preambulo_ + 4;                              // TS 36.321 5.1.4
+      if (n_.inicio < 0) n_.inicio = inicio;
+      n_.preambulos++;
+    }
     escribir("preámbulo en la subtrama %ld, subportadora %d, RA-RNTI %u", inicio, n0, ra_rnti_);
     hito("PREAMBULO");
     if (ra_conectado_) hito("RA_CONECTADO");
@@ -250,6 +429,11 @@ class ue {
     }
     const uint32_t b = d.dci.bits;
     const bool n1 = b >> 22 & 1;
+    if (con_canal_) {                       // ya viene de su espacio de búsqueda y oída entera
+      if (n1) return dci_bajada(d, b);
+      if (fase_ == fase::rar) return error("DCI N0 con el RA-RNTI");
+      return dci_subida(d, b);
+    }
     comprobar_oido("la DCI", d.inicio, d.fin);
     for (const auto &[a, z] : subidas_)   // TS 36.213 16.6: ni hasta 3 ms después de transmitir se mira el NPDCCH
       if (d.inicio > z + 1 && d.inicio <= z + 3) escribir("aviso: DCI en los 3 ms siguientes a una subida");
@@ -293,6 +477,11 @@ class ue {
     escribir("DCI N1 RNTI %04x (%ld..%ld, R %d): retardo %d, I_SF %d, MCS %d, rep %d, NDI %d, ACK %d -> TBS %d",
              d.dci.rnti, d.inicio, d.fin, d.r, retardo, i_sf, mcs, N_REP[i_rep], dl_.ndi, dl_.recurso_ack, tbs);
     if (!tbs) { error("tamaño de bloque de bajada no permitido"); return; }
+    if (con_canal_) {
+      const bool sumar = fase_ == fase::msg4 ? msg4_perdido_ : fase_ == fase::conectado && dl_.ndi == dl_ndi_ && !dl_ok_;
+      ruidoso_.esperar(d.dci.rnti, d.fin, (o_.rmax_css < 128 ? K0 : K0_G)[retardo], N_SF[i_sf], N_REP[i_rep], tbs, sumar);
+      return;
+    }
     if (rx_.esperando()) error("llega una DCI con un NPDSCH sin recibir");
     rx_.esperar(d.dci.rnti, d.fin, (o_.rmax_css < 128 ? K0 : K0_G)[retardo], N_SF[i_sf], N_REP[i_rep], tbs);
   }
@@ -341,6 +530,7 @@ class ue {
       if (ul_tb_.empty()) return;
     } else {
       escribir("retransmisión de subida");
+      n_.subida++;
       if (int(ul_tb_.size()) != tbs / 8) { error("retransmisión con otro tamaño"); return; }
     }
     enviar(inicio, p, ul_tb_);
@@ -361,7 +551,13 @@ class ue {
         break;
       }
     subidas_.emplace_back(inicio, inicio + p.subtramas() - 1);
-    const std::vector<cf> x = transmitir(p, bits);
+    mira_desde_ = inicio + p.subtramas() + 3;                        // TS 36.213 16.6: hasta 3 ms después no mira el NPDCCH
+    std::vector<cf> x = transmitir(p, bits);
+    if (con_canal_) {
+      if (o_.n_rb == 6) x = a_1920(x);
+      tramos_.push_back({inicio * spt_ + o_.retardo * spt_ / SUBTRAMA, {}, std::move(x)});
+      return;
+    }
     std::vector<int16_t> iq(2 * x.size());
     for (size_t i = 0; i < x.size(); i++) {
       iq[2 * i] = int16_t(std::lrint(o_.amplitud * x[i].real()));
@@ -372,7 +568,7 @@ class ue {
       return;
     }
     if (o_.n_rb == 6) iq = a_1920(iq);
-    tramos_.push_back({inicio * spt_ + o_.retardo * spt_ / SUBTRAMA, std::move(iq)});
+    tramos_.push_back({inicio * spt_ + o_.retardo * spt_ / SUBTRAMA, std::move(iq), {}});
   }
 
   long datos_subidos_ = 0;
@@ -403,6 +599,7 @@ class ue {
   // ---- Bloques de bajada ----
   void bloque(const receptor_bajada::bloque &b) {
     if (!b.ok) {
+      if (con_canal_) return bloque_perdido(b);
       error("NPDSCH no decodificado (RNTI " + std::to_string(b.rnti) + ", desde " + std::to_string(b.inicio) + ")");
       return;
     }
@@ -480,6 +677,8 @@ class ue {
       const long inicio = b.fin + K0[retardo] + 1;
       fase_ = fase::msg4;
       plazo_ = inicio + p.subtramas() + 1500;
+      plazo_cr_ = inicio + p.subtramas() + CONTENCION;
+      msg4_perdido_ = false;
       if (o_.fallo == "mudo") { escribir("control negativo: no se envía el Msg3"); return; }
       enviar(inicio + (o_.fallo == "desfase"), p, ul_tb_);
       hito("MSG3");
@@ -535,6 +734,7 @@ class ue {
     if (m.cr.empty()) { escribir("bloque sin identidad de contención"); return; }
     const std::vector<uint8_t> &cr = m.cr[0];
     if (!std::equal(cr.begin(), cr.end(), ul_tb_.begin() + 2)) {
+      if (con_canal_) return otro_preambulo("contención: entró otro módem");
       error("contención: llegó " + hex(cr) + " y se mandó " + hex(ul_tb_.data() + 2, 6));
       return;
     }
@@ -552,6 +752,13 @@ class ue {
     enviar_ack(b.fin, true);
     hito("ACK_MSG4");
     fase_ = fase::conectado;
+    if (con_canal_) {
+      n_.msg4 = abs_;
+      const std::vector<uint8_t> nas = nas1(o_.largo_nas, o_.esm);
+      escribir("NAS de subida (Msg5): %s", hex(nas).c_str());
+      am_.enviar(msg5(nas, o_.gummei), 0);
+      return;
+    }
     // El NDI de lo recibido con el TC-RNTI (el Msg4) no cuenta para el del C-RNTI (TS 36.321 5.3.2.2): el primer
     // bloque de datos es nuevo lleve el NDI que lleve (dl_ndi_ sigue en -1)
     plazo_ = b.fin + 20000;   // con NAS de 1400 bytes el recorrido pasa de 6 s
@@ -591,7 +798,9 @@ class ue {
     if (!m.ok) { error("PDU MAC de bajada mal formada"); return; }
     for (const auto &s : m.sdu) {
       if (s.lcid != 1 && s.lcid != 3) { escribir("SDU de LCID %d sin atender", s.lcid); continue; }
-      rlc(s.datos);
+      if (con_canal_) rlc_con_canal(s.datos);
+      else rlc(s.datos);
+      if (con_canal_ && fase_ != fase::conectado) return;           // ese era el último
     }
     if (o_.reposo == 2 && !hay_nas3_ && !parcial_.empty()) {   // llegan datos que mandar con un mensaje de bajada a medias
       hay_nas3_ = true;
@@ -766,6 +975,7 @@ class ue {
       escribir("RRCConnectionRelease-NB");
       hito("RELEASE");
       liberado_ = abs_;   // como un módem, aún manda el estado RLC que debe si le dan turno (TS 36.331 5.3.8.3)
+      am_.vaciar();
       cola_.clear();      // y lo que tuviera por enviar se pierde con la conexión
       return;
     }
@@ -779,6 +989,13 @@ class ue {
     for (uint32_t i = 0; i < n; i++) nas.push_back(uint8_t(l.bits(8)));
     escribir("NAS de bajada: %s", hex(nas).c_str());
     hito("NAS_BAJADA");
+    if (con_canal_) {
+      if (std::exchange(nas2_puesto_, true)) return;
+      escribir("NAS de subida: %s", hex(nas2()).c_str());
+      hito("NAS_SUBIDA");
+      am_.enviar(subida_nas(nas2()), 1);
+      return;
+    }
     if (nas2_sn_ < 0) cola_.push_back({subida_nas(nas2()), 1});
   }
 
@@ -872,6 +1089,7 @@ class ue {
 
   // Lo que va en la siguiente concesión: estado RLC si se debe y datos de la cola (segmentados si no caben)
   std::vector<uint8_t> construir_tb(int n) {
+    if (con_canal_) return tb_con_canal(size_t(n));
     if (o_.fallo == "rlcmalo" && debe_estado_ && malo_ < 6) {   // antes del primer estado: hay una PDU suya sin confirmar
       const int caso = o_.rlc_malo ? o_.rlc_malo : malo_ + 1;
       size_t queda = 0;
@@ -1016,6 +1234,15 @@ class ue {
   std::vector<std::pair<long, long>> subidas_;   // primera y última subtrama de cada NPUSCH
   std::vector<uint8_t> ul_tb_, parcial_;
   std::deque<pendiente> cola_;
+  // Con canal
+  bool con_canal_;
+  receptor_con_ruido ruidoso_;
+  desvanecimiento ganancia_ul_;
+  std::mt19937_64 azar_;
+  rlc_am am_;
+  bool nas2_puesto_ = false, msg4_perdido_ = false;
+  long mira_desde_ = 0;                          // antes no se busca ninguna DCI
+  struct { long inicio = -1, msg4 = -1, nas = -1; int preambulos = 0, ra = 0, bajada = 0, subida = 0; } n_;   // de este acceso
 };
 
 }  // namespace nb::sim

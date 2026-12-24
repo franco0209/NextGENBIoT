@@ -81,12 +81,13 @@ tools/e1-*.sh              ejecutan E1: construir la referencia y grabar el orá
 tools/candidata.sh         compila el árbol actual y lo compara con la última versión aceptada (1-2 minutos)
 tools/mme-minimo/          MME de prueba: el S1 Setup para que el eNB emita sin radio y, para el UE simulado, NAS y liberación
 tools/ue-simulado.sh       el eNB entero contra un UE de prueba, sin radio
+tools/ue-canal.py          lo mismo con mala señal: cuántos accesos conectan según la SNR
 tools/ue-bateria.sh        todos los casos del UE simulado, uno tras otro
 tools/comparar_generado.py compara el código S1AP generado por dos versiones del generador
 tests/                     pruebas de las herramientas (test_herramientas.py) y, con datos al azar, del analizador RLC y del códec RRC (fuzz_*.py)
 docs/plan.md               etapas y cómo se comprueba cada una
 docs/configuracion.md      el .conf: qué lo detiene, qué no hace nada y la sección NB_IoT_ajustes
-docs/correcciones.md       correcciones propias (O8 a O45)
+docs/correcciones.md       correcciones propias (O8 a O47)
 docs/ue-simulado.md        UE simulado: qué recorre, casos y qué no prueba
 docs/rrc.md                RRC propio: qué hace, qué ya no existe y qué pide a las capas siguientes
 docs/mac.md                MAC propio: cómo se comprobó, qué le falta, y mejoras de subida y de acceso con sus medidas

@@ -10,12 +10,16 @@
 // (con rlcmalo, solo esa PDU), NB_UE_RETARDO (muestras a 7,68),
 // NB_UE_AMPLITUD, NB_UE_SEMILLA, NB_UE_PREAMBULO, NB_UE_DESDE (subtrama), NB_UE_NAS (bytes del NAS del Msg5),
 // NB_UE_PIERDE (una de cada n subidas de datos no sale), NB_UE_G_CSS (G del espacio de búsqueda común, 16), NB_UE_REPOSO (acceso estando conectado: 1, datos nuevos cuando el eNB deja de dar turnos; 2, en plena bajada),
+// NB_UE_SNR_UL, NB_UE_SNR_DL (dB por tono de 15 kHz), NB_UE_CFO (Hz, en la subida) y NB_UE_DOPPLER (Hz): con cualquiera de
+// ellas hay canal, el ruido pasa a ser gaussiano de 30 LSB y el módem repite lo que se pierde (canal.hpp, ue_receptor.hpp);
+// NB_UE_SEMILLA_CANAL, otro ruido y otro desvanecimiento.
 // NB_UE_PLAZO (subtramas; al pasarlas, se rinde), NB_UE_RITMO_US (microsegundos por subtrama; 0: sin esperar).
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <random>
 #include <string>
 #include <time.h>
 #include <unistd.h>
@@ -38,11 +42,36 @@ struct radio {
   bool arrancada = false;
   std::vector<int16_t> ceros;
   long huecos = 0, desalineadas = 0;
+  bool con_canal = false;
+  std::mt19937_64 azar{1};
+  std::vector<float> ruido;   // gaussiano, de desviación 1
+  std::vector<nb::sim::cf> antena;
 };
 
 long entero(const char *nombre, long defecto) {
   const char *v = getenv(nombre);
   return v && *v ? strtol(v, nullptr, 10) : defecto;
+}
+
+double decimal(const char *nombre, double defecto) {
+  const char *v = getenv(nombre);
+  return v && *v ? strtod(v, nullptr) : defecto;
+}
+
+// Lo que recibe el eNB con canal: la suma de los módems más el ruido del receptor, redondeada una sola vez
+void recibir_con_canal(radio *r, int16_t *p, int n) {
+  r->antena.assign(size_t(n), {});
+  for (auto &m : r->modems) m.ue->subida_con_canal(r->ts, r->antena.data(), n);
+  const float s = float(nb::sim::RUIDO_LSB * (r->spt == 1920 ? .5 : 1));
+  const size_t tope = r->ruido.size();
+  size_t a = r->azar() % tope, b = r->azar() % tope;
+  auto entero16 = [](float v) { return int16_t(std::lrint(std::clamp(v, -32768.f, 32767.f))); };
+  for (int i = 0; i < n; i++) {
+    p[2 * i] = entero16(r->antena[size_t(i)].real() + s * r->ruido[a]);
+    p[2 * i + 1] = entero16(r->antena[size_t(i)].imag() + s * r->ruido[b]);
+    if (++a == tope) a = 0;
+    if (++b == tope) b = 0;
+  }
 }
 
 // Con AddressSanitizer y detect_leaks=1 deja el informe de fugas; _exit no lo haría. Sin ASan el símbolo no existe.
@@ -101,6 +130,7 @@ int leer(openair0_device *d, openair0_timestamp *pts, void **buff, int n, int cc
   for (int a = 0; a < cc; a++) {
     int16_t *p = static_cast<int16_t *>(buff[a]);
     if (!p) continue;
+    if (r->con_canal && a == 0) { recibir_con_canal(r, p, n); continue; }
     for (int i = 0; i < 2 * n; i++) {
       r->rng = r->rng * 1664525u + 1013904223u;
       p[i] = int16_t((r->rng >> 28) & 3) - 1;
@@ -144,6 +174,20 @@ extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
   o.g_css = int(entero("NB_UE_G_CSS", 16));
   o.preambulo = int(entero("NB_UE_PREAMBULO", 3));
   o.desde = entero("NB_UE_DESDE", 2000);
+  for (const char *v : {"NB_UE_SNR_UL", "NB_UE_SNR_DL", "NB_UE_CFO", "NB_UE_DOPPLER"})
+    if (const char *x = getenv(v); x && *x) r->con_canal = true;
+  o.canal.activo = r->con_canal;
+  o.canal.snr_ul = decimal("NB_UE_SNR_UL", o.canal.snr_ul);
+  o.canal.snr_dl = decimal("NB_UE_SNR_DL", o.canal.snr_dl);
+  o.canal.cfo = decimal("NB_UE_CFO", o.canal.cfo);
+  o.canal.doppler = decimal("NB_UE_DOPPLER", o.canal.doppler);
+  o.canal.semilla = uint64_t(entero("NB_UE_SEMILLA_CANAL", 1)) * 1000;
+  if (r->con_canal) {
+    r->azar.seed(o.canal.semilla + 999);
+    std::normal_distribution<float> normal;
+    r->ruido.resize(1 << 20);
+    for (auto &v : r->ruido) v = normal(r->azar);
+  }
   r->spt = n_rb == 6 ? 1920 : 7680;
   r->plazo = entero("NB_UE_PLAZO", 40000);
   r->ritmo_ns = entero("NB_UE_RITMO_US", 1000) * 1000;
@@ -157,10 +201,14 @@ extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
       o.desde += entero("NB_UE_SEPARA", 320);
       o.preambulo = (o.preambulo + 5) % 12;
       o.semilla += 0x01000193;
+      o.canal.semilla++;
       o.largo_nas = std::max(largo, 20) + i;
     }
     fprintf(log, "UE simulado: %d PRB, %.2f MS/s, fallo '%s', retardo %d, amplitud %.0f\n", n_rb, cfg[0].sample_rate / 1e6,
             o.fallo.c_str(), o.retardo, o.amplitud);
+    if (r->con_canal)
+      fprintf(log, "canal: SNR de subida %.1f dB, de bajada %.1f dB, CFO %.0f Hz, Doppler %.1f Hz, semilla %llu\n", o.canal.snr_ul,
+              o.canal.snr_dl, o.canal.cfo, o.canal.doppler, static_cast<unsigned long long>(o.canal.semilla));
     r->modems.push_back({std::make_unique<nb::sim::ue>(o, log), log});
   }
   fprintf(stderr, "[UE] radio con UE simulado: %.2f MS/s\n", cfg[0].sample_rate / 1e6);

@@ -69,7 +69,7 @@ La sección se valida igual que el resto. Al arrancar, el eNB escribe una línea
 | `ul_turbo2` | booleano | `true` | Segundo decodificador turbo para bloques cortos | `OAI_NB_TURBO2` |
 | `uss_g8` | booleano | `true` | Espacio de búsqueda USS con G = 8 | `OAI_NB_USS_G8` |
 | `cp_ciot` | booleano | `true` | Datos por NAS (CP-CIoT), sin DRB. Es lo único que hay: con `false` el eNB no arranca ([RRC](rrc.md)) | `OAI_NB_CP_CIOT` |
-| `msg3_mcs` | entero 0–7 | `2` | MCS del Msg3 | `OAI_NB_MSG3_MCS` |
+| `msg3_mcs` | entero 0–7 | `2` | MCS del Msg3. Con `0` dura 32 ms en vez de 8 y, en simulación, conecta con unos 4 dB menos de señal ([medidas](ue-simulado.md#medidas-23-12-2026)). Sin probar con un módem real | `OAI_NB_MSG3_MCS` |
 | `depuracion.volcado_ul` | texto | sin volcado | Archivo donde grabar IQ de subida alrededor del Msg3 | `OAI_NB_UL_DUMP` |
 | `depuracion.volcado_ul_max` | entero | `4000` | Máximo de subtramas grabadas | `OAI_NB_UL_DUMP_MAX` |
 | `pruebas.msg1_falso` | entero | apagado | Inyecta un Msg1 en esa subtrama (solo pruebas sin radio) | `OAI_NB_FAKE_MSG1` |
