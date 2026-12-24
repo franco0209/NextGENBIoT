@@ -60,11 +60,12 @@ class transmisor {
     npdcch_.desde_k0 = desde_k0;
     npdcch_.nueva = true;
     npdcch_.rnti = rnti;
-    npdcch_.pdu = pdu;
     npdcch_.bits = bits;
     npdcch_.rep = uint32_t(rep);
     npdcch_.contador = uint32_t(rep);
-    npdcch_.activo = rep > 0 && pdu;
+    npdcch_.activo = rep > 0 && pdu && bits > 0 && size_t(bits) <= 8 * npdcch_.pdu.size();
+    // Una copia: puede tardar en salir, y quien la manda no tiene por qué conservarla
+    if (npdcch_.activo) std::copy_n(pdu, size_t(bits + 7) / 8, npdcch_.pdu.begin());
   }
   void npdsch(int canal, uint16_t rnti, const uint8_t *pdu, int tbs, int nsf, int rep) {
     auto &x = npdsch_[size_t(canal)];
@@ -138,7 +139,7 @@ class transmisor {
   };
   struct canal_npdcch {
     uint16_t rnti = 0;
-    const uint8_t *pdu = nullptr;
+    std::array<uint8_t, 6> pdu{};
     int bits = 0;
     uint32_t rep = 0, contador = 0;
     int desde_k0 = 0;
@@ -206,7 +207,7 @@ class transmisor {
     auto &x = npdcch_;
     if (!x.activo) return;
     if (x.contador == x.rep)
-      bajada::codificar_dci({x.pdu, size_t((x.bits + 7) / 8)}, x.bits, x.rnti, {x.e.data(), size_t(G_)});
+      bajada::codificar_dci({x.pdu.data(), size_t((x.bits + 7) / 8)}, x.bits, x.rnti, {x.e.data(), size_t(G_)});
     const uint32_t en_grupo = (orden_ - x.k0) % 4;
     if (en_grupo == 0 || x.contador == x.rep)
       bajada::aleatorizar(x.e.data(), x.s.data(), G_, senales_.cinit_npdcch(sf_libre_[(orden_ - en_grupo) % 4]));

@@ -22,7 +22,6 @@ typedef struct {
   int tx_lead4;        /* adelanto de TX de 4 subtramas (FDD, un hilo; ver nb_tx_lead()) */
   /* Capa física, enlace ascendente */
   int ul_receptor;     /* receptor NPUSCH: 0 = heredado, 1 = nuevo (nb/phy/ul), 2 = ambos */
-  int ul_1807;         /* redemodular el Msg3 a +1807,5 kHz (25 PRB, FFT 512) */
   double ul_cfo;       /* corrección de frecuencia de subida, Hz */
   int ul_en_nprach;    /* datos de subida por un tono fuera del NPRACH, tambien mientras dura (docs/mac.md) */
   int ul_adaptativa;   /* duracion de las concesiones de subida segun la SNR medida (nb/mac/subida.hpp) */

@@ -13,15 +13,8 @@ sed -e 's/@BAND@/8/' -e 's/@UL_OFFSET@/-45000000/' -e 's/@TX_GAIN@/0/' -e 's/@MC
     -e 's/@MME_IP@/127.0.0.2/' -e 's#@ENB_IP@#127.0.0.1#g' config/enb.fix21.conf.tmpl > "$SALIDA/enb.conf"
 docker run --rm --network none -v "$PWD/nb:/nb:ro" --entrypoint bash "$IMG" -ec '
   cd /opt/oai/cmake_targets/lte_build_oai/build
-  # las mismas opciones con las que se compiló el receptor heredado
-  OPC=$(python3 -c "
-import json, shlex
-for e in json.load(open(\"compile_commands.json\")):
-    if e[\"file\"].endswith(\"ulsch_demodulation_NB_IoT.c\"):
-        a = shlex.split(e[\"command\"]); print(\" \".join(shlex.quote(x) for x in a if x.startswith((\"-D\", \"-I\", \"-m\", \"-f\", \"-std\")))); break")
-  eval "gcc $OPC -O2 -w -c /nb/sim/heredado.c -o /tmp/heredado.o"
   NUEVO=""; [ -f /nb/phy/ul/npusch.hpp ] && NUEVO=-DNB_RECEPTOR_NUEVO
-  g++ -std=c++20 -O3 -march=haswell -ffast-math -Wall -Wextra -fPIC -shared -Wl,-Bsymbolic $NUEVO -I/opt/oai/targets/ARCH/COMMON /nb/sim/banco_subida.cpp /tmp/heredado.o -o /tmp/banco.so
+  g++ -std=c++20 -O3 -march=haswell -ffast-math -Wall -Wextra -fPIC -shared -Wl,-Bsymbolic $NUEVO -I/opt/oai/targets/ARCH/COMMON /nb/sim/banco_subida.cpp -o /tmp/banco.so
   cat /tmp/banco.so' > "$SALIDA/liboai_device.so"
 grep -vE '^\s*(#|$)' "$ESC" > "$SALIDA/todos.txt"
 pids=()

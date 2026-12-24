@@ -30,10 +30,16 @@ int heredado_listo(void);
 void heredado_empezar(int, int, int, int, int, int, int, int, int);
 void heredado_subtrama(const int16_t *, int, int);
 int heredado_resultado(int, uint8_t *, int);
-extern const int UL_TBS_Table[14][8];
 }
 
 namespace {
+
+// TS 36.213, tabla 16.5.1.2-2
+constexpr int UL_TBS_Table[11][8] = {
+    {16, 32, 56, 88, 120, 152, 208, 256},      {24, 56, 88, 144, 176, 208, 256, 344},     {32, 72, 144, 176, 208, 256, 328, 424},
+    {40, 104, 176, 208, 256, 328, 440, 568},   {56, 120, 208, 256, 328, 408, 552, 680},   {72, 144, 224, 328, 424, 504, 680, 872},
+    {88, 176, 256, 392, 504, 600, 808, 1000},  {104, 224, 328, 472, 584, 712, 1000, 1224}, {120, 256, 392, 536, 680, 808, 1096, 1384},
+    {136, 296, 456, 616, 776, 936, 1256, 1544}, {144, 328, 504, 680, 872, 1000, 1384, 1736}};
 
 struct heredado : nb::receptor_npusch {
   nb::concesion c;

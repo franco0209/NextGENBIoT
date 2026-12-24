@@ -30,7 +30,7 @@ args = parser.parse_args()
 
 # La bajada de OAI salió del árbol después de grabar las huellas (bajada_oai.c solo compila con ella, hasta e43af8e)
 fuente_tx = enb / "openair1/SCHED/phy_procedures_lte_eNb_NB_IoT.c"
-texto_tx = fuente_tx.read_text(encoding="latin1")
+texto_tx = fuente_tx.read_text(encoding="latin1") if fuente_tx.exists() else ""
 con_oai = (not args.sin_oai and Path("CMakeFiles/lte-softmodem.dir/link.txt").exists()
            and "static void nbiot_inband_rotation" in texto_tx)
 if args.grabar and not con_oai:

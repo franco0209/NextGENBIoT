@@ -17,12 +17,25 @@ typedef struct {
 static struct { double ul_cfo; } ajustes;
 #define nb_ajustes() (&ajustes)
 
-#define printf(...) ((void)0)
-#include "nprach_actual.inc"
-#undef printf
+#include "../../../nb/radio/nprach.h"
+static int nbiot_nprach_period_ms, nbiot_nprach_start_ms, nbiot_nprach_num_sc, nbiot_nprach_sc_offset, nbiot_nprach_sfn;
+/* con la llamada de la versión de campo */
+static uint32_t process_nprach_NB_IoT(PHY_VARS_eNB *eNB, int trama, int sf, uint16_t *rnti, uint16_t *p, uint16_t *avance)
+{
+  const nb_nprach_t c = {nbiot_nprach_period_ms, nbiot_nprach_start_ms, nbiot_nprach_sc_offset, nbiot_nprach_num_sc};
+  int lista[NPRACH_MAX], comienzo;
+  double razon[NPRACH_MAX];
+  const int n = nb_nprach_detectar(&c, (const int16_t *)eNB->common_vars.rxdata[0][0], eNB->frame_parms.samples_per_tti,
+                                   trama * 10 + sf, &comienzo, lista, razon);
+  for (int i = 0; i < n; i++) {
+    p[i] = lista[i];
+    rnti[i] = 1 + comienzo / 10 / 4;
+    avance[i] = 0;
+  }
+  return n;
+}
 #include "nprach_8bb4c94.c"
 #include "redemod_actual.inc"
-#include "escala_actual.inc"
 /* la referencia guarda la CFO en una variable estática la primera vez: se compara con CFO 0 (campo) y, en un segundo
  * ejecutable, con otra (-DCFO=...) */
 #include "ul_redemod_8bb4c94.c"
@@ -204,25 +217,6 @@ static void probar_redemod(void)
   if (malos || !saturados) exit(1);
 }
 
-/* Escala digital del transmisor frente al bucle original («short << bits» en I y en Q), con los desplazamientos 0..15 */
-static void probar_escala(void)
-{
-  static int32_t a[7680], b[7680];
-  int bits, i, n, casos = 0, malos = 0;
-  for (bits = 0; bits < 16; bits++)
-    for (n = 7680 - 9; n <= 7680; n++, casos++) {
-      for (i = 0; i < 7680; i++) a[i] = b[i] = (int32_t)azar();
-      for (i = 0; i < n; i++) {
-        ((short *)&a[i])[0] = ((short *)&a[i])[0] << bits;
-        ((short *)&a[i])[1] = ((short *)&a[i])[1] << bits;
-      }
-      nb_escalar_iq(b, n, bits);
-      if (memcmp(a, b, sizeof a)) malos++;
-    }
-  printf("Escala IQ del transmisor: %d casos, %d distintos\n", casos, malos);
-  if (malos) exit(1);
-}
-
 #ifndef SOLO_REDEMOD
 #include "../../openair1/PHY/LTE_TRANSPORT/sc_rotation_NB_IoT.h"
 
@@ -249,7 +243,6 @@ int main(void)
   probar_nprach();
   probar_varios();
   probar_tasas();
-  probar_escala();
 #endif
   probar_redemod();
   return 0;

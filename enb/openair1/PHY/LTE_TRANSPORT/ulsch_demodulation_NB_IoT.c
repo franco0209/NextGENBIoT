@@ -1,4 +1,4 @@
-/* Modificado para nextGeNBIot (2026-12): E6a: redemodulacion del Msg3 con AVX2; E6b: receptor NPUSCH nuevo. */
+/* Modificado para nextGeNBIot (2026-12): solo queda el receptor; lo llama heredado_nb.c. */
 #include "nb_ajustes.h" /* nextGeNBIot E4a: ajustes NB-IoT leidos una vez */
 #include <stdlib.h>
 #include <stdio.h>
@@ -44,7 +44,7 @@
 //#include "PHY/sse_intrin.h"
 #include "PHY/LTE_ESTIMATION/defs_NB_IoT.h"
 
-#include "openair1/SCHED/defs_NB_IoT.h"
+#include "PHY/heredado_nb.h"
 //#include "openair1/PHY/LTE_TRANSPORT/sc_rotation_NB_IoT.h"
 
 #include "T.h"
@@ -460,7 +460,7 @@ void descrambling_NPUSCH_data_NB_IoT(LTE_DL_FRAME_PARMS  *fp,
 
                       if (j%32==0) 
                       {
-                          s = lte_gold_generic(&x1, &x2, reset);
+                          s = lte_gold_generic_NB_IoT(&x1, &x2, reset);
                           //      printf("lte_gold[%d]=%x\n",i,s);
                           reset = 0;
                       }
@@ -483,7 +483,7 @@ void descrambling_NPUSCH_data_NB_IoT(LTE_DL_FRAME_PARMS  *fp,
 
                         if (j%32==0) 
                         {
-                            s = lte_gold_generic(&x1, &x2, reset);
+                            s = lte_gold_generic_NB_IoT(&x1, &x2, reset);
                             //      printf("lte_gold[%d]=%x\n",i,s);
                             reset = 0;
                         }
@@ -513,7 +513,7 @@ void descrambling_NPUSCH_ack_NB_IoT(LTE_DL_FRAME_PARMS  *fp,
         uint8_t         reset = 1;
 
         x2     =  (rnti_tmp<<14) + (rx_subframe<<9) + ((rx_frame%2)<<13) + fp->Nid_cell;  
-        s = lte_gold_generic(&x1, &x2, reset);
+        s = lte_gold_generic_NB_IoT(&x1, &x2, reset);
 
         reset = 0;
 
@@ -759,8 +759,7 @@ void  turbo_decoding_NB_IoT(PHY_VARS_eNB           *eNB,
                              offset += (Kr_bytes- ((ulsch_harq->C>1)?3:0));
                   }
                   
-                  fill_crc_indication_NB_IoT(eNB,0,rx_frame,rx_subframe,1); // indicate ACK to MAC
-                  fill_rx_indication_NB_IoT(eNB,proc,npusch_format,1);
+                  heredado_veredicto(npusch_format,1);
                   printf(" NPUSCH OK\n");
               } else { 
 
@@ -791,8 +790,7 @@ void  turbo_decoding_NB_IoT(PHY_VARS_eNB           *eNB,
                   printf("\n");
 
 
-                    fill_crc_indication_NB_IoT(eNB,0,rx_frame,rx_subframe,0);   // indicate NAK to MAC 
-                    fill_rx_indication_NB_IoT(eNB,proc,npusch_format,0);
+                    heredado_veredicto(npusch_format,0);
                     printf(" NPUSCH NOT OK\n");
 
               }
@@ -931,14 +929,12 @@ void decode_NPUSCH_msg_NB_IoT(PHY_VARS_eNB        *eNB,
             //printf("\n\n\n");
             if (counter_ack>11)   //hard decision (Narrowcast-NB: ACK con mas de 11 de 16)
             {      
-                  //fill_crc_indication_NB_IoT(eNB,0,rx_frame,rx_subframe,1);                               // indicate ACK to MAC
-                  fill_rx_indication_NB_IoT(eNB,proc,npusch_format,1);
+                  heredado_veredicto(npusch_format,1);
                   LOG_D(PHY,"  decoded ACK of DL Data (include MSG4)  \n");
 
             } else {     //hard decision (Narrowcast-NB: NACK)
 
-                  //fill_crc_indication_NB_IoT(eNB,0,rx_frame,rx_subframe,0);                              // indicate NAK to MAC
-                  fill_rx_indication_NB_IoT(eNB,proc,npusch_format,0);
+                  heredado_veredicto(npusch_format,0);
                   LOG_D(PHY,"  decoded ACK of DL Data (include MSG4)  \n"); 
             }
             //printf("\n\n\n");  // end decision for ACK/NACK
@@ -1038,70 +1034,6 @@ static void nb_ul_redemod(const int16_t *rx, int16_t *rxF, int frame, int subfra
 }
 /* NB_UL_REDEMOD_END */
 
-#include "nb_ul.h"
-#include "nb_mac.h"
-/* nextGeNBIot E6b: receptor NPUSCH nuevo (nb/phy/ul, docs/subida.md). Entrega al MAC lo mismo que el heredado. */
-static struct { int activo, fin, ndi, tbs, veces, ok_nuevo, ok_heredado; nb_ul_resultado_t r; } nb_rx = { .ndi = -1 };
-
-/* 1 si el receptor nuevo puede con esta concesion: un tono, 15 kHz, 7,68 o 1,92 MS/s y portadora a +1807,5 o +457,5 kHz */
-static int nb_ul_vale(const LTE_DL_FRAME_PARMS *fp, const NB_IoT_eNB_NULSCH_t *u)
-{
-  const NB_IoT_UL_eNB_HARQ_t *h = u->harq_process;
-  return nb_ajustes()->ul_receptor && nb_ajustes()->ul_1807 && (fp->samples_per_tti == 7680 || fp->samples_per_tti == 1920) && h->subcarrier_spacing == 1
-         && (u->npusch_format == 1 || h->subcarrier_indication < 12);
-}
-
-/* Una subtrama. Devuelve 1 cuando hay veredicto, en nb_rx.r */
-static int nb_ul_recibir(PHY_VARS_eNB *eNB, NB_IoT_eNB_NULSCH_t *u, int frame, int subframe)
-{
-  NB_IoT_UL_eNB_HARQ_t *h = u->harq_process;
-  if (u->flag_vars == 1) {                       /* empieza una transmision */
-    nb_ul_concesion_t c;
-    memset(&c, 0, sizeof c);
-    c.formato = u->npusch_format == 0 ? 1 : 2;
-    c.rep = get_UL_N_rep_NB_IoT(h->repetition_number);
-    c.rv = h->rvidx ? 2 : 0;
-    c.rnti = u->rnti;
-    c.pci = eNB->frame_parms.Nid_cell;
-    if (c.formato == 1) {
-      c.tono = h->subcarrier_indication;
-      c.n_ru = get_UL_N_ru_NB_IoT(h->mcs, h->resource_assignment, u->Msg3_flag);
-      /* 36.213 16.5.1.2: con un tono, MCS 0 y 1 son BPSK (en el Msg3, solo el 0). get_Qm_UL_NB_IoT mira las RU en vez de los tonos */
-      c.qm = u->Msg3_flag ? (h->mcs == 0 ? 1 : 2) : (h->mcs < 2 ? 1 : 2);
-      c.tbs = h->TBS * 8;
-      c.retransmision = !u->Msg3_flag && h->new_data_indication == nb_rx.ndi && c.tbs == nb_rx.tbs;
-      nb_rx.ndi = u->Msg3_flag ? 0 : h->new_data_indication;   /* tras un Msg3 el MAC cuenta desde NDI 0 */
-      nb_rx.tbs = c.tbs;
-      nb_rx.veces = c.retransmision ? nb_rx.veces + 1 : 1;
-    } else {
-      c.tono = get_UL_sc_ACK_NB_IoT(1, h->subcarrier_indication);
-      c.n_ru = 1;
-      c.qm = 1;
-      nb_rx.veces = 1;
-    }
-    nb_ul_muestreo((int)eNB->frame_parms.samples_per_tti);
-    nb_ul_empezar(&c);
-    nb_rx.activo = 1;
-  }
-  if (!nb_rx.activo) return 0;
-  if (!nb_ul_subtrama((const int16_t *)&eNB->common_vars.rxdata[0][0][subframe * (int)eNB->frame_parms.samples_per_tti], frame, subframe, &nb_rx.r)) return 0;
-  nb_rx.activo = 0;
-  return 1;
-}
-
-static void nb_ul_entregar(PHY_VARS_eNB *eNB, eNB_rxtx_proc_t *proc, NB_IoT_eNB_NULSCH_t *u, int frame, int subframe)
-{
-  NB_IoT_UL_eNB_HARQ_t *h = u->harq_process;
-  const nb_ul_resultado_t *r = &nb_rx.r;
-  if (u->npusch_format == 0) {
-    if (r->recibido) memcpy(h->b, r->bloque, h->TBS);
-    fill_crc_indication_NB_IoT(eNB, 0, frame, subframe, r->recibido);
-    fill_rx_indication_NB_IoT(eNB, proc, 0, r->recibido);
-    printf(r->recibido ? " NPUSCH OK\n" : " NPUSCH NOT OK\n");   /* los busca el analisis de sesiones de Narrowcast-NB */
-  } else
-    fill_rx_indication_NB_IoT(eNB, proc, 1, r->recibido && r->ack);   /* sin energia suficiente: NACK, y el MAC repite */
-}
-
 uint8_t rx_ulsch_Gen_NB_IoT(PHY_VARS_eNB            *eNB,
                             eNB_rxtx_proc_t         *proc,
                             uint8_t                 eNB_id,                    // this is the effective sector id
@@ -1118,80 +1050,14 @@ uint8_t rx_ulsch_Gen_NB_IoT(PHY_VARS_eNB            *eNB,
       // NB_IoT_eNB_NULSCH_t    **ulsch_NB_IoT   =  &eNB->ulsch_NB_IoT[0];//[0][0]; 
       NB_IoT_eNB_NULSCH_t     *ulsch_NB_IoT     = eNB->ulsch_NB_IoT[0];
       NB_IoT_UL_eNB_HARQ_t    *ulsch_harq       = ulsch_NB_IoT->harq_process;
-      const int nb_nuevo = ulsch_NB_IoT->Msg3_active == 1 && nb_ul_vale(fp, ulsch_NB_IoT);
-      const int nb_solo = nb_nuevo && nb_ajustes()->ul_receptor == 1;
-      if (ulsch_NB_IoT->Msg3_active == 1 && !nb_solo && fp->N_RB_UL == 25 && fp->ofdm_symbol_size == 512 && nb_ajustes()->ul_1807)
-        nb_ul_redemod((const int16_t *)eNB->common_vars.rxdata[0][0], (int16_t *)eNB->common_vars.rxdataF[0][0],
-                      rx_frame, rx_subframe, 6*(2*UL_RB_ID_NB_IoT - fp->N_RB_UL));
-      if (nb_ajustes()->ul_dump) { /* Narrowcast-NB: IQ UL cruda: 4 subframes antes, ventana Msg3 y 12 despues */
-        static FILE *fd = NULL; static int prev = 0, post = 0, total = 0; int k, first = 0;
-        const int act = (ulsch_NB_IoT->Msg3_active == 1);
-        static int maxr = 0; if (!maxr) { maxr = nb_ajustes()->ul_dump_max; }
-        if (!fd) fd = fopen(nb_ajustes()->ul_dump, "wb");
-        if (act && !prev && post == 0) first = -4;
-        if (act) post = 12;
-        if (fd && (act || post > 0) && total < maxr) {
-          for (k = first; k <= 0; k++) {
-            const int a = rx_frame*10 + rx_subframe + k;
-            int32_t h[4] = {0x4e42554c, (a + 10240) % 10240, act && k == 0, (int32_t)ulsch_NB_IoT->rnti};
-            fwrite(h, sizeof(h), 1, fd);
-            fwrite(&eNB->common_vars.rxdata[0][0][((rx_subframe + k + 10) % 10) * fp->samples_per_tti], 4, fp->samples_per_tti, fd);
-            total++;
-          }
-          if (!act) { post--; if (post == 0) fflush(fd); }
-        }
-        prev = act;
-      }
-      { /* Narrowcast-NB: sonda de energia UL (RB NB-IoT, 12 bins x 14 simbolos) en cada subframe */
-        static double base=0; static int nb=0; long long en[12]; long long tot=0; int tn, sy;
-        int bs=6*(2*UL_RB_ID_NB_IoT - fp->N_RB_UL);
-        for (tn=0; tn<12; tn++) en[tn]=0;
-        for (sy=0; sy<14; sy++) for (tn=0; tn<12; tn++) {
-          int16_t *v=(int16_t*)&eNB->common_vars.rxdataF[0][0][bs+sy*fp->ofdm_symbol_size+tn];
-          en[tn]+=((long long)v[0]*v[0]+(long long)v[1]*v[1])>>4;
-        }
-        for (tn=0; tn<12; tn++) tot+=en[tn];
-        if (nb<200) { base+=(double)tot; nb++; if (nb==200) base/=200.0; }
-        else if ((ulsch_NB_IoT->Msg3_active==1) || ((double)tot>3.0*base)) {
-          LOG_I(PHY,"NPUSCH-P fr %d sf %d msg3 %d tot %lld ratio %.1f tonos: %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld\n",
-                rx_frame, rx_subframe, (int)ulsch_NB_IoT->Msg3_active, tot, (double)tot/base,
-                en[0],en[1],en[2],en[3],en[4],en[5],en[6],en[7],en[8],en[9],en[10],en[11]);
-        }
-      }
 
-extern int nbiot_nprach_period_ms, nbiot_nprach_start_ms; /* Narrowcast-NB */
-const int nb_ph = (rx_frame*10 + rx_subframe) % nbiot_nprach_period_ms;
-const int nb_s0 = nbiot_nprach_start_ms;
-/* nextGeNBIot: con ul_en_nprach se sigue escuchando si lo que llega va por un tono que el NPRACH no ocupa */
-extern int nb_tono_en_nprach(int tono);
-const int nb_sigue = nb_ajustes()->ul_en_nprach && ulsch_NB_IoT->Msg3_active == 1 && ulsch_NB_IoT->npusch_format == 0
-                     && ulsch_harq->subcarrier_indication < 12 && !nb_tono_en_nprach(ulsch_harq->subcarrier_indication);
-if( (nb_ph >= nb_s0) && (nb_ph < nb_s0 + 12) && !nb_sigue )
-{ 
-     return 0;
-
- } else {
+  /* Con todas las concesiones a +1807,5 kHz, la demodulacion general de OAI ya no hace falta */
+  if (ulsch_NB_IoT->Msg3_active == 1)
+    nb_ul_redemod((const int16_t *)eNB->common_vars.rxdata[0][0], (int16_t *)eNB->common_vars.rxdataF[0][0],
+                  rx_frame, rx_subframe, 6*(2*UL_RB_ID_NB_IoT - fp->N_RB_UL));
 
   if (ulsch_NB_IoT->Msg3_active  == 1)    
   {    
-      nb_rx.fin = nb_nuevo ? nb_ul_recibir(eNB, ulsch_NB_IoT, rx_frame, rx_subframe) : 0;
-      if (nb_rx.fin && ulsch_NB_IoT->npusch_format == 0) nb_mac_subida_medida(ulsch_NB_IoT->rnti, nb_rx.r.snr_db, nb_rx.r.recibido);
-      if (nb_rx.fin) {
-        LOG_I(PHY, "[NPUSCH] formato %d %s: SNR %.1f dB, CFO %.0f Hz, TBS %d bits, envio %d\n", ulsch_NB_IoT->npusch_format + 1,
-              ulsch_NB_IoT->npusch_format ? (nb_rx.r.recibido ? (nb_rx.r.ack ? "ACK" : "NACK") : "sin senal")
-                                          : (nb_rx.r.recibido ? "recibido" : "perdido"),
-              nb_rx.r.snr_db, nb_rx.r.cfo_hz, ulsch_NB_IoT->npusch_format ? 0 : ulsch_harq->TBS * 8, nb_rx.veces);
-      }
-      if (nb_solo) {
-        ulsch_NB_IoT->flag_vars = 0;
-        if (nb_rx.fin) {
-          nb_ul_entregar(eNB, proc, ulsch_NB_IoT, rx_frame, rx_subframe);
-          ulsch_NB_IoT->Msg3_active = 0;
-          ulsch_NB_IoT->Msg3_flag = 0;
-        }
-        return 1;
-      }
-      
       uint8_t      npusch_format         = ulsch_NB_IoT->npusch_format;           /// 0 or 1 -> format 1 or format 2         
       uint8_t      subcarrier_spacing    = ulsch_harq->subcarrier_spacing;        // can be set as fix value //values are OK // 0 (3.75 KHz) or 1 (15 KHz)
       uint16_t     I_sc                  = ulsch_harq->subcarrier_indication;     // Isc =0->18 , or 0->47 // format 2, 0->3 or 0->7
@@ -1289,18 +1155,6 @@ if( (nb_ph >= nb_s0) && (nb_ph < nb_s0 + 12) && !nb_sigue )
           
       } // NPUSH decode end
 
-      if (nb_rx.fin && npusch_format == 0) {     /* ul_receptor = "ambos": vale el que lo consiga, y se lleva la cuenta */
-        const int viejo = ulsch_NB_IoT->counter_sf == 1 && eNB->UL_INFO.RX_NPUSCH.number_of_pdus == 1;
-        nb_rx.ok_heredado += viejo;
-        nb_rx.ok_nuevo += nb_rx.r.recibido;
-        LOG_N(PHY, "[NPUSCH] comparacion: nuevo %s, heredado %s; recibidos hasta ahora: nuevo %d, heredado %d\n",
-              nb_rx.r.recibido ? "si" : "no", viejo ? "si" : "no", nb_rx.ok_nuevo, nb_rx.ok_heredado);
-        if (nb_rx.r.recibido && !viejo) {
-          nb_ul_entregar(eNB, proc, ulsch_NB_IoT, rx_frame, rx_subframe);
-          ulsch_NB_IoT->Msg3_active = 0;
-          ulsch_NB_IoT->Msg3_flag = 0;
-        }
-      }
       /// update conter sf after every call
       ulsch_NB_IoT->counter_sf--;
 
@@ -1309,10 +1163,7 @@ if( (nb_ph >= nb_s0) && (nb_ph < nb_s0 + 12) && !nb_sigue )
           ulsch_NB_IoT->counter_sf          = N_SF_per_word;
       }
       return 1;
-      /////////////////////////////////////////END/////////////////////////////////////////////////////////////////////////////////////
   } else {
-    return 0;     // create void function for NPUSCH ?
+    return 0;
   }
-}      
-        
 }

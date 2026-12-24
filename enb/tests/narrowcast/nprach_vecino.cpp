@@ -10,9 +10,7 @@
 #include <span>
 #include <vector>
 #include "../../../nb/sim/ue_npusch.hpp"
-extern "C" {
-#include "nprach_actual.inc"
-}
+#include "../../../nb/radio/nprach.h"
 using namespace nb::sim;
 
 static constexpr int PRUEBAS = 150, SF = 7680;

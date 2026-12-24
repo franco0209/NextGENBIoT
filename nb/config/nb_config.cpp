@@ -161,7 +161,9 @@ void ajustes(const Grupo &g, nb_ajustes_t &a) {
   a.tx_shift = (int)g.entero("tx_escala", a.tx_shift, 0, 5);
   g.logico("tx_adelanto_4", a.tx_lead4);
   a.ul_receptor = g.nombres("ul_receptor", {"heredado", "nuevo", "ambos"}, a.ul_receptor);
-  g.logico("ul_msg3_1807", a.ul_1807);
+  int centrada = 1;
+  g.logico("ul_msg3_1807", centrada);
+  if (!centrada) mal("ul_msg3_1807 = false ya no existe: era la demodulación de LTE de OAI");
   if (config_setting_t *m = g.ver("ul_cfo_hz")) {
     const int t = config_setting_type(m);
     if (t == CONFIG_TYPE_FLOAT) a.ul_cfo = config_setting_get_float(m);
@@ -410,7 +412,6 @@ void leer(const Grupo &raiz, nb_config_t &c, nb_ajustes_t &a) {
   if (c.N_RB_DL == 6) {
     if (a.opmode != 3) mal("1,92 MS/s (N_RB_DL = 6) requiere modo_operacion = \"standalone\"");
     if (a.ul_receptor != 1) mal("1,92 MS/s (N_RB_DL = 6) requiere ul_receptor = \"nuevo\"");
-    if (!a.ul_1807) mal("1,92 MS/s (N_RB_DL = 6) requiere ul_msg3_1807 = true");
     if (a.tx_shift < 1) mal("1,92 MS/s (N_RB_DL = 6) requiere tx_escala de 1 o más");
   }
 }

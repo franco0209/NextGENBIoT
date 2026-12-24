@@ -83,7 +83,7 @@ de modo que afecta al envío 14 y luego cada 320 envíos (numeración desde 1).
 
 En las dos pruebas de 55 s, la mediana de instrucciones por intervalo
 con NPRACH pasó de 14 144 274 a 2 746 309 al sustituir solo
-`nprach_NB_IoT.c`. La mediana entre envíos bajó de 2613 a 1240 µs.
+`nprach_NB_IoT.c` (hoy `nb/radio/nprach.h`). La mediana entre envíos bajó de 2613 a 1240 µs.
 Las 143 ventanas medidas con el detector optimizado llegaron a tiempo
 y coincidieron los 40 768 bloques comunes de la comparación desde la
 muestra 38 400 000. Las cuatro ráfagas restantes incluyen una espera de

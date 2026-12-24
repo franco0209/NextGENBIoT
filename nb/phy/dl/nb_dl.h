@@ -32,8 +32,9 @@ typedef struct {
 int nb_dl_configurar(const nb_dl_celda_t *c);
 int nb_dl_configurada(void);
 
-/* ---- Máquina de estados (transmisor.hpp): las órdenes del MAC y una llamada por subtrama. Los punteros tienen que
- * seguir valiendo mientras dure la transmisión: se leen al codificar, como en OAI. Un solo hilo. */
+/* ---- Máquina de estados (transmisor.hpp): las órdenes del MAC y una llamada por subtrama. Los punteros de los
+ * bloques tienen que seguir valiendo mientras dure la transmisión: se leen al codificar, como en OAI. La DCI se copia.
+ * Un solo hilo. */
 enum { NB_DL_RAR = 0, NB_DL_DATOS = 1 };   /* los dos NPDSCH: RAR (Msg2) y datos del UE (Msg4 incluido) */
 #define NB_DL_HECHO_RAR 1
 

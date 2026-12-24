@@ -6,7 +6,7 @@
 # Uso, desde un directorio de compilación (el de referencia es cmake_targets/lte_build_oai/build):
 #   cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo <enb> && make lte-softmodem oai_usrpdevif
 # Requiere asn1c de Eurecom (224dc1f), castxml, python3 (o python), libconfig, libssl, nettle, libsctp, libxml2,
-# libforms (xforms) y UHD.
+# UHD.
 cmake_minimum_required(VERSION 3.5)
 project(nextgenbiot_enb C CXX)
 
@@ -82,7 +82,6 @@ set(NB_DEFINICIONES
   "TRACE_RLC_MUTEX"
   "USER_MODE"
   "X2AP_VERSION=R11"
-  "XFORMS"
   "STDC_HEADERS=1"
   "HAVE_SYS_TYPES_H=1"
   "HAVE_SYS_STAT_H=1"
@@ -226,7 +225,7 @@ add_custom_command(OUTPUT ${GEN}/messages_xml.h
 if(NOT CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 10)
   message(FATAL_ERROR "nextGeNBIot necesita g++ >= 10: la bajada (nb/phy/dl) y la subida nueva son C++20")
 endif()
-list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/rrc ${OAI}/../nb/mac ${OAI}/../nb/s1ap ${OAI}/../nb/config)
+list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/rrc ${OAI}/../nb/mac ${OAI}/../nb/s1ap ${OAI}/../nb/config ${OAI}/../nb/radio)
 # Subida: -ffast-math solo aquí y solo al compilar; al enlazar cambiaría el redondeo de todo el eNB.
 add_library(nb_phy STATIC ${OAI}/../nb/phy/ul/nb_ul.cpp)
 set_target_properties(nb_phy PROPERTIES COMPILE_FLAGS
@@ -249,7 +248,12 @@ set_target_properties(nb_s1ap PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fv
 add_library(nb_config STATIC ${OAI}/../nb/config/nb_config.cpp)
 target_include_directories(nb_config PRIVATE ${OAI}/common/utils)
 set_target_properties(nb_config PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
-set(NB_NUCLEO_LIBS nb_phy nb_dl nb_rrc nb_mac nb_s1ap nb_config stdc++)
+# Capa de radio. Sin contracción ni FMA: el detector NPRACH da lo mismo bit a bit que el que salió al aire
+add_library(nb_radio STATIC ${OAI}/../nb/radio/nb_radio.cpp)
+target_include_directories(nb_radio PRIVATE ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/mac)
+set_target_properties(nb_radio PROPERTIES COMPILE_FLAGS
+  "-std=c++20 -O2 -mavx2 -funroll-loops -ffp-contract=off -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
+set(NB_NUCLEO_LIBS nb_radio nb_phy nb_dl nb_rrc nb_mac nb_s1ap nb_config stdc++)
 
 # ---------------------------------------------------------------- bibliotecas
 function(nb_biblioteca nombre)
@@ -305,69 +309,21 @@ nb_biblioteca(HASHTABLE
 nb_biblioteca(UDP
   ${OAI}/openair3/UDP/udp_eNB_task.c
 )
-nb_biblioteca(SCHED_LIB
-  ${OAI}/openair1/SCHED/phy_procedures_lte_eNb.c
-  ${OAI}/openair1/SCHED/phy_procedures_lte_eNb_NB_IoT.c
-  ${OAI}/openair1/SCHED/phy_procedures_lte_ue.c
-  ${OAI}/openair1/SCHED/phy_procedures_lte_common.c
-  ${OAI}/openair1/SCHED/phy_procedures_lte_common_NB_IoT.c
-  ${OAI}/openair1/SCHED/IF_Module_L1_primitives_NB_IoT.c
-)
+# De la capa física de OAI quedan la transformada (lte_dfts.c) y el receptor NPUSCH heredado, hasta la prueba de campo
 nb_biblioteca(PHY
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_modulation.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_demodulation.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/dlsch_scrambling.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/dci_tools.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/dci_tools_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/uci_tools.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/lte_mcs.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/lte_mcs_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/lte_Isc_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/SIB_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/phich.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/pcfich.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/pucch.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/prach.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/nprach_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/pmch.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/pch.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/group_hopping.c
+  ${OAI}/openair1/PHY/heredado_nb.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/ulsch_demodulation_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/ulsch_decoding_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/print_stats.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/if4_tools.c
-  ${OAI}/openair1/PHY/LTE_TRANSPORT/if5_tools.c
-  ${OAI}/openair1/PHY/MODULATION/ofdm_mod.c
-  ${OAI}/openair1/PHY/MODULATION/slot_fep_ul.c
-  ${OAI}/openair1/PHY/MODULATION/ul_7_5_kHz.c
-  ${OAI}/openair1/PHY/MODULATION/beamforming.c
-  ${OAI}/openair1/PHY/LTE_ESTIMATION/lte_sync_time.c
+  ${OAI}/openair1/PHY/LTE_TRANSPORT/lte_mcs_NB_IoT.c
+  ${OAI}/openair1/PHY/LTE_TRANSPORT/lte_Isc_NB_IoT.c
   ${OAI}/openair1/PHY/LTE_ESTIMATION/lte_ul_channel_estimation_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_REFSIG/lte_gold.c
   ${OAI}/openair1/PHY/LTE_REFSIG/lte_gold_NB_IoT.c
-  ${OAI}/openair1/PHY/LTE_REFSIG/lte_gold_mbsfn.c
-  ${OAI}/openair1/PHY/LTE_REFSIG/lte_ul_ref.c
   ${OAI}/openair1/PHY/LTE_REFSIG/lte_ul_ref_NB_IoT.c
-  ${OAI}/openair1/PHY/CODING/lte_segmentation.c
   ${OAI}/openair1/PHY/CODING/lte_segmentation_NB_IoT.c
-  ${OAI}/openair1/PHY/CODING/ccoding_byte.c
-  ${OAI}/openair1/PHY/CODING/ccoding_byte_lte.c
-  ${OAI}/openair1/PHY/CODING/3gpplte_sse.c
   ${OAI}/openair1/PHY/CODING/crc_byte.c
-  ${OAI}/openair1/PHY/CODING/crc_byte_NB_IoT.c
-  ${OAI}/openair1/PHY/CODING/3gpplte_turbo_decoder_sse_8bit.c
   ${OAI}/openair1/PHY/CODING/3gpplte_turbo_decoder_sse_16bit.c
-  ${OAI}/openair1/PHY/CODING/3gpplte_turbo_decoder_avx2_16bit.c
   ${OAI}/openair1/PHY/CODING/lte_rate_matching.c
-  ${OAI}/openair1/PHY/CODING/viterbi.c
-  ${OAI}/openair1/PHY/CODING/viterbi_lte.c
-  ${OAI}/openair1/PHY/INIT/lte_init.c
-  ${OAI}/openair1/PHY/INIT/lte_init_NB_IoT.c
-  ${OAI}/openair1/PHY/INIT/lte_parms.c
   ${OAI}/openair1/PHY/TOOLS/lte_dfts.c
-  ${OAI}/openair1/PHY/TOOLS/cmult_vv.c
-  ${OAI}/openair1/PHY/TOOLS/cdot_prod.c
-  ${OAI}/openair1/PHY/TOOLS/dB_routines.c
   ${OAI}/openair1/PHY/TOOLS/time_meas.c
 )
 nb_biblioteca(LFDS
@@ -387,7 +343,6 @@ nb_biblioteca(LFDS
   ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_abstraction/lfds611_abstraction_malloc.c
 )
 nb_biblioteca(L2
-  ${OAI}/openair2/PHY_INTERFACE/IF_Module_NB_IoT.c
   ${OAI}/openair2/LAYER2/PDCP_v10.1.0/pdcp.c
   ${OAI}/openair2/LAYER2/PDCP_v10.1.0/pdcp_fifo.c
   ${OAI}/openair2/LAYER2/PDCP_v10.1.0/pdcp_sequence_manager.c
@@ -436,17 +391,11 @@ set_source_files_properties(${RRC_GENERADO} ${OAI}/openair2/RRC/LITE/MESSAGES/as
 
 # ---------------------------------------------------------------- lte-softmodem
 add_executable(lte-softmodem ${GEN}/messages_xml.h
-  ${OAI}/targets/RT/USER/rt_wrapper.c
-  ${OAI}/targets/RT/USER/lte-enb.c
+  ${OAI}/targets/RT/USER/radio_nb.c
   ${OAI}/targets/RT/USER/lte-softmodem.c
-  ${OAI}/openair1/SIMULATION/TOOLS/taus.c
-  ${OAI}/targets/SIMU/USER/init_lte.c
   ${OAI}/targets/COMMON/create_tasks.c
-  ${OAI}/targets/ARCH/COMMON/common_lib.c
   ${OAI}/common/utils/system.c
   ${OAI}/openair3/GTPV1-U/gtpv1u_eNB.c
-  ${OAI}/openair1/PHY/TOOLS/lte_phy_scope.c
-  ${OAI}/targets/RT/USER/stats.c
 )
 target_compile_definitions(lte-softmodem PRIVATE ${NB_DEFINICIONES})
 target_include_directories(lte-softmodem PRIVATE ${NB_CABECERAS})
@@ -455,8 +404,8 @@ set_target_properties(lte-softmodem PROPERTIES LINK_FLAGS "-Wl,-rpath -Wl,${CMAK
 # BUILD_RPATH existe desde CMake 3.8; en la cadena de 16.04 (3.5) se ignora y queda la ruta de compilación.
 set_target_properties(lte-softmodem PROPERTIES BUILD_RPATH "$ORIGIN")
 target_link_libraries(lte-softmodem
-  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB GTPV1U SECU_OSA UTIL HASHTABLE UDP SCHED_LIB PHY LFDS L2 ITTI ${NB_NUCLEO_LIBS} -Wl,--end-group
-  -lxml2 -lpthread -lm -lconfig -lrt -lcrypt -lcrypto -lssl -lcrypto -lnettle -lsctp -lforms -ldl -lssl -lnettle -lsctp -lforms -ldl -Wl,-rpath,/usr/lib64/atlas)
+  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB GTPV1U SECU_OSA UTIL HASHTABLE UDP PHY LFDS L2 ITTI ${NB_NUCLEO_LIBS} -Wl,--end-group
+  -lxml2 -lpthread -lm -lconfig -lrt -lcrypt -lcrypto -lssl -lcrypto -lnettle -lsctp -ldl -lssl -lnettle -lsctp -ldl -Wl,-rpath,/usr/lib64/atlas)
 
 # ---------------------------------------------------------------- controlador del USRP (dlopen liboai_device.so)
 add_library(oai_usrpdevif MODULE ${OAI}/targets/ARCH/USRP/USERSPACE/LIB/usrp_lib.cpp)
@@ -511,7 +460,6 @@ target_compile_definitions(oai_usrpdevif PRIVATE
   "TRACE_RLC_MUTEX"
   "USER_MODE"
   "X2AP_VERSION=R11"
-  "XFORMS"
   "NDEBUG"
   "UPDATE_RELEASE_9"
   "UPDATE_RELEASE_10"

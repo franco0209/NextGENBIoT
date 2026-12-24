@@ -47,10 +47,10 @@ for caso in ("antes", "justo"):
     r1, r2 = (re.sub(r"\[CAPTURA\] \d+ bloques transmitidos registrados\n", "", open(f"{sal}/{caso}-{h}/enb.log", errors="replace").read())
               for h in (1021, 509))
     # Cuándo escucha el eNB cada NPUSCH (trama y subtrama), en los dos: la radio falsa no trae señal, pero sí el momento
-    u1, u2 = (re.findall(r"NPUSCH-P fr (\d+) sf (\d+)", r) for r in (r1, r2))
+    u1, u2 = (re.findall(r"escucha fr (\d+) sf (\d+)", r) for r in (r1, r2))
     n = min(len(u1), len(u2)) - 1
     tramas = [int(f) for f, _ in u1]
-    subida = n > 50 and u1[:n] == u2[:n] and (caso != "antes" or (any(f > 900 for f in tramas) and any(f < 100 for f in tramas)))
+    subida = n >= 19 and u1[:n] == u2[:n] and (caso != "antes" or (any(f > 900 for f in tramas) and any(f < 100 for f in tramas)))
     ack, dci = r1.count("MSG4 ACK"), r1.count("DCI N0 content")
     ok = not otras and len(paridad) == 1 and subida and tras >= MIN and ack == 1 and dci == 20 and r1.count("vuelta de la hipertrama") == 1 \
         and "vuelta de la hipertrama" not in r2

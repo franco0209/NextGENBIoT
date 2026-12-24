@@ -13,7 +13,7 @@ ARG ASN1C_COMMIT=224dc1f991b7e7ad705ce92e171b942f87b7b7e7
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        build-essential cmake git ca-certificates python3 autoconf automake libtool bison flex castxml \
-       libconfig-dev libssl-dev nettle-dev libsctp-dev libxml2-dev libforms-dev \
+       libconfig-dev libssl-dev nettle-dev libsctp-dev libxml2-dev \
     && rm -rf /var/lib/apt/lists/*
 RUN git clone https://gitlab.eurecom.fr/oai/asn1c.git /tmp/asn1c \
     && git -C /tmp/asn1c checkout -q "${ASN1C_COMMIT}" \
@@ -46,6 +46,8 @@ RUN --mount=type=cache,target=/ccache,id=nextgenbiot-ccache \
     && g++ -std=c++17 -O2 -Wall -Werror /opt/oai/tests/narrowcast/x300_start.cpp -luhd -o /tmp/x300_start && /tmp/x300_start \
     && g++ -std=c++20 -O3 -march=haswell -ffast-math -Wall -Wextra -Werror /opt/nb/pruebas/subida.cpp /opt/nb/phy/ul/nb_ul.cpp -o /tmp/subida && /tmp/subida \
     && g++ -std=c++20 -O3 -march=haswell -ffast-math -Wall -Wextra -Werror /opt/nb/pruebas/concesion.cpp /opt/nb/phy/ul/nb_ul.cpp -o /tmp/concesion && /tmp/concesion \
+    && g++ -std=c++20 -O2 -mavx2 -ffp-contract=off -g -fsanitize=address,undefined -Wall -Wextra -Werror -I/opt/nb/radio -I/opt/nb/mac -I/opt/nb/phy/dl -I/opt/nb/phy/ul /opt/nb/pruebas/radio.cpp \
+         /opt/nb/radio/nb_radio.cpp /opt/nb/phy/dl/nb_dl.cpp /opt/nb/phy/ul/nb_ul.cpp -o /tmp/radio && /tmp/radio \
     && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Wno-missing-field-initializers -Werror /opt/nb/pruebas/mac.cpp -o /tmp/mac && /tmp/mac \
     && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror /opt/nb/pruebas/rrc.cpp /opt/nb/rrc/nb_rrc.cpp -o /tmp/rrc \
     && ASAN_OPTIONS=detect_leaks=0 /tmp/rrc \
@@ -63,7 +65,7 @@ RUN mkdir -p /opt/nextgenbiot \
 FROM ubuntu:22.04@sha256:0e0a0fc6d18feda9db1590da249ac93e8d5abfea8f4c3c0c849ce512b5ef8982 AS ejecucion
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libconfig9 libssl3 libnettle8 libsctp1 libxml2 libforms2 \
+    && apt-get install -y --no-install-recommends libconfig9 libssl3 libnettle8 libsctp1 libxml2 \
        libusb-1.0-0 libboost-chrono1.74.0 libboost-filesystem1.74.0 libboost-serialization1.74.0 libboost-thread1.74.0 \
        libboost-program-options1.74.0 \
     && rm -rf /var/lib/apt/lists/*

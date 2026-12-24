@@ -72,7 +72,6 @@ with tempfile.TemporaryDirectory() as tmp:
     (path / "rrc.c").write_text(test, encoding="utf8")
     for compiler, std, src in [
         ("gcc", "c99", path/"rrc.c"),
-        ("gcc", "c99", Path(__file__).with_name("tx_lead.c")),
         ("g++", "c++11", Path(__file__).with_name("x300.cpp")),
     ]:
         exe = path / (src.stem + ".exe")

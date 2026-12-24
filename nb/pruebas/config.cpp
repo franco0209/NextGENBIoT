@@ -203,7 +203,7 @@ static void errores() {
   const string seis = pon(base, "N_RB_DL", "6");
   RECHAZA(seis + "NB_IoT_ajustes = { ul_receptor = \"heredado\"; };\n", "requiere ul_receptor = \"nuevo\"");
   RECHAZA(seis + "NB_IoT_ajustes = { modo_operacion = \"inband\"; };\n", "requiere modo_operacion = \"standalone\"");
-  RECHAZA(seis + "NB_IoT_ajustes = { ul_msg3_1807 = false; };\n", "requiere ul_msg3_1807 = true");
+  RECHAZA(base + "NB_IoT_ajustes = { ul_msg3_1807 = false; };\n", "ul_msg3_1807 = false ya no existe");
   RECHAZA(seis + "NB_IoT_ajustes = { tx_escala = 0; };\n", "requiere tx_escala de 1 o más");
 
   char error[600] = "";
@@ -218,13 +218,13 @@ static Leido con_ajustes(const string &dentro) { return leer(base + "NB_IoT_ajus
 static void ajustes() {
   const Leido l = con_ajustes(
       "modo_operacion = \"inband\"; crs_lte = true; sib_rel13_5 = false; tx_escala = 0; tx_adelanto_4 = false; ul_receptor = \"ambos\";"
-      "ul_msg3_1807 = false; ul_cfo_hz = -12.5; ul_en_nprach = true; ul_adaptativa = true; ul_turbo2 = false; uss_g8 = false;"
+      "ul_msg3_1807 = true; ul_cfo_hz = -12.5; ul_en_nprach = true; ul_adaptativa = true; ul_turbo2 = false; uss_g8 = false;"
       "cp_ciot = false; msg3_mcs = 7; depuracion = { volcado_ul = \"/tmp/x\"; volcado_ul_max = 5; };"
       "pruebas = { msg1_falso = 100; msg1b_falso = 0; hsfn_inicial = 1023; msg3_falso = true; };");
   VALE(l);
   const nb_ajustes_t &a = l.a;
   IGUAL(0, a.opmode); IGUAL(1, a.lte_crs); IGUAL(0, a.rel13_5); IGUAL(0, a.tx_shift); IGUAL(0, a.tx_lead4); IGUAL(2, a.ul_receptor);
-  IGUAL(0, a.ul_1807); IGUAL(-125, a.ul_cfo * 10); IGUAL(1, a.ul_en_nprach); IGUAL(1, a.ul_adaptativa); IGUAL(0, a.turbo2);
+  IGUAL(-125, a.ul_cfo * 10); IGUAL(1, a.ul_en_nprach); IGUAL(1, a.ul_adaptativa); IGUAL(0, a.turbo2);
   IGUAL(0, a.uss_g8); IGUAL(0, a.cp_ciot); IGUAL(7, a.msg3_mcs); IGUAL(0, strcmp(a.ul_dump, "/tmp/x")); IGUAL(5, a.ul_dump_max);
   IGUAL(1, a.fake_msg1_def); IGUAL(100, a.fake_msg1); IGUAL(1, a.fake_msg1b_def); IGUAL(0, a.fake_msg1b); IGUAL(1023, a.hsfn_inicial);
   IGUAL(1, a.fake_msg3);

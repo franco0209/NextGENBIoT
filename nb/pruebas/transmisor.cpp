@@ -101,7 +101,12 @@ void candidato(const nb_dl_celda_t &c, int info, int R, int u, cuenta &n) {
     if (con_si && d == donde_si) { nb_dl_sib23(si, 680, 8); si_quedan = 8; }
     bool toca = libre(c.pci, info, trama, sf);
     if (toca && si_quedan) { si_quedan--; toca = false; }
-    if (toca && d >= 0 && j == u * R) nb_dl_dci(rnti, pdu, 23, R, d);
+    if (toca && d >= 0 && j == u * R) {
+      uint8_t suya[3];                               // la DCI se copia: quien la manda puede perderla enseguida
+      std::memcpy(suya, pdu, sizeof suya);
+      nb_dl_dci(rnti, suya, 23, R, d);
+      std::memset(suya, 0xA5, sizeof suya);
+    }
     nb_dl_subtrama(trama, sf, nullptr, lte.data());
     if (!toca || d < 0) continue;
     if (j % 4 == 0) sf_grupo = sf;
