@@ -54,7 +54,8 @@ static int lee(const char *h)
 }
 
 /* Los del MME de prueba (tools/mme-minimo): 0 S1 Setup bien, 1 mal, 2 NAS, 3 NAS con un elemento nuevo, 4 y 5 lo mismo con un
- * Initial Context Setup, 6 liberar, 7 y 8 Reset, 9 Error Indication, 10 E-RAB Setup, 11 liberar solo con el id del MME */
+ * Initial Context Setup, 6 liberar, 7 y 8 Reset, 9 Error Indication, 10 E-RAB Setup, 11 liberar solo con el id del MME. Y 12, un aviso
+ * (Paging) capturado en el MME de Open5GS con NB-IoT (docker/nucleo) */
 static const char *const MME[] = {
   "20110030000003003d401509006e65787467656e62696f742d6f726163756c6f0069000b000099f90700000001000100574001ff",
   "4011000d00000200020001400041000100",
@@ -68,6 +69,7 @@ static const char *const MME[] = {
   "000f00080000010002000130",
   "0005002c00000300000002002d000800048006692d0010001700001100120c0009200f807f0000020000000203075501",
   "0017000e00000200630002402d0002000120",
+  "000a4027000004005040020040002b40060010c00000ad006d400100002e400b00002f40060099f9070001",
   NULL};
 
 /* Capturados en el MME de prueba con la capa de OAI, salvo los que dicen lo contrario */
@@ -98,7 +100,8 @@ static void vectores(void)
   const s1_nas_t sube = {nas, hex("074e0211223344556677", nas)};
   es("Uplink NAS Transport", s1_cod_nas(sale, &c, 45, 0x06692d, sube),
      "000d403600000500000002002d000800048006692d001a000b0a074e0211223344556677006440080099f90700e00000004340060099f9070001");
-  es("UE Context Release Request", s1_cod_pide_liberar(sale, 45, 0x06692d), "0012001700000300000002002d000800048006692d0002400202a0");
+  es("UE Context Release Request", s1_cod_pide_liberar(sale, 45, 0x06692d, 0), "0012001700000300000002002d000800048006692d0002400202a0");
+  es("UE Context Release Request por inactividad", s1_cod_pide_liberar(sale, 45, 0x06692d, 1), "0012001700000300000002002d000800048006692d000240020280");
   es("UE Context Release Complete", s1_cod_liberado(sale, 45, 0x06692d), "2017001100000200004002002d000840048006692d");
   const s1_portador_t p = {.id = 5, .teid = 0xca6fe0dd, .bits = 32, .dir = {127, 0, 0, 1}};
   es("Initial Context Setup Response", s1_cod_contexto(sale, 45, 0x06692d, &p, 1),
@@ -126,6 +129,8 @@ static void vectores(void)
   CIERTO(lee(MME[8]) == 0 && m.n_reinicio == 1 && m.reinicio[0].enb == 0x06692d && m.reinicio[0].mme == 45);
   CIERTO(lee(MME[10]) == 0 && m.tipo == S1_PORTADORES && m.portador[0].id == 6 && m.portador[0].teid == 2 && m.portador[0].nas.n == 3);
   CIERTO(lee(MME[11]) == 0 && m.tipo == S1_LIBERAR && !m.id.hay_enb && m.id.mme == 45);
+  CIERTO(lee(MME[12]) == 0 && m.tipo == S1_AVISO && m.indice == 1 && m.mmec == 1 && m.m_tmsi == 0xc00000ad && m.n_zonas == 1 &&
+         m.zona[0].tac == 1 && !memcmp(m.zona[0].plmn.b, c.plmn.b, 3));
   CIERTO(lee("001d4003000000") == 0 && m.tipo == S1_OTRO && m.procedimiento == 29);    /* sin atender, pero sin caerse */
   CIERTO(lee("000b400e000002000800048006692d001a000403075501") == -1);                 /* falta el MME-UE-S1AP-ID */
   CIERTO(lee("") == -1);
@@ -167,13 +172,14 @@ int main(int argc, char **argv)
         if (m.portador[k].bits > 160) return printf("dirección de %d bits\n", m.portador[k].bits), 1;
         for (unsigned j = 0; j < m.portador[k].nas.n; j++) suma += m.portador[k].nas.p[j];
       }
+      if (m.tipo == S1_AVISO && (m.indice > 1023 || m.n_zonas < 1 || m.n_zonas > S1_MAX_ZONAS)) return printf("aviso imposible\n"), 1;
       if (m.tipo == S1_REINICIO && !s1_cod_reiniciado(sale, m.reinicio, m.n_reinicio)) return printf("Reset sin respuesta\n"), 1;
     }
     s1_soltar(&m);
     free(p);
   }
   printf("semilla %s: %ld mensajes, %d fallos; buenos por tipo:", argv[2], total, fallos);
-  for (int k = 0; k <= S1_ERROR; k++) { printf(" %ld", buenos[k]); if (total >= 10000 && buenos[k] < 20) fallos++; }
+  for (int k = 0; k <= S1_AVISO; k++) { printf(" %ld", buenos[k]); if (total >= 10000 && buenos[k] < 20) fallos++; }
   printf("\n");
   fflush(stdout); /* antes de que LeakSanitizer corte la salida */
   return fallos != 0;

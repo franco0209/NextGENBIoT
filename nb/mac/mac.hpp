@@ -1,10 +1,12 @@
-// nextGeNBIot: el planificador. Acceso aleatorio, datos de cada módem y difusión. Sin OAI ni estado global: lo que
-// necesita de RLC y RRC entra por nb_mac_entorno_t y lo que decide sale, subtrama a subtrama, en nb_mac_orden_t.
+// nextGeNBIot: el planificador. Acceso aleatorio, datos de cada módem, difusión y avisos a los que duermen. Sin OAI ni estado
+// global: lo que necesita de RLC y RRC entra por nb_mac_entorno_t y lo que decide sale, subtrama a subtrama, en nb_mac_orden_t.
 #pragma once
+#include <array>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <list>
+#include <string>
 #include "cabecera.hpp"
 #include "recursos.hpp"
 #include "subida.hpp"
@@ -27,6 +29,7 @@ inline constexpr int RETARDO_MSG3[4] = {12, 16, 32, 64}, RETARDO_SUBIDA[4] = {8,
 inline constexpr int N_RU_MSG3[8] = {4, 3, 1, 1, 1, 1, 1, 1};
 inline constexpr int SONDEO = 40, SONDEO_CALLADO = 60000, SONDEO_AUSENTE = 5000;   // cada cuánto se pregunta: recién usado, sin nada que decir, sin contestar
 inline constexpr int PERDIDO = 30000;                                // sin oír nada tras 12 turnos perdidos: se da por ido
+inline constexpr int SIN_CONFIRMAR = 2000;                           // enviada la orden de liberar, se cierra aunque no conteste
 inline constexpr int DUDA = 15000, TURNOS_DUDA = 4;                  // sin ACK del Msg4: cuánto se le guarda el sitio y cuántos turnos se le dan
 inline constexpr nb_mac_concesion_t TURNO_DUDA{2, 7, 10, 344};       // 80 ms con pocos bits: cabe el Msg5 y llega con poca señal
 inline constexpr int CALLADO = 512;                                  // antes de esto, un módem no pide turno con un preámbulo
@@ -37,6 +40,9 @@ inline constexpr int BSR[64] = {0, 10, 12, 14, 17, 19, 22, 26, 31, 36, 42, 49, 5
     8787, 10287, 12043, 14099, 16507, 19325, 22624, 26487, 31009, 36304, 42502, 49759, 58255, 68201, 79846, 93479, 109439,
     128125, 150000, 300000};
 inline constexpr int RNTI0 = 0x0101, MAX_RNTI = 64;                  // los RA-RNTI llegan a 0x0100
+inline constexpr int P_RNTI = 0xFFFE;
+inline constexpr int REP_AVISO = 4;                                  // repeticiones del aviso por cada una de su DCI: que no sea él lo que se pierda
+inline constexpr int POR_AVISO = 15, MAX_AVISOS = 64;                // módems en un Paging-NB (el decimosexto no cabe en 680 bits) y a la espera
 
 // Retardo k0 del NPDSCH (TS 36.213 tabla 16.4.1-1)
 inline int k0_datos(int i, int rmax) { return !i ? 0 : rmax >= 128 ? 16 << (i - 1) : i <= 4 ? 4 * i : 1 << i; }
@@ -80,9 +86,9 @@ class Mac {
         u->oido = ahora_;
         u->avisado = false;
         u->ul_ultima.reset();
-        if (u->liberacion == ESPERA_ENTREGA) {
+        if (u->liberacion == ENVIADA) {
+          u->liberacion = e_.rlc_pendiente(rnti, 0) == 0 ? ENTREGADA : EN_COLA;
           u->liberacion_desde = ahora_;
-          if (e_.rlc_pendiente(rnti, 0) == 0) u->liberacion = ENTREGADA;
         }
       } else {
         di("Datos de bajada: NACK, intento %d", u->intentos + 1);
@@ -106,7 +112,7 @@ class Mac {
     accesos_.erase(a);
     u->duda.reset();
     u->conectado = true;
-    u->oido = ahora_;
+    u->oido = u->activo = ahora_;
     u->hace = u->escuchando ? NADA : u->por_subir > 0 ? SUBIR : BAJAR;
   }
 
@@ -114,6 +120,14 @@ class Mac {
     pausa_ = 0;
     recibir(rnti, b);
     if (Ue *u = buscar(rnti); u && u->liberacion == ENTREGADA) soltar(*u, "confirmada por el modem");
+  }
+
+  // El MME llama a un módem dormido. Lo repite mientras no contesta: si el aviso anterior no ha salido, con ese basta
+  void avisar(const nb_mac_aviso_t &a) {
+    if (std::ranges::any_of(avisos_, [&](const Aviso &x) { return x.quien.mmec == a.mmec && x.quien.m_tmsi == a.m_tmsi; })) return;
+    if (avisos_.size() == MAX_AVISOS) return di("hay %d avisos a la espera: se descarta uno", MAX_AVISOS);
+    const Sf ciclo = 10 * c_.aviso_ciclo, suya = 10 * (a.indice % c_.aviso_ciclo) + 9;   // TS 36.304 7, con nB = T
+    avisos_.push_back({a, suya + (ahora_ + 1 - suya + ciclo - 1) / ciclo * ciclo});
   }
 
   // Al final de la subtrama: qué se hace con cada módem y qué sale ------------------------------------------------
@@ -129,6 +143,7 @@ class Mac {
     ues_.remove_if([&](const Ue &u) { return !u.conectado && !u.duda && !en_acceso(u.rnti); });
     dl_.olvidar(ahora_);
     ul_.olvidar(ahora_);
+    colocar_avisos();
     const Sf k0 = ahora_ + 1;
     const int t_uss = c_.uss_rmax * c_.uss_g;
     const bool uss = k0 % t_uss == t_uss / 4;
@@ -176,7 +191,7 @@ class Mac {
 
  private:
   enum Hace { NADA, SUBIR, BAJAR, ESPERA_ACK };
-  enum Liberacion { NO, PEDIDA, ESPERA_ENTREGA, ENTREGADA };
+  enum Liberacion { NO, PEDIDA, EN_COLA, ENVIADA, ENTREGADA };        // la orden al módem
   struct Ue {
     std::uint16_t rnti;
     bool conectado = false;
@@ -200,6 +215,8 @@ class Mac {
     Sf liberacion_desde = 0;
     Sf vacio_hasta = 0;                                              // no volver a pedirle datos al RLC hasta entonces
     Sf oido = 0;                                                     // último bloque o ACK recibido
+    Sf activo = 0;                                                   // últimos datos, suyos o para él, o que dijo que los tenía
+    Sf vacio = 0;                                                    // último turno en que no tenía nada que mandar
     Senal senal;
   };
   enum Fase { RAR, MSG3, MSG4, ACK_MSG4 };
@@ -213,6 +230,7 @@ class Mac {
     Senal senal;
     Sf hasta = 0;                                                    // cuándo deja de esperar el módem
   };
+  struct Aviso { nb_mac_aviso_t quien; Sf ocasion; };                // y desde qué subtrama escucha
   using Pdu = std::vector<std::uint8_t>;
   struct Emision { Sf t; nb_mac_bajada_t que; Pdu pdu; };
   struct Escucha { Sf t; nb_mac_subida_t que; };
@@ -276,13 +294,20 @@ class Mac {
       u->ul_ultima = ahora_ - 1;
       u->oido = ahora_;
     }
+    bool algo = partes.lleva(C_RNTI);                                // si vuelve estando conectado, es que tiene datos
     for (const auto &[lcid, d] : partes) {
       if (lcid == C_RNTI && u) otro_acceso(*u);
       else if (lcid == BSR_CORTO && u) u->por_subir = BSR[d[0] & 0x3F];
       else if (lcid == CCCH && d.size() >= 2) { msg3_nuevo(rnti, d); u = buscar(rnti); }
-      else if ((lcid == SRB1 || lcid == SRB1BIS) && d.size() >= 2 && u) e_.rlc_llega(rnti, lcid, d.data(), int(d.size()));
+      else if ((lcid == SRB1 || lcid == SRB1BIS) && d.size() >= 2 && u) {
+        algo = algo || son_datos(d[0]);
+        e_.rlc_llega(rnti, lcid, d.data(), int(d.size()));
+      }
     }
+    if (u) (algo || u->por_subir > 0 ? u->activo : u->vacio) = ahora_;
   }
+
+  static bool son_datos(std::uint8_t rlc) { return rlc & 0x80; }     // y no un estado (TS 36.322 6.2.1)
 
   void msg3_nuevo(std::uint16_t rnti, std::span<const std::uint8_t> d) {
     const std::span ccch = d.subspan(1);                             // el primer byte lleva el margen de potencia y lo que queda por subir
@@ -339,6 +364,7 @@ class Mac {
     di("RNTI %x: estaba conectado, se perdio el ACK del Msg4", u.rnti);
     u.duda.reset();
     u.conectado = true;
+    u.activo = ahora_;
     u.hace = NADA;
     accesos_.remove_if([&](const Acceso &a) { return a.fase >= MSG4 && a.rnti == u.rnti; });
     std::erase_if(escuchas_, [&](const Escucha &e) { return e.que.ack && e.que.rnti == u.rnti; });
@@ -358,6 +384,11 @@ class Mac {
     di("acceso aleatorio del UE conectado %x: falta resolver la contencion", u.rnti);
   }
 
+  // Hace rato que no hay datos y, preguntado después, no tenía nada. Con la celda llena, el que espera su turno no está ocioso
+  bool ocioso(const Ue &u) const {
+    return c_.inactividad && ahora_ - u.activo > c_.inactividad && u.vacio > u.activo && !u.hay_datos && u.hace != BAJAR;
+  }
+
   // Qué toca con un módem
   void decidir(Ue &u) {
     if (!u.conectado) {
@@ -369,11 +400,18 @@ class Mac {
       if (u.duda) en_duda(u);
       return;
     }
+    // Con la celda llena, la orden y sus repeticiones esperan turno: el plazo corto es para cuando ya no queda nada que mandar
+    const bool en_curso = u.liberacion == EN_COLA ? u.hay_datos || u.hace == BAJAR : u.liberacion == ENVIADA && u.intentos > 0;
     if (u.liberacion == PEDIDA) {
-      u.liberacion = ESPERA_ENTREGA;
+      u.liberacion = EN_COLA;
       u.liberacion_desde = ahora_;
-    } else if (u.liberacion != NO && ahora_ - u.liberacion_desde > 2000) {
-      return soltar(u, "el modem lleva 2 s sin confirmar nada");
+    } else if (u.liberacion != NO && ahora_ - u.liberacion_desde > (en_curso ? PERDIDO : SIN_CONFIRMAR)) {
+      return soltar(u, "el modem no confirma nada");
+    }
+    if (u.liberacion == NO && ocioso(u)) {
+      di("RNTI %x: %d s sin datos", u.rnti, c_.inactividad / 1000);
+      u.activo = ahora_;
+      e_.inactivo(u.rnti);
     }
     if (u.contencion) {
       if (ahora_ - *u.contencion > 1024) u.contencion.reset();
@@ -551,9 +589,11 @@ class Mac {
 
   // Datos de un módem ------------------------------------------------------------------------------------------------
   bool bajar(Ue &u, Sf k0) {
+    const auto enviada = [&] { if (u.liberacion == EN_COLA) u.liberacion = ENVIADA, u.liberacion_desde = ahora_; };
     if (!u.repite && !juntar(u)) {                                   // el RLC se ha rendido: dice que tiene, y no da nada
       u.hace = NADA;
       u.vacio_hasta = ahora_ + 256;
+      enviada();
       return false;
     }
     u.repite = true;                                                 // si ahora no hay sitio, el mismo en el siguiente turno
@@ -573,6 +613,7 @@ class Mac {
                          .ack = std::uint8_t(ack->first), .dci_rep = std::uint8_t(campo_rep_dci(r, c_.uss_rmax))};
     emitir_datos(*dci, k0, datos->second, u.rnti, 3, d, u.bloque);
     escuchar_ack(ack->second, u.rnti, d);
+    enviada();
     u.repite = false;
     u.hace = ESPERA_ACK;
     return true;
@@ -587,6 +628,7 @@ class Mac {
     e_.rlc_pendiente(u.rnti, otra ? cabe - 5 - na : 0);
     const int nb = otra ? e_.rlc_saca(u.rnti, cabe, b.data()) : 0;
     if (na + nb == 0) return false;
+    if ((na && son_datos(a[0])) || (nb && son_datos(b[0]))) u.activo = ahora_;
     Pdu &p = u.bloque;
     p.clear();
     for (const int n : {na, nb})
@@ -651,13 +693,15 @@ class Mac {
     escuchas_.push_back({t.ini + ESPERA_RX, {.ack = 1, .rnti = rnti, .bytes = 0, .dci = d}});
   }
 
-  // Alarga lo programable y coloca los SIB de las ventanas nuevas
+  // Alarga lo programable, por ventanas de los SIB. Lo que tiene su sitio fijo (SIB y avisos) se coloca antes que lo demás
   void ampliar(Sf hasta) {
-    const Sf v = c_.si_ventana, antes = dl_.horizonte();
-    if (hasta <= antes) return;
-    dl_.horizonte((hasta + v - 1) / v * v);
-    for (Sf i = antes; i < hasta; i += v)
-      if (i / v % c_.si_cada == 0) sib(i + c_.si_desfase);
+    while (dl_.horizonte() < hasta) otra_ventana();
+    colocar_avisos();
+  }
+  void otra_ventana() {
+    const Sf i = dl_.horizonte();
+    dl_.horizonte(i + c_.si_ventana);
+    if (i / c_.si_ventana % c_.si_cada == 0) sib(i + c_.si_desfase);
   }
   void sib(Sf ini) {
     int quedan = (c_.si_bits <= 120 ? 2 : 8) * 4;                    // cuatro repeticiones
@@ -673,6 +717,52 @@ class Mac {
       dl_.reservar(t, true);
       emisiones_.push_back({t.ini, {.que = NB_MAC_DATOS, .rnti = 0xFFFF, .rnti_tipo = 1, .dci = {.recurso = 8, .mcs = 2},
                                     .bits = c_.si_bits, .pdu = c_.si}, {}});
+    }
+  }
+
+  // Los avisos cuya ocasión ya se puede programar. La DCI va en la ocasión o, si no es de bajada o la ocupa un SIB, en la primera
+  // subtrama que valga; los que acaban en la misma van juntos. El que llega cuando su sitio está dado a otro espera un ciclo
+  void colocar_avisos() {
+    const auto tramo = [&](Sf t, int n) {
+      Tramo r = dl_.sin_si(t, n);
+      for (; r.fin >= dl_.horizonte(); r = dl_.sin_si(t, n)) otra_ventana();
+      return r;
+    };
+    for (;;) {
+      const auto primero = std::ranges::min_element(avisos_, {}, &Aviso::ocasion);
+      if (primero == avisos_.end() || primero->ocasion >= dl_.horizonte()) return;
+      const Tramo dci = tramo(primero->ocasion, c_.aviso_rmax);
+      const auto aqui = [&](const Aviso &x) { return x.ocasion <= dci.ini; };
+      std::array<nb_mac_aviso_t, POR_AVISO> quienes;
+      std::string indices;
+      int n = 0;
+      for (const Aviso &x : avisos_)
+        if (aqui(x) && n < POR_AVISO) {
+          quienes[n++] = x.quien;
+          indices += ' ' + std::to_string(x.quien.indice);
+        }
+      Pdu p(TBS_DL[MCS_DATOS][7] / 8);
+      const int bytes = e_.aviso(quienes.data(), n, p.data(), int(p.size()));
+      int i_sf = 0;
+      while (TBS_DL[MCS_DATOS][i_sf] < bytes * 8) i_sf++;
+      const int rep = REP_AVISO * c_.aviso_rmax;
+      const Tramo datos = tramo(dci.fin + RETARDO_DATOS, N_SF[i_sf] * rep);
+      if (!dl_.solo_si(dci) || !dl_.solo_si(datos)) {
+        for (Aviso &x : avisos_) if (aqui(x)) x.ocasion += 10 * c_.aviso_ciclo;
+        continue;
+      }
+      int van = n;                                                   // los que no caben, en el ciclo siguiente
+      std::erase_if(avisos_, [&](const Aviso &x) { return aqui(x) && van-- > 0; });
+      if (bytes <= 0) { di("aviso que no se puede codificar"); continue; }
+      di("AVISO a%s: DCI %lld-%lld, NPDSCH %lld-%lld", indices.c_str(), (long long)dci.ini, (long long)dci.fin, (long long)datos.ini, (long long)datos.fin);
+      const nb_mac_dci_t d{.recurso = std::uint8_t(i_sf), .mcs = MCS_DATOS, .rep = std::uint8_t(campo_rep_datos(rep)),
+                           .dci_rep = std::uint8_t(campo_rep_datos(c_.aviso_rmax))};   // TS 36.213 tabla 16.6-2, hasta Rmax 128
+      p.resize(TBS_DL[MCS_DATOS][i_sf] / 8);
+      const int bits = int(p.size()) * 8;
+      dl_.reservar(dci);
+      dl_.reservar(datos);
+      emisiones_.push_back({dci.ini, {.que = NB_MAC_DCI_N2, .rnti = P_RNTI, .dci = d}, {}});
+      emisiones_.push_back({datos.ini, {.que = NB_MAC_DATOS, .rnti = P_RNTI, .dci = d, .bits = bits}, std::move(p)});
     }
   }
 
@@ -709,6 +799,7 @@ class Mac {
   std::list<Ue> ues_;
   std::vector<Emision> emisiones_;
   std::vector<Escucha> escuchas_;
+  std::vector<Aviso> avisos_;
   Pdu pdu_;
   nb_mac_orden_t orden_{};
 };

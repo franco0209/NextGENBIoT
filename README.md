@@ -33,6 +33,7 @@ eNB NB-IoT para una red privada con Open5GS, pensado para mantenerse: Ubuntu act
 | E8: S1AP propio | **Hecho sin radio**: si el MME se cae, se reinicia o arranca tarde, el eNB vuelve a dar servicio solo, 1 s después; antes había que reiniciarlo, y un Reset o un Error Indication lo tumbaban ([S1AP](docs/s1ap.md)). Falta el campo |
 | E8: configuración propia | **Hecho sin radio**: un `.conf` equivocado detiene el arranque y dice en una línea qué clave corregir; antes algunos errores pasaban sin aviso y otros daban una aserción. Con la configuración de campo el eNB hace lo mismo que antes ([configuración](docs/configuracion.md)) |
 | E8: capa de radio propia | **Hecho sin radio**: emite lo mismo que antes, bit a bit, a 25 y a 6 PRB. No mejora velocidad ni conexión ([capa de radio](docs/capa-radio.md)). Falta el campo |
+| E8: avisos a módems dormidos (paging) | **Hecho sin radio**, apagado por defecto: el eNB duerme a los módems sin tráfico y los avisa cuando los llama el MME; antes, a un módem dormido no se le podía mandar nada. Probado con el fork de Open5GS de verdad. Para usarlo con el SIM7000G falta que ese MME entienda cómo contesta ([avisos](docs/paging.md)), y el campo |
 | E5, resto de E6, E7 y E8 | Pendientes de campo o desarrollo. Detalle y comprobaciones en el [plan](docs/plan.md) |
 
 Lo que funcionó, lo que falló y la configuración exacta de campo están en la [referencia](docs/referencia-campo.md). Es la vara con la que se mide cada cambio.
@@ -83,14 +84,17 @@ tools/mme-minimo/          MME de prueba: el S1 Setup para que el eNB emita sin 
 tools/ue-simulado.sh       el eNB entero contra un UE de prueba, sin radio
 tools/ue-canal.py          lo mismo con mala señal: cuántos accesos conectan según la SNR
 tools/ue-bateria.sh        todos los casos del UE simulado, uno tras otro
+tools/nucleo.sh            construye la red de detrás para probar sin laboratorio: el fork NB-IoT de Open5GS entero (docker/nucleo)
+tools/ue-avisos.py         módems simulados que se registran en ese núcleo, se duermen y reciben llamadas, según la SNR
 tools/comparar_generado.py compara el código S1AP generado por dos versiones del generador
 tests/                     pruebas de las herramientas (test_herramientas.py) y, con datos al azar, del analizador RLC y del códec RRC (fuzz_*.py)
 docs/plan.md               etapas y cómo se comprueba cada una
 docs/configuracion.md      el .conf: qué lo detiene, qué no hace nada y la sección NB_IoT_ajustes
-docs/correcciones.md       correcciones propias (O8 a O47)
+docs/correcciones.md       correcciones propias (O8 a O49)
 docs/ue-simulado.md        UE simulado: qué recorre, casos y qué no prueba
 docs/rrc.md                RRC propio: qué hace, qué ya no existe y qué pide a las capas siguientes
 docs/mac.md                MAC propio: cómo se comprobó, qué le falta, y mejoras de subida y de acceso con sus medidas
+docs/paging.md             avisos a módems dormidos: los dos ajustes, medidas contra Open5GS y qué le falta al núcleo
 docs/s1ap.md               enlace con el MME propio: qué pasa cuando el MME falla, piezas y qué no hace
 docs/subida.md             receptor NPUSCH nuevo: resultados, por qué y cómo se prueba
 docs/radio.md              controlador del USRP, UHD 4.10 y RX OVERFLOW

@@ -68,6 +68,13 @@ static void dci() {
   EXIGE(bits(dci_n0(d, 1)) == 1 << 6);
   campo(d.retardo, 15, true, 15 << 18); campo(d.recurso, 7, true, 7 << 15); campo(d.mcs, 15, true, 15 << 11);
   campo(d.rep, 15, true, 15 << 7); campo(d.ndi, 1, true, 1 << 6); campo(d.ack, 15, true, 15 << 2); campo(d.dci_rep, 3, true, 3);
+  auto n2 = [&](std::uint8_t &c, int v, int espera) {                // la de los avisos (TS 36.212 6.4.3.3)
+    c = std::uint8_t(v);
+    const auto x = dci_n2(d);
+    EXIGE((x[0] << 8 | x[1]) >> 1 == (1 << 14) + espera);
+    c = 0;
+  };
+  n2(d.recurso, 7, 7 << 11); n2(d.mcs, 15, 15 << 7); n2(d.rep, 15, 15 << 3); n2(d.dci_rep, 7, 7);
 }
 
 // ---- El bucle
@@ -202,6 +209,44 @@ static void heredado(int ul_receptor_nuevo, bool ack) {
   orden = {};
 }
 
+// Qué envío de cada bloque es: a cada módem se le lleva su cuenta, aunque entre dos envíos se oiga a otros (O48)
+static std::vector<nb_mac_subida_t> concedidas;
+static const nb_mac_orden_t *una_cada_15(std::uint32_t t, const nb_radio_recibido_t *) {
+  static nb_mac_orden_t o;
+  o = {};
+  const std::size_t i = t % 10240 / 15;
+  if (t % 15 == 0 && i < concedidas.size()) o.n_subidas = 1, o.subida[0] = concedidas[i];
+  return &o;
+}
+static void envios() {
+  const auto datos = [](int rnti, int ndi, int bytes = 20) {
+    nb_mac_subida_t s{};
+    s.rnti = std::uint16_t(rnti); s.bytes = std::uint16_t(bytes); s.dci.mcs = 5; s.dci.ndi = std::uint8_t(ndi); s.dci.tono = 11;
+    return s;
+  };
+  auto ack = datos(0x103, 1);
+  ack.ack = 1;
+  concedidas = {datos(0x101, 1), datos(0x102, 0), ack, datos(0x101, 1), datos(0x102, 0), datos(0x101, 1),
+                datos(0x101, 0), datos(0x102, 0, 25), datos(0x101, 0, 11), datos(0x102, 0, 25), datos(0x101, 1), datos(0x101, 1)};
+  const int toca[] = {1, 1, 1, 2, 2, 3, 1, 1, 1, 2, 1, 2};   // la de 11 bytes es un Msg3: ese RNTI empieza de nuevo
+  puntos = 512;
+  nb_radio_config_t c{};
+  c.n_rb = 25; c.pci = 1; c.modo = 3; c.adelanto = 4; c.nuevo = 1; c.ul_en_nprach = 1;
+  const nb_radio_entorno_t e{una_cada_15, anotar, copia};
+  EXIGE(nb_radio_configurar(&c, &e) == 0);
+  nb_radio_acceso(320, 300, 0, 12, 4, 10);
+  registro.clear();
+  Equipo q;
+  q.salir_en = 15 * int(std::size(toca)) + 15;
+  const nb_radio_equipo_t r{&q, leer, emitir, 0, 0};
+  EXIGE(nb_radio_correr(&r, &q.salir) == nullptr);
+  std::size_t p = 0;
+  for (const int n : toca) {
+    p = registro.find("envio ", p + 1);
+    EXIGE(p != std::string::npos && std::atoi(&registro[p + 6]) == n);
+  }
+}
+
 static void rechazos() {
   const nb_radio_entorno_t e{turno, anotar, copia};
   nb_radio_config_t bien{};
@@ -225,5 +270,6 @@ int main() {
     for (int adelanto : {4, 3}) bucle(n_rb, adelanto);
   for (int nuevo : {0, 1})
     for (bool ack : {true, false}) heredado(nuevo, ack);
+  envios();
   std::puts("radio PASS");
 }

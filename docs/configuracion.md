@@ -49,7 +49,7 @@ Desde E4, los ajustes que el fork activaba con variables `OAI_NB_*` se leen del 
 La sección se valida igual que el resto. Al arrancar, el eNB escribe una línea con los ajustes vigentes:
 
 ```
-[nextGeNBIot] ajustes NB-IoT: modo=standalone crs=0 rel13_5=1 tx_shift=2 tx_lead4=1 ul_cfo=0 turbo2=1 uss_g8=1 cp_ciot=1 msg3_mcs=2 ul_receptor=nuevo ul_en_nprach=0 ul_adaptativa=0 turno_sin_ack=0 volcado_ul=no
+[nextGeNBIot] ajustes NB-IoT: modo=standalone crs=0 rel13_5=1 tx_shift=2 tx_lead4=1 ul_cfo=0 turbo2=1 uss_g8=1 cp_ciot=1 msg3_mcs=2 ul_receptor=nuevo ul_en_nprach=0 ul_adaptativa=0 turno_sin_ack=0 inactividad=0 paging=0 volcado_ul=no
 ```
 
 ### Claves
@@ -67,6 +67,8 @@ La sección se valida igual que el resto. Al arrancar, el eNB escribe una línea
 | `ul_en_nprach` | booleano | `false` | Concede los datos de subida por el tono más alejado del NPRACH y los sigue recibiendo mientras dura. Más rápido, pero sin probar con un módem real ([medidas](mac.md#subida-durante-el-nprach)). Si el NPRACH ocupa los doce tonos no hace nada | — |
 | `ul_adaptativa` | booleano | `false` | Duración de cada concesión de subida según la SNR que mide el receptor nuevo; con el heredado no hace nada. Sin probar con un módem real ([medidas](mac.md#concesiones-según-la-señal)) | — |
 | `turno_sin_ack` | booleano | `false` | Si no se oye el ACK del Msg4, además de repetirlo se da al módem un turno de subida por si ya está conectado. Con poca señal conectan más, y dos módems no acaban con el mismo RNTI ([O46](correcciones.md), [medidas](ue-simulado.md#el-turno-sin-ack-24-12-2026)). Sin probar con un módem real | — |
+| `inactividad` | entero 0–86400 | `0` | Segundos sin datos, en ningún sentido, para pedir al MME que duerma al módem; `0`, nunca ([avisos](paging.md)). Sin probar con un módem real | — |
+| `paging` | `0`, `1`, `2`, `4`, `8` | `0` | Avisar a los módems dormidos cuando los llama el MME; el número son las repeticiones del aviso, que el SIB2 anuncia. `0`: la llamada se descarta ([avisos](paging.md)). Sin probar con un módem real | — |
 | `ul_turbo2` | booleano | `true` | Segundo decodificador turbo para bloques cortos | `OAI_NB_TURBO2` |
 | `uss_g8` | booleano | `true` | Espacio de búsqueda USS con G = 8 | `OAI_NB_USS_G8` |
 | `cp_ciot` | booleano | `true` | Datos por NAS (CP-CIoT), sin DRB. Es lo único que hay: con `false` el eNB no arranca ([RRC](rrc.md)) | `OAI_NB_CP_CIOT` |

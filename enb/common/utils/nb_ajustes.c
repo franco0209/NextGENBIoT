@@ -26,6 +26,7 @@ nb_ajustes_t nb_ajustes_vigentes = {
   .uss_g8 = 1,
   .cp_ciot = 1,
   .msg3_mcs = 2,
+  .inactividad = 0, .paging = 0,   /* sin probar con un modem real */
   .fake_msg1_def = 0,
   .fake_msg1 = 0,
   .fake_msg1b_def = 0,
@@ -39,10 +40,11 @@ void nb_ajustes_registrar(void)
   const nb_ajustes_t *a = &nb_ajustes_vigentes;
   static const char *const modos[] = { "inband", "?", "guardband", "standalone" };
   printf("[nextGeNBIot] ajustes NB-IoT: modo=%s crs=%d rel13_5=%d tx_shift=%d tx_lead4=%d ul_cfo=%g "
-         "turbo2=%d uss_g8=%d cp_ciot=%d msg3_mcs=%d ul_receptor=%s ul_en_nprach=%d ul_adaptativa=%d turno_sin_ack=%d volcado_ul=%s",
+         "turbo2=%d uss_g8=%d cp_ciot=%d msg3_mcs=%d ul_receptor=%s ul_en_nprach=%d ul_adaptativa=%d turno_sin_ack=%d inactividad=%d paging=%d volcado_ul=%s",
          (a->opmode >= 0 && a->opmode <= 3) ? modos[a->opmode] : "?", a->lte_crs, a->rel13_5, a->tx_shift,
          a->tx_lead4, a->ul_cfo, a->turbo2, a->uss_g8, a->cp_ciot,
-         a->msg3_mcs, a->ul_receptor == 0 ? "heredado" : a->ul_receptor == 1 ? "nuevo" : "ambos", a->ul_en_nprach, a->ul_adaptativa, a->turno_sin_ack, a->ul_dump ? a->ul_dump : "no");
+         a->msg3_mcs, a->ul_receptor == 0 ? "heredado" : a->ul_receptor == 1 ? "nuevo" : "ambos", a->ul_en_nprach, a->ul_adaptativa, a->turno_sin_ack,
+         a->inactividad, a->paging, a->ul_dump ? a->ul_dump : "no");
   if (a->fake_msg1_def || a->fake_msg1b_def || a->hsfn_inicial || a->fake_msg3)
     printf(" PRUEBA: msg1_falso=%d msg1b_falso=%d hsfn_inicial=%d msg3_falso=%d",
            a->fake_msg1_def ? a->fake_msg1 : -1, a->fake_msg1b_def ? a->fake_msg1b : -1, a->hsfn_inicial, a->fake_msg3);

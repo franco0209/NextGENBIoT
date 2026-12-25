@@ -46,7 +46,7 @@ const nb_s1ap_conexion_t *nb_s1ap_del_rrc(uint32_t enb);         /* NULL: no exi
 const nb_s1ap_conexion_t *nb_s1ap_por_mme(uint32_t mme);
 void nb_s1ap_perdida(uint32_t enb);               /* el módem ya no está: que el MME la libere */
 int nb_s1ap_cerrar(uint32_t enb, nb_s1ap_conexion_t *era); /* liberada. 0 si no existía */
-void nb_s1ap_soltar(uint32_t enb);                /* Reset de esa conexión */
+void nb_s1ap_soltar(uint32_t enb);                /* el MME la reinicia o no la tiene */
 void nb_s1ap_soltar_todas(void);                  /* Reset de la interfaz */
 
 /* El MME de campo no tiene el procedimiento de información ESM. Si un Attach Request sin proteger lo pide (ESM information

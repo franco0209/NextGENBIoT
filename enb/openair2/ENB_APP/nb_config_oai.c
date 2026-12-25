@@ -25,6 +25,7 @@ _Static_assert(PowerRampingParameters__preambleInitialReceivedTargetPower_dBm_90
 _Static_assert(PreambleTransMax_n200 == 10, "preambleTransMax");
 _Static_assert(BCCH_Config_NB_r13__modificationPeriodCoeff_r13_n128 == 3, "modificationPeriodCoeff");
 _Static_assert(PCCH_Config_NB_r13__defaultPagingCycle_r13_rf1024 == 3, "defaultPagingCycle");
+_Static_assert(PCCH_Config_NB_r13__npdcch_NumRepetitionPaging_r13_r8 == 3, "npdcch_NumRepetitionPaging");
 _Static_assert(PCCH_Config__defaultPagingCycle_rf256 == 3, "ciclo de paging del S1 Setup");
 _Static_assert(NPRACH_ConfigSIB_NB_r13__nprach_CP_Length_r13_us266dot7 == 1, "nprach_CP_Length");
 _Static_assert(NPRACH_Parameters_NB_r13__nprach_Periodicity_r13_ms2560 == 7, "nprach_Periodicity");
@@ -94,7 +95,8 @@ void nb_config_para_rrc(RrcConfigurationReq *r)
     r->npdcch_Offset_RA[cc] = c->sib.npdcch_Offset_RA;
     /* O10 (docs/correcciones.md): el detector NPRACH solo usa la primera repetición, así que se anuncia una */
     r->numRepetitionsPerPreambleAttempt_NB[cc] = NPRACH_Parameters_NB_r13__numRepetitionsPerPreambleAttempt_r13_n1;
-    r->pcch_npdcch_NumRepetitionPaging_NB[cc] = PCCH_Config_NB_r13__npdcch_NumRepetitionPaging_r13_r1;
+    const int avisos = nb_ajustes()->paging;
+    r->pcch_npdcch_NumRepetitionPaging_NB[cc] = avisos == 8 ? 3 : avisos / 2;   /* r1, r2, r4, r8 */
     r->npdsch_nrs_Power[cc] = c->sib.npdsch_nrs_Power;
     r->npusch_ack_nack_numRepetitions_NB[cc] = c->sib.npusch_ack_nack_numRepetitions;
     r->npusch_threeTone_CyclicShift_r13[cc] = c->sib.npusch_threeTone_CyclicShift;

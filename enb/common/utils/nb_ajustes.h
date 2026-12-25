@@ -33,6 +33,8 @@ typedef struct {
   int uss_g8;          /* espacio de búsqueda USS con G = 8 */
   int cp_ciot;         /* NAS del Initial Context Setup por SRB1bis, sin DRB (eNB solo CP-CIoT) */
   int msg3_mcs;        /* MCS del Msg3 */
+  int inactividad;     /* segundos sin datos para dormir a un modem: 0, nunca */
+  int paging;          /* avisar a los modems dormidos cuando los llama el MME: 0, no; 1, 2, 4 u 8, repeticiones de la DCI (SIB2) */
   /* Ganchos de prueba sin radio (oráculo DL de acceso) */
   int fake_msg1_def;   /* inyectar un Msg1 ... */
   int fake_msg1;       /* ... en esta subtrama */

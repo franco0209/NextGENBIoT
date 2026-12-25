@@ -4,6 +4,9 @@
 #include "ccch_nb.h"
 #include "UL-DCCH-Message-NB.h"
 #include "DL-DCCH-Message-NB.h"
+#include "PCCH-Message-NB.h"
+#include "PagingRecord-NB-r13.h"
+#include "PagingRecordList-NB-r13.h"
 
 /* Los n primeros bits de un BIT STRING, el primero en el más significativo */
 static uint64_t bits(const BIT_STRING_t *b, int n)
@@ -110,10 +113,10 @@ void nb_codec_soltar(void *asn)
   if (asn) ASN_STRUCT_FREE(asn_DEF_UL_DCCH_Message_NB, asn);
 }
 
-static size_t codificar(DL_DCCH_Message_NB_t *m, uint8_t *sdu, size_t max)
+static size_t codificar(asn_TYPE_descriptor_t *tipo, void *m, uint8_t *sdu, size_t max)
 {
   memset(sdu, 0, max);
-  const asn_enc_rval_t r = uper_encode_to_buffer(&asn_DEF_DL_DCCH_Message_NB, m, sdu, max);
+  const asn_enc_rval_t r = uper_encode_to_buffer(tipo, m, sdu, max);
   return r.encoded > 0 ? (size_t)(r.encoded + 7) / 8 : 0;
 }
 
@@ -131,7 +134,7 @@ size_t nb_codec_dl_nas(uint8_t *sdu, size_t max, uint8_t tx, nb_rrc_nas_t nas)
   OCTET_STRING_t *o = &d->criticalExtensions.choice.c1.choice.dlInformationTransfer_r13.dedicatedInfoNAS_r13;
   o->buf = (uint8_t *)nas.p; /* solo se lee */
   o->size = (int)nas.n;
-  return codificar(&m, sdu, max);
+  return codificar(&asn_DEF_DL_DCCH_Message_NB, &m, sdu, max);
 }
 
 /* O29: causa «other», sin identidad para reanudar */
@@ -146,5 +149,34 @@ size_t nb_codec_liberacion(uint8_t *sdu, size_t max, uint8_t tx)
   r->criticalExtensions.present = RRCConnectionRelease_NB__criticalExtensions_PR_c1;
   r->criticalExtensions.choice.c1.present = RRCConnectionRelease_NB__criticalExtensions__c1_PR_rrcConnectionRelease_r13;
   r->criticalExtensions.choice.c1.choice.rrcConnectionRelease_r13.releaseCause_r13 = ReleaseCause_NB_r13_other;
-  return codificar(&m, sdu, max);
+  return codificar(&asn_DEF_DL_DCCH_Message_NB, &m, sdu, max);
+}
+
+size_t nb_codec_aviso(uint8_t *sdu, size_t max, const nb_mac_aviso_t *a, int n)
+{
+  PagingRecord_NB_r13_t uno[NB_CODEC_AVISOS], *todos[NB_CODEC_AVISOS];
+  uint8_t id[NB_CODEC_AVISOS][5];
+  PagingRecordList_NB_r13_t lista;
+  PCCH_Message_NB_t m;
+  if (n < 1 || n > NB_CODEC_AVISOS) return 0;
+  memset(uno, 0, sizeof(uno));
+  memset(&lista, 0, sizeof(lista));
+  memset(&m, 0, sizeof(m));
+  for (int k = 0; k < n; k++) {
+    id[k][0] = a[k].mmec;
+    for (int j = 0; j < 4; j++) id[k][1 + j] = (uint8_t)(a[k].m_tmsi >> (24 - 8 * j));
+    PagingUE_Identity_t *u = &uno[k].ue_Identity_r13;
+    u->present = PagingUE_Identity_PR_s_TMSI;
+    u->choice.s_TMSI.mmec.buf = id[k];
+    u->choice.s_TMSI.mmec.size = 1;
+    u->choice.s_TMSI.m_TMSI.buf = id[k] + 1;
+    u->choice.s_TMSI.m_TMSI.size = 4;
+    todos[k] = &uno[k];
+  }
+  lista.list.array = todos;
+  lista.list.count = n;
+  m.message.present = PCCH_MessageType_NB_PR_c1;
+  m.message.choice.c1.present = PCCH_MessageType_NB__c1_PR_paging_r13;
+  m.message.choice.c1.choice.paging_r13.pagingRecordList_r13 = &lista;
+  return codificar(&asn_DEF_PCCH_Message_NB, &m, sdu, max);
 }

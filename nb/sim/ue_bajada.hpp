@@ -284,6 +284,14 @@ inline int r_de_dci(int campo, int rmax) {
   return std::min(1 << campo, rmax);
 }
 
+// Lo mismo donde se buscan los avisos (espacio Type1, tabla 16.6-2), con los 3 bits de la DCI N2. 0: valor no usado
+inline int r_de_aviso(int campo, int rmax) {
+  static constexpr int T[4][8] = {{1, 4, 8, 16, 32, 64, 128, 256}, {1, 4, 16, 32, 64, 128, 256, 512},
+                                  {1, 8, 32, 64, 128, 256, 512, 1024}, {1, 8, 64, 128, 256, 512, 1024, 2048}};
+  if (rmax > 128) return T[rmax / 512 - (rmax == 2048)][campo];
+  return 1 << campo <= rmax ? 1 << campo : 0;
+}
+
 // SIB1-NB (16.4.1.3): subtrama 4 de tramas alternas durante 16 tramas, 4, 8 o 16 veces cada 256
 inline bool es_sib1(long abs, int pci, int info) {
   const int rep = info % 3 == 0 ? 4 : info % 3 == 1 ? 8 : 16, periodo = 256 / rep;

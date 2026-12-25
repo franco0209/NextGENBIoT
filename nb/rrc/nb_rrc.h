@@ -71,6 +71,7 @@ typedef struct {
   void (*s1_contexto_hecho)(uint32_t s1, const nb_rrc_portador_t *p, int n);
   void (*s1_liberado)(uint32_t s1);
   void (*s1_perdido)(uint32_t s1);    /* la conexión ha acabado sin que la liberara el MME: que se entere */
+  void (*s1_inactivo)(uint32_t s1);   /* sigue, pero sin datos: que la libere el MME si quiere */
   /* GTP-U. crear cambia el extremo de cada portador (el del MME) por el propio; devuelve cuántos ha creado, por orden */
   int  (*crear_tuneles)(uint16_t rnti, nb_rrc_portador_t *p, int n);
   void (*borrar_tuneles)(uint16_t rnti, const uint8_t *ids, int n);
@@ -87,6 +88,8 @@ int nb_rrc_peticion(uint16_t rnti, const nb_rrc_identidad_t *id, uint8_t causa);
 int nb_rrc_subida(uint16_t rnti, const nb_rrc_ul_t *m);
 /* El módem ya no contesta: se cierra la conexión y se avisa al MME. -1 si no hay */
 int nb_rrc_perdido(uint16_t rnti);
+/* Lleva un rato sin datos. La conexión sigue hasta que el MME mande liberarla. -1 si no la hay o el MME aún no la conoce */
+int nb_rrc_inactivo(uint16_t rnti);
 
 /* Del MME */
 int nb_rrc_bajada_nas(uint32_t s1, nb_rrc_nas_t nas);

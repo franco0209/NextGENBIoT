@@ -55,7 +55,7 @@ La celda no da más kbit/s por tener más módems: el receptor atiende una subid
 - **Un solo RAR para los de la misma ocasión.** Comparten RA-RNTI, y el módem que recibe una orden deja de mirar las siguientes. Detrás de un RAR caben 3 Msg3; un cuarto espera al siguiente espacio común y, con la configuración de campo, puede tener que repetir el preámbulo.
 - **El que está entrando tiene prioridad** sobre los datos de los ya conectados: su plazo es corto. Sin esto, 20 módems tardaban 23 s en entrar en vez de 6 (con un preámbulo por NPRACH).
 - **El módem que desaparece deja libre su sitio.** Tras 12 turnos perdidos se le pregunta cada 5 s; a los 30 s sin oírlo se pide al MME que lo libere (`radio-connection-with-ue-lost`). Un corte de señal más corto no tira la conexión.
-- **El que está callado pero sigue ahí no se libera.** Pasados los primeros 200 turnos se le pregunta una vez por minuto. No hay liberación por inactividad a propósito: sin aviso (paging), que el eNB no hace, no se le podría mandar nada.
+- **El que está callado pero sigue ahí no se libera,** salvo que se encienda `inactividad`: pasados los primeros 200 turnos se le pregunta una vez por minuto. A un módem dormido solo se le puede mandar algo si además se enciende `paging` ([avisos](paging.md)). Los dos vienen apagados.
 
 Comprobado: 160 de 160 pasadas del UE simulado (40 casos, 25 y 6 PRB, mejoras apagadas y encendidas); construcción desde cero con todas las pruebas; bajada idéntica bit a bit en reposo, y con accesos salvo los turnos que ya no se dan a un módem ausente; vuelta de la hipertrama. Con un solo módem los mensajes hacia el MME son los de antes, menos en un caso: si el módem se reinicia, ahora se pide liberar su conexión vieja.
 

@@ -40,7 +40,7 @@
 | **E6c** | Que el eNB siga tras un RX OVERFLOW, causa de 9 de las 23 caídas del 16-12 | X300 simulado con desbordamientos; bajada idéntica | **Hecho** (20-12-2026): hueco de 50 ms en la subida y la bajada no se corta ([radio](radio.md)). **Falta el campo** |
 | **E6** | Mejoras de radio. Primero, muestreo a **1,92 MS/s** en standalone: 4 veces menos tráfico con el X300, contra la causa número 1 de fallos (RX OVERFLOW). Después, robustez del NPUSCH (con el oráculo UL), avance temporal y RNTI dinámico | UL, pila y **campo** | **1,92 MS/s hecho en simulación** (21-12-2026), con 7,68 por defecto ([detalle](muestreo-1920.md)). **Falta el campo.** Lo demás, pendiente |
 | **E7** | Perfil `4g-nbiot-x310` para Lain5G con las imágenes del eNB y del fork de Open5GS (misma base v2.7.5 `7dfd9a3`) | Pila y campo | Pendiente |
-| **E8** | Reescritura por capas en C++ moderno. **Es la prioridad desde el 22-12-2026** ([regla](#regla-de-trabajo-desde-el-22-12-2026)) | El oráculo de la capa: bajada bit a bit o batería del UE simulado, y los mismos bytes por radio y hacia el MME | **Bajada hecha** (20-12-2026): `nb/phy/dl`, idéntica bit a bit a OAI en todas las celdas salvo O15 ([abajo](#bajada-propia-nbphydl-hecha)). **Receptor NPUSCH hecho** (E6b). **RRC hecho** (22-12-2026): `nb/rrc` ([detalle](rrc.md)). **MAC hecho** (22-12-2026): `nb/mac`, con las mismas decisiones que el de OAI ([detalle y lo que sigue](mac.md)). **S1AP hecho** (22-12-2026): `nb/s1ap`; el eNB sobrevive a las caídas del MME ([detalle](s1ap.md)). **Lector de configuración hecho** (23-12-2026): `nb/config` ([detalle](configuracion.md)). **Capa de radio hecha** (23-12-2026): `nb/radio` ([detalle](capa-radio.md)). Quedan de OAI la transformada, el receptor heredado (hasta el campo) y el controlador del USRP. RLC y PDCP se quedan de momento |
+| **E8** | Reescritura por capas en C++ moderno. **Es la prioridad desde el 22-12-2026** ([regla](#regla-de-trabajo-desde-el-22-12-2026)) | El oráculo de la capa: bajada bit a bit o batería del UE simulado, y los mismos bytes por radio y hacia el MME | **Bajada hecha** (20-12-2026): `nb/phy/dl`, idéntica bit a bit a OAI en todas las celdas salvo O15 ([abajo](#bajada-propia-nbphydl-hecha)). **Receptor NPUSCH hecho** (E6b). **RRC hecho** (22-12-2026): `nb/rrc` ([detalle](rrc.md)). **MAC hecho** (22-12-2026): `nb/mac`, con las mismas decisiones que el de OAI ([detalle y lo que sigue](mac.md)). **S1AP hecho** (22-12-2026): `nb/s1ap`; el eNB sobrevive a las caídas del MME ([detalle](s1ap.md)). **Lector de configuración hecho** (23-12-2026): `nb/config` ([detalle](configuracion.md)). **Capa de radio hecha** (23-12-2026): `nb/radio` ([detalle](capa-radio.md)). **Avisos a módems dormidos hechos** (24-12-2026), apagados por defecto ([detalle](paging.md)). Quedan de OAI la transformada, el receptor heredado (hasta el campo) y el controlador del USRP. RLC y PDCP se quedan de momento |
 
 ## Regla de trabajo desde el 22-12-2026
 
@@ -82,11 +82,11 @@ En el equipo donde se compiló, `nextgenbiot/enb:22.04` y `nextgenbiot/compilaci
 
 Para seguir:
 
-1. Sesión de campo con esta versión, a 7,68 MS/s y después a 1,92: registro, datos en los dos sentidos, liberación y un segundo registro sin reiniciar el eNB. Probar también que el módem, conectado y tras más de 33 s sin tráfico, consiga mandar un dato: hará un NPRACH estando conectado (O37). Y, con mala señal, que la bajada perdida llegue al repetirse (O38). Si el MME usa portador (Initial Context Setup), el segundo registro comprueba además O40.
+1. Sesión de campo con esta versión, a 7,68 MS/s y después a 1,92: registro, datos en los dos sentidos, liberación y un segundo registro sin reiniciar el eNB. Probar también que el módem, conectado y tras más de 33 s sin tráfico, consiga mandar un dato: hará un NPRACH estando conectado (O37). Y, con mala señal, que la bajada perdida llegue al repetirse (O38). Si el MME usa portador (Initial Context Setup), el segundo registro comprueba además O40. Al soltar la conexión, mirar que al módem le llega la orden y la confirma (`confirmada por el modem` en el registro del eNB, O49). Lo de los avisos tiene [su propia lista](paging.md#para-probarlo-en-campo).
 2. Lo que el UE simulado aún no hace: cobertura CE1/CE2 y repeticiones altas, desfase de frecuencia y canal con desvanecimiento y seguridad AS.
 3. Sin revisar con datos al azar: en RLC AM, la reordenación y la retransmisión. Los analizadores de cabeceras MAC, de PDU RLC AM y de los mensajes RRC de subida sí (`nb/pruebas/mac.cpp`, `tests/fuzz_rlc.py`, `tests/fuzz_asn1.py`) y el de S1AP (`tests/fuzz_s1ap.py`).
 4. Lo que el eNB no hace y puede notarse en campo:
-   - Paging: con el módem en reposo (tras liberar la conexión) la red no puede llegar a él; lo de bajada espera a que el módem transmita.
+   - Paging: hecho el 24-12-2026, apagado por defecto ([avisos](paging.md)). Con el SIM7000G no servirá hasta que el MME entienda cómo contesta.
    - Al Attach Request sin proteger se le quita la petición de información ESM, como hacía la versión de campo cambiando un byte a ciegas. Ahora se busca el elemento en el NAS ([S1AP](s1ap.md)). Decidir en campo si aún hace falta.
    - No pide repetir un Msg3 que llega mal: el módem repite el acceso entero.
    - El MAC no descuenta el SIB2/3 al colocar candidatos de DCI ([O21](correcciones.md)).
@@ -94,6 +94,14 @@ Para seguir:
    - En la captura de acceso inyectado la memoria residente sube unos 84 kB por segundo durante los primeros 18 s de turnos y después se queda plana aunque los turnos siguen [Medido]: es calentamiento, no una fuga por turno.
 
 Lo del 20-12, a continuación.
+
+### Avisos a módems dormidos: hecho (24-12-2026)
+
+El eNB duerme a los módems sin tráfico (`inactividad`) y los avisa cuando los llama el MME (`paging`), todo apagado por defecto ([detalle y medidas](paging.md)). Se probó con el fork de Open5GS entero detrás y módems simulados con NAS de verdad, no con un MME de prueba: `tools/nucleo.sh` y `tools/ue-avisos.py`.
+
+- **El aviso llega más lejos que el acceso de después.** Con la señal justa, lo que falla es volver a entrar.
+- **Con el SIM7000G no servirá hasta que el MME entienda cómo contesta** (CONTROL PLANE SERVICE REQUEST). Es lo siguiente que hay que hacer, y es en el fork, no aquí.
+- De paso salieron dos fallos nuestros con varios módems, ya corregidos: el eNB no aprovechaba las repeticiones de subida ([O48](correcciones.md); a −2 dB se pasa de contestar el 61 % de las llamadas al 100 %) y, con la celda llena, alguna orden de dormir no salía ([O49](correcciones.md)).
 
 ### Módem simulado con mala señal: hecho (23-12-2026)
 

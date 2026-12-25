@@ -67,6 +67,7 @@ El UE está escrito a partir de las especificaciones (TS 36.211, 36.212, 36.213,
 | `BIBLIOTECA` | El módem ya compilado, para no hacerlo en cada pasada |
 | `PLAZO` | Subtramas antes de rendirse (40000) |
 | `RITMO_US` | Microsegundos por subtrama (1000, tiempo real; 0, sin esperar) |
+| `AJUSTES` | Más `NB_IoT_ajustes`, escritos como en el `.conf`: `AJUSTES="paging = 1; inactividad = 20;"` |
 | `HERRAMIENTAS` | Imagen con `g++` y `python3`, si `IMAGEN` es la de ejecución |
 
 En `SALIDA` quedan `ue.log` (lo que ve el UE, subtrama a subtrama), `enb.log`, `mme.log` y `enb.conf`.
@@ -149,9 +150,27 @@ Con desvanecimiento, `msg3_mcs = 0` baja los Msg3 perdidos (a 4 dB, del 44 al 13
 
 - **El 90 % de los accesos se alcanza a −3 dB en vez de a −2.** Por debajo manda el RAR, que va sin repetir.
 - **Con los valores de campo ayuda cuando la señal se desvanece.** Sin desvanecimiento lo que falla ahí es el Msg3, y eso no cambia.
-- **Con cuatro módems a la vez** (384 accesos, desvanecimiento, 4 dB) conecta el 99,7 % en vez del 88. Sin el ajuste, además, algunos módems comparten RNTI; con él, ninguno.
+- **Con cuatro módems a la vez** (384 accesos, desvanecimiento, 4 dB) conecta el 99,7 % en vez del 88. Esta medida y la siguiente son anteriores a [O48](correcciones.md): desde entonces, con poca señal, varios módems a la vez van más rápido. Sin el ajuste, además, algunos módems comparten RNTI; con él, ninguno.
 - **Lo que cuesta:** a 1 dB y con cuatro módems, nada que se pueda medir (640 ms hasta el Msg4 en los dos casos). Con desvanecimiento y cuatro módems, el Msg4 tarda un 3 % más de media (1383 ms frente a 1340); la mediana sube de 960 a 1151 ms, menos que un periodo del espacio común (256 ms). Los tiempos son a cuatro veces el real: sirven para comparar.
 - **Sigue sin conectar algún módem suelto** (4 de 2592 accesos): perdió los turnos y tampoco consiguió volver a entrar en diez preámbulos.
+
+## Contra el Open5GS de verdad
+
+Los [avisos a módems dormidos](paging.md) no tendría sentido probarlos con un MME de mentira. `tools/ue-avisos.py` pone detrás del eNB el fork NB-IoT de Open5GS entero (MME, HSS, SGW, SMF, PCRF y UPF), con 64 abonados de prueba, y delante, módems con NAS de verdad (`nb/sim/ue_nas.hpp`): se registran con su autenticación, comprueban la firma de lo que manda la red, se duermen cuando los sueltan y solo escuchan en su subtrama.
+
+```sh
+tools/nucleo.sh                                                # la red, en una imagen; una vez, unos 3 minutos
+tools/ue-avisos.py nextgenbiot/enb:22.04 /tmp/avisos           # con buena señal
+tools/ue-avisos.py nextgenbiot/enb:22.04 /tmp/avisos2 --snr=4,2,0,-2 --ajustes "msg3_mcs = 0; turno_sin_ack = true;"
+```
+
+- **Cada ronda** hace ping a todos los módems dormidos. El MME los llama, el eNB los avisa y cada uno tiene que volver a entrar.
+- **Una fila por señal, cada una con su propia red.** Separa los avisos oídos, los leídos y las llamadas contestadas: así se ve si falla el aviso o el acceso de después.
+- **A tiempo real,** porque el MME cuenta en segundos de verdad. De uno a cuatro minutos, con todas las señales a la vez.
+- **Acaba con error** si con 10 dB o más y sin desvanecimiento queda alguna llamada sin contestar, si el eNB se cae o si se sale de la norma.
+- `--cp` contesta con CONTROL PLANE SERVICE REQUEST, como un módem de verdad con CP-CIoT. El fork todavía lo rechaza ([qué le falta](paging.md#qué-le-falta-al-núcleo)).
+
+`tools/mme-minimo` se queda para la batería y para lo que un MME sano no hace: caerse, reiniciarse o mandar errores.
 
 ## Con AddressSanitizer
 
@@ -171,5 +190,5 @@ Así aparecieron [O34, O35 y parte de O39](correcciones.md).
 - **Tras el Msg4, el UE solo busca en su propio espacio (USS).** Si el eNB repite el Msg4 porque no oyó el ACK, no lo atiende. Un módem real podría hacer otra cosa; con `turno_sin_ack` el eNB atiende los dos casos.
 - **Un solo UE, cobertura normal.** Sin CE1 ni CE2, sin repeticiones altas, sin seguridad AS ni portadoras de datos.
 - **No es un SIM7000G.** El UE es nuestra lectura de la norma: que el módulo real se comporte igual sigue por demostrar en campo (`referencia-campo.md`).
-- El MME de prueba acepta cualquier NAS: no autentica ni valida.
+- El MME de la batería acepta cualquier NAS: no autentica ni valida. Eso se prueba [con el de verdad](#contra-el-open5gs-de-verdad).
 - **El UE espera su turno.** El eNB no da subida hasta terminar una ráfaga de bajada (con un NAS de 1400 bytes, el estado RLC esperó 2 s). Un módem real puede pedirla antes con un NPRACH; ese caso solo se prueba forzándolo (`REPOSO=2`).

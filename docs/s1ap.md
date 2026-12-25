@@ -49,10 +49,11 @@ Parado --cada 2 s--> Conectando --> EsperaSetup --respuesta--> Servicio --caída
 
 ## Sin probar
 
-- Con el SIM7000G, al aire, y con un Open5GS de verdad: todo lo de arriba es con `tools/mme-minimo`.
+- Con el SIM7000G, al aire.
+- Los fallos del MME de la tabla, con un Open5GS de verdad: son con `tools/mme-minimo`. El registro, los avisos y el reposo sí se han probado contra el fork NB-IoT de Open5GS ([avisos](paging.md)).
 - Una conexión S1 completa por IPv6.
 
 ## Lo que no hace
 
-- Paging: se anota y se descarta.
+- Paging con el ajuste `paging` apagado: se anota y se descarta. Encendido, el módem se avisa ([avisos](paging.md)).
 - Varios MME, traspasos y portadores dedicados (se contesta que no se han creado).

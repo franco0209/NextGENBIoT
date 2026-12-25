@@ -13,6 +13,12 @@
 // NB_UE_SNR_UL, NB_UE_SNR_DL (dB por tono de 15 kHz), NB_UE_CFO (Hz, en la subida) y NB_UE_DOPPLER (Hz): con cualquiera de
 // ellas hay canal, el ruido pasa a ser gaussiano de 30 LSB y el módem repite lo que se pierde (canal.hpp, ue_receptor.hpp);
 // NB_UE_SEMILLA_CANAL, otro ruido y otro desvanecimiento.
+// NB_UE_IMSI=n: módems con NAS de verdad para un núcleo real (tools/nucleo.sh), los IMSI 99970...n, n + 17, n + 34...: así sus
+// avisos se reparten por el ciclo, como en una red. Se registran, se duermen cuando la red los suelta y vuelven si les llaman,
+// hasta que se acaba el plazo. NB_UE_CP=0: vuelven con SERVICE REQUEST.
+// NB_UE_SNR_REGISTRO (dB): la señal hasta que se duermen por primera vez; después, la de NB_UE_SNR_UL y NB_UE_SNR_DL.
+// NB_UE_DESPIERTA=archivo: cada vez que aparece (lo borra), los dormidos entran por su cuenta, con la señal del registro.
+// NB_UE_CALLA=n: n subtramas después de acabar lo suyo pierden la cobertura y se van a reposo sin despedirse.
 // NB_UE_PLAZO (subtramas; al pasarlas, se rinde), NB_UE_RITMO_US (microsegundos por subtrama; 0: sin esperar).
 #include <cinttypes>
 #include <cstdio>
@@ -35,7 +41,8 @@ struct radio {
   int spt = 7680;
   int64_t ts = 0;
   long siguiente = -1;        // próxima subtrama de bajada que se espera
-  long plazo = 40000;
+  long plazo = 40000, separa = 320;
+  const char *despierta = nullptr;
   uint32_t rng = 12345;
   int64_t ritmo_ns = 1000000;
   timespec proxima{};
@@ -139,6 +146,8 @@ int leer(openair0_device *d, openair0_timestamp *pts, void **buff, int n, int cc
   }
   r->ts += n;
   const long sf = long(r->ts / r->spt);
+  if (r->despierta && sf % 200 == 0 && !remove(r->despierta))
+    for (size_t i = 0; i < r->modems.size(); i++) r->modems[i].ue->despertar(8 + r->separa * long(i));
   if (std::ranges::all_of(r->modems, [](const auto &m) { return m.ue->terminado(); })) acabar(r, "terminado");
   if (sf > r->plazo) acabar(r, "plazo agotado");
   return n;
@@ -176,6 +185,16 @@ extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
   o.desde = entero("NB_UE_DESDE", 2000);
   for (const char *v : {"NB_UE_SNR_UL", "NB_UE_SNR_DL", "NB_UE_CFO", "NB_UE_DOPPLER"})
     if (const char *x = getenv(v); x && *x) r->con_canal = true;
+  const long abonado = entero("NB_UE_IMSI", 0);
+  if (abonado) {
+    r->con_canal = true;
+    o.cp = entero("NB_UE_CP", 1) != 0;
+    o.calla = int(entero("NB_UE_CALLA", 0));
+    if (const char *v = getenv("NB_UE_SNR_REGISTRO"); v && *v) o.snr_registro = strtod(v, nullptr);
+    // Las de docker/nucleo/abonados.js
+    o.k = {0x46, 0x5b, 0x5c, 0xe8, 0xb1, 0x99, 0xb4, 0x9f, 0xaa, 0x5f, 0x0a, 0x2e, 0xe2, 0x38, 0xa6, 0xbc};
+    o.opc = {0xe8, 0xed, 0x28, 0x9d, 0xeb, 0xa9, 0x52, 0xe4, 0x28, 0x3b, 0x54, 0xe8, 0x8e, 0x61, 0x83, 0xca};
+  }
   o.canal.activo = r->con_canal;
   o.canal.snr_ul = decimal("NB_UE_SNR_UL", o.canal.snr_ul);
   o.canal.snr_dl = decimal("NB_UE_SNR_DL", o.canal.snr_dl);
@@ -190,6 +209,8 @@ extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
   }
   r->spt = n_rb == 6 ? 1920 : 7680;
   r->plazo = entero("NB_UE_PLAZO", 40000);
+  r->separa = entero("NB_UE_SEPARA", 320);
+  r->despierta = getenv("NB_UE_DESPIERTA");
   r->ritmo_ns = entero("NB_UE_RITMO_US", 1000) * 1000;
   r->ceros.assign(size_t(2 * r->spt), 0);
   const int modems = int(entero("NB_UE_MODEMS", 1)), largo = o.largo_nas;
@@ -197,8 +218,13 @@ extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
     FILE *log = fopen((dir + "/ue" + (i ? std::to_string(i + 1) : "") + ".log").c_str(), "w");
     if (!log) return -1;
     o.desaparece = i < entero("NB_UE_DESAPARECEN", 0);
+    if (abonado) {
+      char imsi[24];
+      snprintf(imsi, sizeof imsi, "99970%010ld", abonado + 17 * i);
+      o.imsi = imsi;
+    }
     if (i) {
-      o.desde += entero("NB_UE_SEPARA", 320);
+      o.desde += r->separa;
       o.preambulo = (o.preambulo + 5) % 12;
       o.semilla += 0x01000193;
       o.canal.semilla++;

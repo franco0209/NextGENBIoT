@@ -1,5 +1,5 @@
 /* nextGeNBIot, núcleo propio: MAC de NB-IoT para el código en C del eNB (docs/mac.md). Decide qué se emite y qué se
- * escucha en cada subtrama. Un solo hilo, el de radio, salvo nb_mac_hay_datos y nb_mac_liberar. */
+ * escucha en cada subtrama. Un solo hilo, el de radio, salvo nb_mac_hay_datos, nb_mac_liberar y nb_mac_avisar. */
 #ifndef NB_MAC_H
 #define NB_MAC_H
 #include <stdint.h>
@@ -31,7 +31,15 @@ typedef struct {
   int tono_apartado;                        /* tono de los datos fuera del NPRACH, o -1 */
   int ul_adaptativa;
   int turno_sin_ack;                        /* sin ACK del Msg4, además de repetirlo se le da turno por si ya está conectado */
+  int aviso_ciclo, aviso_rmax;              /* paging, lo del SIB2: ciclo en tramas (con nB = T) y repeticiones de la DCI */
+  int inactividad;                          /* subtramas sin datos en ningún sentido para dormir a un módem; 0, nunca */
 } nb_mac_config_t;
+
+/* Un módem dormido al que llama el MME */
+typedef struct {
+  uint16_t indice;                          /* IMSI mod 1024: dice cuándo escucha */
+  uint8_t mmec; uint32_t m_tmsi;
+} nb_mac_aviso_t;
 
 /* Lo que el MAC pide al resto del eNB */
 typedef struct {
@@ -40,11 +48,13 @@ typedef struct {
   void (*rlc_llega)(uint16_t rnti, int lcid, const uint8_t *pdu, int n);
   const uint8_t *(*msg3)(uint16_t rnti, const uint8_t *ccch, int n);   /* los 10 bytes del Msg4, o NULL si no vale */
   void (*perdido)(uint16_t rnti);   /* conectado, pero lleva 30 s sin contestar: que el RRC cierre la conexión */
+  void (*inactivo)(uint16_t rnti);  /* conectado y sin datos: que se pida su liberación. Se repite si sigue conectado */
+  int (*aviso)(const nb_mac_aviso_t *a, int n, uint8_t *pdu, int cabe);   /* Paging-NB con esos módems: sus bytes, o 0 */
   void (*registro)(const char *linea);
 } nb_mac_entorno_t;
 
 typedef struct { uint8_t retardo, recurso, mcs, rep, ndi, ack, dci_rep, tono; } nb_mac_dci_t;
-enum { NB_MAC_NADA, NB_MAC_MIB, NB_MAC_SIB1, NB_MAC_DCI_N1, NB_MAC_DCI_N0, NB_MAC_DATOS };
+enum { NB_MAC_NADA, NB_MAC_MIB, NB_MAC_SIB1, NB_MAC_DCI_N1, NB_MAC_DCI_N0, NB_MAC_DATOS, NB_MAC_DCI_N2 };
 typedef struct {
   int que;
   uint16_t rnti;
@@ -75,6 +85,8 @@ const nb_mac_orden_t *nb_mac_cerrar(void);
 /* Desde cualquier hilo: hay datos nuevos en RLC; el RRC ha soltado la conexión */
 void nb_mac_hay_datos(uint16_t rnti);
 void nb_mac_liberar(uint16_t rnti);
+/* Desde un solo hilo (S1AP): avisar a un módem dormido en su próxima ocasión. -1 si hay demasiados a la espera */
+int nb_mac_avisar(const nb_mac_aviso_t *a);
 
 /* Ganchos de prueba sin radio: ¿empieza aquí el espacio común?, ¿se espera un Msg3? */
 int nb_mac_toca_comun(void);

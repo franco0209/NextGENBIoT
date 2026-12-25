@@ -35,6 +35,7 @@ static const nb_rrc_salida_t salida = {
       std::string x = "contexto(" + id(i); for (int k = 0; k < n; k++) x += "," + s(p[k].id) + ":" + s(p[k].teid); pon(x + ")"); },
   .s1_liberado = [](uint32_t i) { pon("liberado(" + id(i) + ")"); },
   .s1_perdido = [](uint32_t i) { pon("perdido(" + id(i) + ")"); },
+  .s1_inactivo = [](uint32_t i) { pon("inactivo(" + id(i) + ")"); },
   .crear_tuneles = [](uint16_t r, nb_rrc_portador_t *p, int n) { for (int k = 0; k < n; k++) p[k].teid = teid++; pon("crea(" + s(r) + "," + s(n) + ")"); return n; },
   .borrar_tuneles = [](uint16_t r, const uint8_t *ids, int n) { std::string x = "borra(" + s(r); for (int k = 0; k < n; k++) x += "," + s(ids[k]); pon(x + ")"); },
   .aviso = [](uint16_t, const char *x, int) { avisos.push_back(x); },
@@ -134,6 +135,16 @@ int main() {
   msg3(20, tmsi(1));                                     ES("borra(10,5) perdido(1) srb(20)");
   CIERTO(!nb_rrc_conectado(10));
 
+  // Sin datos: se dice y la conexión sigue, hasta que el MME la libere
+  nuevo();
+  CIERTO(nb_rrc_inactivo(10) == -1);                     ES("");
+  msg3(10, azar(5)); hecho.clear();
+  CIERTO(nb_rrc_inactivo(10) == -1);                     ES("");
+  sube(10, NB_RRC_UL_SETUP_COMPLETE, "a"); hecho.clear();
+  CIERTO(nb_rrc_inactivo(10) == 0);                      ES("inactivo(1)");
+  sube(10, NB_RRC_UL_NAS, "dato");                       ES("sube(1,dato)");
+  nb_rrc_liberar(ID(1));                                 ES("libera(10,2) liberado(1)");
+
   // El módem desaparece: se cierra y se avisa al MME, si es que llegó a saber de él
   nuevo();
   CIERTO(nb_rrc_perdido(10) == -1);                      ES("");
@@ -186,6 +197,7 @@ int main() {
       case 5: if (n(4)) { nb_rrc_liberar(ultimo.s1 - (uint32_t)n(60)); break; } [[fallthrough]];
       default: nb_rrc_perdido(r);
     }
+    if (n(20) == 0) nb_rrc_inactivo(r);
     cuenta();
   }
   for (uint16_t r = 1; r <= 40; r++) { nb_rrc_perdido(r); cuenta(); }

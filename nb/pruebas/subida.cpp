@@ -11,7 +11,7 @@ namespace {
 nb::sim::generador_canal g(42);
 int muestras = 7680;   // 1920: la misma señal, tal como la entregaría la radio a 1,92 MS/s
 
-struct caso { int formato, qm, n_ru, rep, tbs, pci; double snr, cfo; int retardo, envios; };
+struct caso { int formato, qm, n_ru, rep, tbs, pci; double snr, cfo; int retardo, envios; bool vecinos = false; };
 
 // Devuelve cuántos de n bloques llegan bien; falsos cuenta los entregados con bits equivocados
 int probar(const caso &k, int n, int &falsos) {
@@ -22,20 +22,31 @@ int probar(const caso &k, int n, int &falsos) {
     nb_ul_concesion_t c{};
     c.formato = k.formato; c.tono = int(g.azar()() % (k.formato == 1 ? 12 : 4)); c.qm = k.qm; c.n_ru = k.n_ru; c.rep = k.rep;
     c.rnti = 0x101 + int(g.azar()() % 1000); c.pci = k.pci; c.tbs = k.tbs;
-    nb_ul_resultado_t r{};
-    for (int e = 0; e < k.envios && !r.recibido; e++) {
+    const auto envio = [&](const nb_ul_concesion_t &que, double snr) {
       const int abs = int(g.azar()() % 9000);
       nb::sim::npusch p;
-      p.formato = k.formato; p.tono = c.tono; p.qm = k.qm; p.n_ru = k.n_ru; p.rep = k.rep; p.rnti = c.rnti; p.pci = k.pci;
+      p.formato = que.formato; p.tono = que.tono; p.qm = k.qm; p.n_ru = k.n_ru; p.rep = k.rep; p.rnti = que.rnti; p.pci = k.pci;
       p.trama = abs / 10; p.subtrama = abs % 10;
       nb::sim::canal ch;
-      ch.snr_db = k.snr; ch.cfo = k.cfo; ch.retardo = k.retardo; ch.ruido = 50;
+      ch.snr_db = snr; ch.cfo = k.cfo; ch.retardo = k.retardo; ch.ruido = 50;
       auto iq = g.pasar(nb::sim::transmitir(p, tb), ch, size_t(p.subtramas()) * nb::sim::SUBTRAMA);
       if (muestras == 1920) iq = nb::sim::a_1920(iq);
-      c.retransmision = e > 0;
-      nb_ul_empezar(&c);
+      nb_ul_empezar(&que);
+      nb_ul_resultado_t r{};
       for (int s = 0; s < p.subtramas(); s++)
         if (nb_ul_subtrama(&iq[size_t(s) * 2 * size_t(muestras)], (abs + s) / 10, (abs + s) % 10, &r)) break;
+      return r;
+    };
+    nb_ul_resultado_t r{};
+    for (int e = 0; e < k.envios && !r.recibido; e++) {
+      c.retransmision = e > 0;
+      r = envio(c, k.snr);
+      if (!k.vecinos) continue;
+      auto otro = c;                                 // y entre envío y envío, un bloque que no llega y un ACK de otros módems
+      otro.rnti++;
+      envio(otro, -15);
+      otro.rnti++, otro.formato = 2, otro.tono %= 4;
+      envio(otro, 10);
     }
     bool igual = r.recibido;
     if (k.formato == 2) igual = igual && r.ack == tb[0];
@@ -61,6 +72,7 @@ int main() {
     {"ACK y NACK, celda 301", {2, 1, 1, 1, 0, 301, 4, 50, 10, 1}, 200, 200, 200},
     {"solo ruido, datos", {1, 2, 1, 1, 88, 0, -200, 0, 0, 1}, 300, 0, 0},
     {"solo ruido, ACK", {2, 1, 1, 1, 0, 0, -200, 0, 0, 1}, 1500, 0, 8},
+    {"lo mismo que arriba con otros módems en medio (O48)", {1, 2, 4, 1, 328, 0, -3, 50, 0, 4, true}, 30, 29, 30},
   };
   int malas = 0;
   for (const int m : {7680, 1920}) for (const auto &p : pruebas) {

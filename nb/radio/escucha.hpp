@@ -1,5 +1,6 @@
 // nextGeNBIot, núcleo propio: qué NPUSCH se escucha en cada subtrama y con qué receptor.
 #pragma once
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -14,6 +15,7 @@ class Escucha {
   void configurar(const nb_radio_config_t &c, int muestras) {
     c_ = c;
     n_ = muestras;
+    bloques_ = {};
     nb_ul_muestreo(muestras);
   }
 
@@ -110,11 +112,10 @@ class Escucha {
       g.n_ru = msg3_ ? (mcs == 0 ? 4 : mcs == 1 ? 3 : 1) : N_RU[s_.dci.recurso & 7];
       g.qm = mcs < (msg3_ ? 1 : 2) ? 1 : 2;
       g.tbs = s_.bytes * 8;
-      g.retransmision = !msg3_ && s_.dci.ndi == ndi_ && g.tbs == tbs_;
-      if (g.retransmision) envio_ = ++envios_;
-      else envios_ = 1;
-      ndi_ = msg3_ ? 0 : s_.dci.ndi;           // tras un Msg3 el MAC cuenta desde NDI 0
-      tbs_ = g.tbs;
+      Bloque &b = bloques_[s_.rnti % bloques_.size()];
+      g.retransmision = !msg3_ && s_.dci.ndi == b.ndi && g.tbs == b.tbs;
+      envio_ = g.retransmision ? b.envios + 1 : 1;
+      b = {msg3_ ? 0 : s_.dci.ndi, g.tbs, envio_};   // tras un Msg3 el MAC cuenta desde NDI 0
     }
     nb_ul_empezar(&g);
   }
@@ -158,7 +159,9 @@ class Escucha {
   int n_ = 0;
   nb_mac_subida_t s_{};                        // la escucha en curso, o la última
   bool activa_ = false, empieza_ = false, msg3_ = false, nuevo_ = false;
-  int ndi_ = -1, tbs_ = 0, envio_ = 0, envios_ = 0, nuevos_ = 0, viejos_ = 0;
+  struct Bloque { int ndi = -1, tbs = 0, envios = 0; };
+  std::array<Bloque, 64> bloques_{};           // el último de cada módem: entre dos envíos del mismo se oye a los demás (O48)
+  int envio_ = 0, nuevos_ = 0, viejos_ = 0;
   nb_ul_resultado_t res_{};
   std::uint8_t bloque_[400]{};
   std::FILE *f_ = nullptr;

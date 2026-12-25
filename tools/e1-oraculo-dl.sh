@@ -14,6 +14,7 @@
 #   escala y las marcas de tiempo correctas, salen idénticas. X300_DESBORDES="12,20.5" provoca RX OVERFLOW. Añade radio.txt (frecuencias, ganancias, fallos).
 # SIN_RITMO=1: la radio falsa no espera al reloj (SEG sigue siendo tiempo de reloj: salen más subtramas).
 # HSFN=N, MSG1=SUBTRAMA: H-SFN inicial y subtrama absoluta del Msg1 falso (tools/vuelta-hipertrama.sh).
+# AJUSTES="paging = 1; inactividad = 20;": más NB_IoT_ajustes, escritos como en el .conf.
 # PERFIL=1: con radio falsa, funciones que consumen CPU (python3 tools/perfil.py <captura>).
 # Con RADIO=x300 y SIN_RITMO=0, buscar [PERFIL] en enb.log para envíos tardíos o separados
 # por más de 2 ms. Tiempos en µs salvo mono (segundos del reloj simulado). Retraso negativo = margen.
@@ -50,9 +51,9 @@ sed -e 's/@BAND@/8/' -e 's/@UL_OFFSET@/-45000000/' -e 's/@TX_GAIN@/0/' -e 's/@MC
 # Modo acceso: la referencia (8bb4c94) lee los ganchos de las variables OAI_NB_FAKE_*; desde E4b se leen de
 # la sección NB_IoT_ajustes del .conf. Se pasan las dos cosas: cada versión ignora la que no conoce.
 if [[ $MODO == acceso ]]; then
-  printf '\nNB_IoT_ajustes = { pruebas = { %smsg1_falso = %d; msg3_falso = true; }; };\n' \
-    "${HSFN:+hsfn_inicial = $HSFN; }" "${MSG1:-15000}" >> "$SALIDA/enb.conf"
+  AJUSTES+=" pruebas = { ${HSFN:+hsfn_inicial = $HSFN; }msg1_falso = ${MSG1:-15000}; msg3_falso = true; };"
 fi
+[[ -z ${AJUSTES:-} ]] || printf '\nNB_IoT_ajustes = { %s };\n' "$AJUSTES" >> "$SALIDA/enb.conf"
 
 HERR=${HERRAMIENTAS:-$IMG}
 RADIO_SO="$SALIDA/liboai_device.so"

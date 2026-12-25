@@ -17,6 +17,10 @@ inline std::array<std::uint8_t, 3> dci_n1(const nb_mac_dci_t &d) {
           std::uint8_t(d.ndi << 7 | d.ack << 3 | d.dci_rep << 1)};
 }
 inline constexpr int BITS_DCI = 23;
+// La de los avisos, de 15 bits (TS 36.212 6.4.3.3)
+inline std::array<std::uint8_t, 2> dci_n2(const nb_mac_dci_t &d) {
+  return {std::uint8_t(1 << 7 | d.recurso << 4 | d.mcs), std::uint8_t(d.rep << 4 | d.dci_rep << 1)};
+}
 
 // Repeticiones del NPDCCH según el campo de la DCI y Rmax (TS 36.213, tabla 16.6-1); 0 si el campo no vale
 constexpr int repeticiones_dci(int campo, int rmax) {
@@ -55,6 +59,12 @@ class Ordenes {
       const auto x = dci_n0(b.dci);
       decir("DCI N0 content:%d %d %d", x[0], x[1], x[2]);
       nb_dl_dci(b.rnti, x.data(), BITS_DCI, repeticiones_dci(b.dci.dci_rep, b.rmax ? b.rmax : RMAX_MODEM), b.desde_k0);
+      break;
+    }
+    case NB_MAC_DCI_N2: {               // campo de repeticiones: TS 36.213 tabla 16.6-2, con Rmax hasta 128
+      const auto x = dci_n2(b.dci);
+      hubo_dci_ = true;
+      nb_dl_dci(b.rnti, x.data(), 15, 1 << b.dci.dci_rep, b.desde_k0);
       break;
     }
     case NB_MAC_DATOS:

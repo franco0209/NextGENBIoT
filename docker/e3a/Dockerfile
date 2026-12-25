@@ -49,6 +49,7 @@ RUN --mount=type=cache,target=/ccache,id=nextgenbiot-ccache \
     && g++ -std=c++20 -O2 -mavx2 -ffp-contract=off -g -fsanitize=address,undefined -Wall -Wextra -Werror -I/opt/nb/radio -I/opt/nb/mac -I/opt/nb/phy/dl -I/opt/nb/phy/ul /opt/nb/pruebas/radio.cpp \
          /opt/nb/radio/nb_radio.cpp /opt/nb/phy/dl/nb_dl.cpp /opt/nb/phy/ul/nb_ul.cpp -o /tmp/radio && /tmp/radio \
     && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Wno-missing-field-initializers -Werror /opt/nb/pruebas/mac.cpp -o /tmp/mac && /tmp/mac \
+    && g++ -std=c++20 -O2 -march=haswell -g -fsanitize=address,undefined -Wall -Wextra -Werror /opt/nb/pruebas/nas.cpp -o /tmp/nas && /tmp/nas \
     && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror /opt/nb/pruebas/rrc.cpp /opt/nb/rrc/nb_rrc.cpp -o /tmp/rrc \
     && ASAN_OPTIONS=detect_leaks=0 /tmp/rrc \
     && g++ -std=c++20 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror /opt/nb/pruebas/s1ap.cpp /opt/nb/s1ap/nb_s1ap.cpp -o /tmp/s1ap && /tmp/s1ap \

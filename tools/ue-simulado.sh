@@ -28,6 +28,7 @@
 # UL_ADAPTATIVA=1: concesiones de subida según la SNR medida (ul_adaptativa).
 # TURNO_SIN_ACK=1: si no se oye el ACK del Msg4, turno de subida por si el módem ya está conectado (turno_sin_ack).
 # MSG3_MCS=0..2: MCS del Msg3 (msg3_mcs): 2, 8 ms en QPSK, el de campo; 0, 32 ms en BPSK, que aguanta mucha menos señal.
+# AJUSTES: más NB_IoT_ajustes, escritos como en el .conf (AJUSTES="paging = 1; inactividad = 20;").
 # PIERDE=n: una de cada n subidas de datos no sale al aire; el eNB la pide otra vez y todo tiene que llegar igual.
 # G_CSS=4: espacio de búsqueda común cada 64 subtramas en vez de 256, con los temporizadores del módem iguales en ms.
 # MODEMS=n (caso normal): n módems en la misma celda, que entran con SEPARA subtramas entre uno y otro (320); a cada uno se le
@@ -80,6 +81,7 @@ EN_NPRACH=; [[ ${UL_EN_NPRACH:-0} == 0 ]] || EN_NPRACH=' ul_en_nprach = true;'
 [[ ${UL_ADAPTATIVA:-0} == 0 ]] || EN_NPRACH+=' ul_adaptativa = true;'
 [[ ${TURNO_SIN_ACK:-0} == 0 ]] || EN_NPRACH+=' turno_sin_ack = true;'
 [[ -z ${MSG3_MCS:-} ]] || EN_NPRACH+=" msg3_mcs = $MSG3_MCS;"
+[[ -z ${AJUSTES:-} ]] || EN_NPRACH+=" $AJUSTES"
 printf '\nNB_IoT_ajustes = { ul_receptor = "%s";%s };\n' "$RECEPTOR" "$EN_NPRACH" >> "$SALIDA/enb.conf"
 
 if [[ -n ${BIBLIOTECA:-} ]]; then cp "$BIBLIOTECA" "$SALIDA/liboai_device.so"

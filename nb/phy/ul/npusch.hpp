@@ -68,19 +68,26 @@ class receptor_npusch_nb : public receptor_npusch {
   using cf = std::complex<float>;
 
  public:
-  explicit receptor_npusch_nb(int muestras = 7680) : muestras_(muestras) {}
+  explicit receptor_npusch_nb(int muestras = 7680) : muestras_(muestras) {
+    for (auto &m : medias_) m.suma.reserve(3 * (1000 + 24 + 4));     // que no se reserve memoria en pleno funcionamiento
+  }
   std::string nombre() const override { return muestras_ == 1920 ? "nuevo-1920" : "nuevo"; }
   int muestras() const override { return muestras_; }
 
   void empezar(const concesion &c) override {
-    const bool sigue = !c.nuevo && c.formato == 1 && c.tbs == c_.tbs && c.rnti == c_.rnti && !recibido_ && !suma_.empty();
     c_ = c;
     recibido_ = false;
     n_ = 0;
     const int nsf = c.formato == 1 ? 8 * c.n_ru : 2;
     y_.assign(size_t(nsf) * 14, 0.f);
-    const int K = c.tbs + 24;
-    if (c.formato == 1 && !sigue) suma_.assign(size_t(3) * (K + 4), 0.f);
+    if (c.formato == 1) {
+      a_medias &m = medias_[size_t(c.rnti) % medias_.size()];
+      if (c.nuevo || m.rnti != c.rnti || m.tbs != c.tbs) {
+        m.rnti = c.rnti;
+        m.tbs = c.tbs;
+        m.suma.assign(size_t(3) * (c.tbs + 24 + 4), 0.f);
+      }
+    }
     if (c.formato == 2) metrica_ = {0, 0};
     if (c_dmrs_.size() < size_t(2 * nsf * c.rep)) c_dmrs_ = secuencia_gold(35, size_t(2 * nsf * c.rep));
     // giro conocido de cada símbolo (10.1.5): e^{jφ}, con período de 28 símbolos (φ̂ avanza π cada subtrama)
@@ -178,6 +185,7 @@ class receptor_npusch_nb : public receptor_npusch {
   void procesar(int rep) {
     const int N = int(y_.size()), ranura0 = rep * N / 7;
     if (c_.formato == 2) { procesar_ack(ranura0); return; }
+    a_medias &mia = medias_[size_t(c_.rnti) % medias_.size()];
     const uint32_t abs = uint32_t(trama_ * 10 + sf_);
     const uint32_t ci = (uint32_t(c_.rnti) << 14) + ((abs / 10 % 2) << 13) + ((abs % 10) << 9) + uint32_t(c_.pci);
     const int qm = c_.qm, G = N / 7 * 6 * qm, K = c_.tbs + 24;
@@ -215,7 +223,7 @@ class receptor_npusch_nb : public receptor_npusch {
         if (qm == 1) { llr[k] = signo(z.real() + z.imag(), c[k]); k++; }
         else { llr[k] = signo(z.real(), c[k]); llr[k + 1] = signo(z.imag(), c[k + 1]); k += 2; }
       }
-      total = suma_;
+      total = mia.suma;
       for (int k = 0; k < G; k++) total[pos[k]] += std::clamp(llr[k], -30.f, 30.f);
       // 4. turbo, si la información que suman las LLR alcanza para los K bits: por debajo no hay código que lo salve
       if (informacion(total) < .95f * float(K)) break;
@@ -223,6 +231,7 @@ class receptor_npusch_nb : public receptor_npusch {
       if (turbo_.decodificar(total, K, ultima ? (K < 1000 ? 8 : 6) : 5, bits_, ultima ? nullptr : &app).crc_ok) {
         bits_.resize(size_t(c_.tbs));
         recibido_ = true;
+        mia.rnti = 0;                             // completo: si se repitiera, desde cero
         return;
       }
       if (ultima) break;
@@ -238,7 +247,7 @@ class receptor_npusch_nb : public receptor_npusch {
         g.w += std::norm(x);
       }
     }
-    suma_ = total;                                // para la siguiente repetición o retransmisión
+    mia.suma = total;                             // para la siguiente repetición o retransmisión
   }
 
   // Información mutua que aportan las LLR, en bits: suma de 1 - H(p), con p la probabilidad de error de cada una
@@ -312,6 +321,11 @@ class receptor_npusch_nb : public receptor_npusch {
     return r;
   }
 
+  // Lo que lleva sumado cada módem de su bloque a medias: entre dos envíos del mismo bloque se oye a los demás (O48). Los RNTI
+  // del MAC son 64 seguidos: a cada uno le toca su sitio
+  struct a_medias { int rnti = 0, tbs = 0; std::vector<float> suma; };
+  std::array<a_medias, 64> medias_;
+
   int muestras_;
   concesion c_;
   demodulador_tono demod_;
@@ -319,7 +333,6 @@ class receptor_npusch_nb : public receptor_npusch {
   std::array<cf, 28> giro_{};
   std::vector<uint8_t> c_dmrs_, bits_;
   std::vector<cf> y_, h_;
-  std::vector<float> suma_;
   std::array<float, 2> metrica_{};
   int n_ = 0, trama_ = 0, sf_ = 0;
   bool recibido_ = false;

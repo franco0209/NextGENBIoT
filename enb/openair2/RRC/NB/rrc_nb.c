@@ -196,12 +196,15 @@ static void s1_liberado(uint32_t s1)
   itti_send_msg_to_task(TASK_S1AP, INSTANCIA, m);
 }
 
-static void s1_perdido(uint32_t s1)
+static void pedir_liberacion(uint32_t s1, int inactivo)
 {
   MessageDef *m = itti_alloc_new_message(TASK_RRC_ENB, S1AP_UE_CONTEXT_RELEASE_REQ);
   S1AP_UE_CONTEXT_RELEASE_REQ(m).eNB_ue_s1ap_id = s1;
+  S1AP_UE_CONTEXT_RELEASE_REQ(m).inactivo = inactivo;
   itti_send_msg_to_task(TASK_S1AP, INSTANCIA, m);
 }
+static void s1_perdido(uint32_t s1) { pedir_liberacion(s1, 0); }
+static void s1_inactivo(uint32_t s1) { pedir_liberacion(s1, 1); }
 
 _Static_assert(NB_RRC_MAX_PORTADORES <= GTPV1U_MAX_BEARERS_PER_UE && NB_RRC_MAX_PORTADORES <= S1AP_MAX_E_RAB,
                "los portadores del nucleo caben en GTP-U y en S1AP");
@@ -248,7 +251,7 @@ static void configurar(const RrcConfigurationReq *q)
   static const nb_rrc_salida_t salida = {
       .abrir_srb = abrir_srb, .enviar_nas = enviar_nas, .enviar_liberacion = enviar_liberacion,
       .s1_inicial = s1_inicial, .s1_nas = s1_nas, .s1_nas_no_entregado = s1_nas_no_entregado,
-      .s1_contexto_hecho = s1_contexto_hecho, .s1_liberado = s1_liberado, .s1_perdido = s1_perdido,
+      .s1_contexto_hecho = s1_contexto_hecho, .s1_liberado = s1_liberado, .s1_perdido = s1_perdido, .s1_inactivo = s1_inactivo,
       .crear_tuneles = crear_tuneles, .borrar_tuneles = borrar_tuneles, .aviso = aviso};
   AssertFatal(nb_ajustes()->cp_ciot, "cp_ciot = false ya no existe: el eNB solo lleva los datos por NAS (CP-CIoT)\n");
   AssertFatal(nb_rrc_iniciar(&salida, (uint32_t)time(NULL)) == 0, "el nucleo RRC no arranca\n");
@@ -321,6 +324,11 @@ static void atender(MessageDef *m)
     nb_rrc_perdido(RRC_MAC_UE_PERDIDO(m).rnti);
     break;
 
+  case RRC_MAC_UE_INACTIVO:
+    LOG_I(RRC, "UE %x: sin datos; se pide al MME que lo duerma\n", RRC_MAC_UE_INACTIVO(m).rnti);
+    nb_rrc_inactivo(RRC_MAC_UE_INACTIVO(m).rnti);
+    break;
+
   case RRC_DCCH_DATA_IND: {
     nb_rrc_ul_t ul;
     void *asn;
@@ -355,7 +363,7 @@ static void atender(MessageDef *m)
   case GTPV1U_ENB_DELETE_TUNNEL_RESP: /* no se espera */
     break;
 
-  default: /* paging incluido: S1AP no lo pasa todavía */
+  default:
     LOG_W(RRC, "mensaje sin atender: %s\n", ITTI_MSG_NAME(m));
   }
 }

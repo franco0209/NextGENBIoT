@@ -466,3 +466,39 @@ Que el módem no atienda el Msg4 repetido es nuestra lectura de la norma; falta 
 El MAC manda el Msg4 por su cuenta y el RLC lo prepara el hilo del RRC, sin que nadie lo espere. Si ese hilo se retrasa, el Msg5 lo atiende el RLC de la conexión anterior: lo toma por repetido, lo confirma y lo tira. El módem cree que llegó, el MME no se entera y el eNB sigue dando turnos vacíos.
 
 A velocidad real hacen falta unos 300 ms de retraso con los valores de campo, y menos con el espacio común cada 64 ms, así que es raro. Se arregla al reescribir el RLC, o esperando a que esté listo antes de mandar el Msg4.
+
+## O48 — Con varios módems, repetir un bloque de subida no servía
+
+**Estado: corregido en simulación (24-12-2026).** Siempre activo: no cambia nada de lo que se emite. Es un fallo nuestro (receptor de E6b y capa de radio), no de OAI: el receptor heredado no suma nunca.
+
+**Cómo se encontró.** Midiendo los [avisos a módems dormidos](paging.md) con doce módems a la vez: a 0 dB, uno repitió el mismo mensaje más de quince veces sin que el eNB lo descifrara. Ahora, en la misma medida, ningún bloque necesita más de dos envíos.
+
+**Qué pasaba [Medido].** Cuando un bloque llega con errores, el receptor guarda lo recibido y le suma el siguiente envío: así descifra señales que ningún envío suelto permite. Había sitio para un solo bloque en toda la celda, y para saber si un envío era repetido se miraba el último bloque de cualquiera. En cuanto otro módem hablaba en medio, o mandaba un ACK, lo acumulado se perdía. Con un solo módem no pasa, y todas las pruebas de repeticiones eran con uno.
+
+**Qué se cambió** (`nb/phy/ul/npusch.hpp`, `nb/radio/escucha.hpp`). Cada módem tiene su propia suma y su propia cuenta de envíos: 64 sitios, uno por RNTI, 790 kB que se reservan al arrancar.
+
+**Comprobado.**
+
+- El receptor suelto, 328 bits a −3 dB con hasta cuatro envíos y otros dos módems en medio: antes llegaban 0 de 30 bloques; ahora, los 30 (`nb/pruebas/subida.cpp`, en cada construcción). `nb/pruebas/radio.cpp` comprueba la cuenta de envíos de cada módem.
+- El eNB entero con cuatro módems, `msg3_mcs = 0` y `turno_sin_ack` (384 accesos por punto; tiempos a cuatro veces el real):
+
+| | Antes, 0 dB | Ahora, 0 dB | Antes, −2 dB | Ahora, −2 dB |
+|---|---|---|---|---|
+| Bloques de subida perdidos | 70 % | 27 % | 77 % | 58 % |
+| Accesos que se atascan y tienen que volver a entrar | 136 | 0 | 62 | 0 |
+| Respuesta NAS, el 90 % en menos de | 11,1 s | 2,6 s | 12,1 s | 4,2 s |
+
+- Doce módems dormidos a los que llama Open5GS, a tiempo real: a 0 dB se contesta el 100 % de las llamadas en vez del 36; a −2 dB, el 100 en vez del 61 (36 llamadas por punto).
+- Con un solo módem nada cambia: 5090 bloques idénticos bit a bit. A 2 dB o más tampoco se nota.
+
+## O49 — Con la celda llena, la orden de dormir podía no salir nunca
+
+**Estado: corregido en simulación (24-12-2026).** Siempre activo, y cambia lo que sale al aire al soltar una conexión: la orden sale aunque tarde en tocarle turno, y a un módem que no la confirma se le insiste algo más. Falta el campo. Es un fallo nuestro (MAC de E8), no de OAI.
+
+**Cómo se encontró.** Con doce módems que Open5GS duerme a la vez, entre una y cuatro órdenes por pasada no llegaban a emitirse.
+
+**Qué pasaba [Medido].** El eNB da 2 s al módem para confirmar la orden de liberar, y los contaba desde que se la daba el MME, no desde que la emitía. Si había muchos esperando turno, el plazo se agotaba antes y la conexión se cerraba sin decírselo al módem. La red lo daba por dormido y él seguía creyéndose conectado: gasta batería y no oye los avisos.
+
+**Qué se cambió** (`nb/mac/mac.hpp`). El plazo cuenta desde que la orden sale. Mientras espera turno o se está repitiendo, el límite son 30 s.
+
+**Comprobado.** `nb/pruebas/mac.cpp` suelta a la vez hasta veinte módems que no oyen la orden hasta la tercera vez: todos la confirman, y sin el arreglo la prueba falla. Con el eNB entero y Open5GS, las últimas ocho medidas dieron 370 órdenes y salieron todas, menos cuatro que cortó el final de la medida.

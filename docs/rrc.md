@@ -19,6 +19,7 @@ Libre --Msg3--> EsperaMsg5 --Msg5--> Conectada --orden del MME--> Libre
 - Un mensaje que no toca en el estado de la conexión se descarta y queda en el registro.
 - Un Msg3 con el RNTI o la identidad de otra conexión acaba con la anterior. Nada pasa de una a otra: ni identidad, ni identificador S1AP, ni túneles.
 - Un módem que lleva 30 s sin contestar: se pide al MME que lo libere. Si el MME aún no lo conoce, se cierra sin más.
+- Un módem sin datos (`inactividad`): se pide al MME que lo duerma. La conexión sigue abierta hasta que llega su orden; si el MME no contestó a su primer mensaje, la suelta S1AP ([avisos](paging.md)).
 - Con la tabla llena (32) sale quien más lleva sin mandar el Msg5.
 - El Msg4 es el mismo para todos los módems: se codifica al arrancar y el MAC lo recibe en su propio hilo.
 - El NAS de subida se copia para S1AP, que lo libera al codificarlo. Antes se perdía el mensaje entero en cada subida.
@@ -41,4 +42,4 @@ Libre --Msg3--> EsperaMsg5 --Msg5--> Conectada --orden del MME--> Libre
 ## Requisitos anotados para las capas siguientes
 
 - **S1AP:** los cuatro que había están resueltos en el [S1AP propio](s1ap.md). El identificador `eNB-UE-S1AP-ID` lo pone ahora el RRC.
-- **MAC:** paging, y volver a pedir un Msg3 que llega mal.
+- **MAC:** volver a pedir un Msg3 que llega mal.

@@ -28,12 +28,16 @@
 #include "S1ap-SupportedTAs-Item.h"
 #include "S1ap-SupportedTAs.h"
 #include "S1ap-TAI.h"
+#include "S1ap-TAIItem.h"
+#include "S1ap-TAIList.h"
 #include "S1ap-TimeToWait.h"
 #include "S1ap-UE-S1AP-ID-pair.h"
 #include "S1ap-UE-S1AP-IDs.h"
 #include "S1ap-UE-associatedLogicalS1-ConnectionItem.h"
 #include "S1ap-UE-associatedLogicalS1-ConnectionListRes.h"
 #include "S1ap-UE-associatedLogicalS1-ConnectionListResAck.h"
+#include "S1ap-UEIdentityIndexValue.h"
+#include "S1ap-UEPagingID.h"
 
 #define ID(x) S1ap_ProtocolIE_ID_id_##x
 #define PROC(x) S1ap_ProcedureCode_id_##x
@@ -225,11 +229,11 @@ size_t s1_cod_portadores_no(uint8_t *b, uint32_t mme, uint32_t enb, const uint8_
   return acabar(b, &o, 1, PROC(E_RABSetup), RECHAZAR);
 }
 
-size_t s1_cod_pide_liberar(uint8_t *b, uint32_t mme, uint32_t enb)
+size_t s1_cod_pide_liberar(uint8_t *b, uint32_t mme, uint32_t enb, int inactivo)
 {
   OBRA(o);
   poner_ids(&o, RECHAZAR, mme, enb);
-  poner_causa(&o, S1ap_CauseRadioNetwork_radio_connection_with_ue_lost);
+  poner_causa(&o, inactivo ? S1ap_CauseRadioNetwork_user_inactivity : S1ap_CauseRadioNetwork_radio_connection_with_ue_lost);
   return acabar(b, &o, 0, PROC(UEContextReleaseRequest), RECHAZAR);
 }
 
@@ -374,6 +378,35 @@ static int leer_reinicio(cuerpo_t *c, s1_mensaje_t *m)
   return mal ? -1 : 0;
 }
 
+static int leer_aviso(cuerpo_t *c, s1_mensaje_t *m)
+{
+  S1ap_UEIdentityIndexValue_t *i = VALOR(c, UEIdentityIndexValue, UEIdentityIndexValue);
+  S1ap_UEPagingID_t *u = VALOR(c, UEPagingID, UEPagingID);
+  S1ap_TAIList_t *l = VALOR(c, TAIList, TAIList);
+  const S1ap_S_TMSI_t *t = u && u->present == S1ap_UEPagingID_PR_s_TMSI ? &u->choice.s_TMSI : NULL;
+  int mal = !i || i->size != 2 || !t || t->mMEC.size != 1 || t->m_TMSI.size != 4 || !l || l->list.count > S1_MAX_ZONAS;
+  if (!mal) {
+    const uint8_t *b = t->m_TMSI.buf;
+    m->indice = (uint16_t)(i->buf[0] << 2 | i->buf[1] >> 6);
+    m->mmec = t->mMEC.buf[0];
+    m->m_tmsi = (uint32_t)b[0] << 24 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 8 | b[3];
+  }
+  for (int k = 0; !mal && k < l->list.count; k++) {
+    S1ap_TAIItem_t *z = l->list.array[k]->id == ID(TAIItem) ? valor(l->list.array[k], &asn_DEF_S1ap_TAIItem) : NULL;
+    if (!z || z->tAI.pLMNidentity.size != 3 || z->tAI.tAC.size != 2) mal = 1;
+    else {
+      s1_zona_t *s = &m->zona[m->n_zonas++];
+      memcpy(s->plmn.b, z->tAI.pLMNidentity.buf, 3);
+      s->tac = (uint16_t)(z->tAI.tAC.buf[0] << 8 | z->tAI.tAC.buf[1]);
+    }
+    if (z) ASN_STRUCT_FREE(asn_DEF_S1ap_TAIItem, z);
+  }
+  if (i) ASN_STRUCT_FREE(asn_DEF_S1ap_UEIdentityIndexValue, i);
+  if (u) ASN_STRUCT_FREE(asn_DEF_S1ap_UEPagingID, u);
+  if (l) ASN_STRUCT_FREE(asn_DEF_S1ap_TAIList, l);
+  return mal ? -1 : 0;
+}
+
 static int leer(cuerpo_t *c, s1_mensaje_t *m)
 {
   leer_causa(c, &m->causa);
@@ -399,6 +432,8 @@ static int leer(cuerpo_t *c, s1_mensaje_t *m)
     return leer_liberar(c, &m->id);
   case S1_REINICIO:
     return leer_reinicio(c, m);
+  case S1_AVISO:
+    return leer_aviso(c, m);
   case S1_ERROR:
     leer_ids(c, &m->id);          /* las dos son opcionales */
     return 0;
@@ -417,7 +452,8 @@ int s1_descodificar(const uint8_t *b, size_t n, s1_mensaje_t *m)
     const long p = m->procedimiento = (int)q->procedureCode;
     if (pdu->present == S1AP_PDU_PR_initiatingMessage)
       m->tipo = p == PROC(downlinkNASTransport) ? S1_NAS : p == PROC(InitialContextSetup) ? S1_CONTEXTO : p == PROC(E_RABSetup) ? S1_PORTADORES
-              : p == PROC(UEContextRelease) ? S1_LIBERAR : p == PROC(Reset) ? S1_REINICIO : p == PROC(ErrorIndication) ? S1_ERROR : S1_OTRO;
+              : p == PROC(UEContextRelease) ? S1_LIBERAR : p == PROC(Reset) ? S1_REINICIO : p == PROC(ErrorIndication) ? S1_ERROR
+              : p == PROC(Paging) ? S1_AVISO : S1_OTRO;
     else if (p == PROC(S1Setup))
       m->tipo = pdu->present == S1AP_PDU_PR_successfulOutcome ? S1_SETUP_SI : S1_SETUP_NO;
     cuerpo_t *c = NULL;

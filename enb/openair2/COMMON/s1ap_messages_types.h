@@ -421,6 +421,7 @@ typedef struct s1ap_ue_release_command_s {
 // S1AP <-- RRC messages
 typedef struct s1ap_ue_release_req_s {
   unsigned      eNB_ue_s1ap_id:24;
+  unsigned      inactivo:1;           /* sigue conectado, sin datos; si no, el modem ya no esta */
 } s1ap_ue_release_req_t;
 
 #endif /* S1AP_MESSAGES_TYPES_H_ */

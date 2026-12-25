@@ -10,6 +10,8 @@
 #include "s1ap_nb.h"
 #include "codec_s1ap.h"
 #include "enlace_sctp.h"
+#include "nb_ajustes.h"
+#include "nb_mac.h"
 #include "nb_s1ap.h"
 #include "assertions.h"
 #include "intertask_interface.h"
@@ -90,7 +92,7 @@ static void soltar(uint32_t enb)
 
 static void pedir_liberacion(const nb_s1ap_conexion_t *c)
 {
-  enviar(c->flujo, s1_cod_pide_liberar(sale, c->mme, c->enb), "UE Context Release Request");
+  enviar(c->flujo, s1_cod_pide_liberar(sale, c->mme, c->enb, 0), "UE Context Release Request");
 }
 
 /* ---------------------------------------------------------------- del MME */
@@ -107,6 +109,18 @@ static void a_rrc_portadores(const s1_mensaje_t *q, e_rab_t *e)
   }
 }
 _Static_assert(S1_MAX_PORTADORES <= S1AP_MAX_E_RAB, "los portadores de un mensaje caben en el del RRC");
+
+/* El MME llama a un módem dormido. No pasa por el RRC, que de los dormidos no guarda nada: el MAC lo emite cuando escuche */
+static void avisar(const s1_mensaje_t *q)
+{
+  const nb_mac_aviso_t a = {.indice = q->indice, .mmec = q->mmec, .m_tmsi = q->m_tmsi};
+  int aqui = 0;
+  for (int k = 0; k < q->n_zonas; k++) aqui |= q->zona[k].tac == celda.tac && !memcmp(q->zona[k].plmn.b, celda.plmn.b, 3);
+  if (!aqui) LOG_W(S1AP, "aviso del MME para otra zona: se ignora\n");
+  else if (!nb_ajustes()->paging) LOG_W(S1AP, "el MME llama al modem %02x%08x, pero paging esta apagado (NB_IoT_ajustes)\n", a.mmec, a.m_tmsi);
+  else if (nb_mac_avisar(&a) != 0) LOG_W(S1AP, "demasiados avisos del MME a la vez: se descarta uno\n");
+  else LOG_I(S1AP, "el MME llama al modem %02x%08x\n", a.mmec, a.m_tmsi);
+}
 
 static void del_mme(const s1_mensaje_t *q)
 {
@@ -181,6 +195,10 @@ static void del_mme(const s1_mensaje_t *q)
   case S1_ERROR:
     LOG_W(S1AP, "Error Indication del MME (causa %d:%d), eNB-UE-S1AP-ID %u\n", q->causa.grupo, q->causa.valor, enb);
     if (q->id.hay_enb) nb_s1ap_soltar(enb);   /* el MME no sabe seguir con ella (TS 36.413 10.6): que el modem vuelva a entrar */
+    return;
+
+  case S1_AVISO:
+    avisar(q);
     return;
 
   case S1_OTRO:
@@ -319,9 +337,17 @@ static void del_enb(MessageDef *m)
       enviar(era.flujo, s1_cod_liberado(sale, era.mme, era.enb), "UE Context Release Complete");
     break;
 
-  case S1AP_UE_CONTEXT_RELEASE_REQ:
-    nb_s1ap_perdida(S1AP_UE_CONTEXT_RELEASE_REQ(m).eNB_ue_s1ap_id);
+  case S1AP_UE_CONTEXT_RELEASE_REQ: {
+    const uint32_t enb = S1AP_UE_CONTEXT_RELEASE_REQ(m).eNB_ue_s1ap_id;
+    if (!S1AP_UE_CONTEXT_RELEASE_REQ(m).inactivo) nb_s1ap_perdida(enb);
+    else if ((c = nb_s1ap_del_rrc(enb)))                            /* sigue en pie hasta que lo mande el MME */
+      enviar(c->flujo, s1_cod_pide_liberar(sale, c->mme, c->enb, 1), "UE Context Release Request");
+    else {                                                          /* ni la tiene ni la va a soltar */
+      LOG_W(S1AP, "el MME no ha contestado al primer mensaje de la conexion %u: se suelta\n", enb);
+      nb_s1ap_soltar(enb);
+    }
     break;
+  }
 
   default:
     LOG_W(S1AP, "mensaje sin atender: %s\n", ITTI_MSG_NAME(m));

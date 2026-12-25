@@ -30,6 +30,8 @@ void mac_nb_configurar(int cc, const rrc_eNB_carrier_data_NB_IoT_t *p)
   const RACH_Info_NB_r13_t *rach = r->rach_ConfigCommon_r13.rach_InfoList_r13.list.array[0];
   const int periodo_css = (1 << n->npdcch_NumRepetitions_RA_r13) * g[n->npdcch_StartSF_CSS_RA_r13];
   const int repite = 4 << sib1 % 3;        /* TS 36.213, tablas 16.4.1.3-3 y -4 */
+  const PCCH_Config_NB_r13_t *pcch = &r->pcch_Config_r13;
+  AssertFatal(pcch->nB_r13 == PCCH_Config_NB_r13__nB_r13_oneT, "el MAC coloca los avisos para nB = T\n");
   nb_mac_config_t c = {
     .sib1_periodo = 256 / repite,
     .sib1_inicio = repite == 16 ? p->physCellId % 2 : p->physCellId % (16 / repite) * 16,
@@ -46,6 +48,8 @@ void mac_nb_configurar(int cc, const rrc_eNB_carrier_data_NB_IoT_t *p)
     .tono_apartado = en_nprach ? nb_radio_tono_libre() : -1,
     .ul_adaptativa = nb_ajustes()->ul_adaptativa,
     .turno_sin_ack = nb_ajustes()->turno_sin_ack,
+    .aviso_ciclo = 128 << pcch->defaultPagingCycle_r13, .aviso_rmax = 1 << pcch->npdcch_NumRepetitionPaging_r13,
+    .inactividad = 1000 * nb_ajustes()->inactividad,
   };
   for (int i = 0; i < 3; i++)
     c.css_rmax[i] = 1 << r->nprach_Config_r13.nprach_ParametersList_r13.list.array[i < niveles ? i : 0]->npdcch_NumRepetitions_RA_r13;

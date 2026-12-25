@@ -8,6 +8,7 @@
 #include "LAYER2/RLC/rlc.h"
 #include "LAYER2/PDCP_v10.1.0/pdcp.h"
 #include "RRC/L2_INTERFACE/openair_rrc_L2_interface.h"
+#include "RRC/NB/codec_nb.h"
 #include "UTIL/LOG/log.h"
 #include "assertions.h"
 #include "intertask_interface.h"
@@ -42,11 +43,18 @@ static void perdido(uint16_t rnti)
   RRC_MAC_UE_PERDIDO(m).rnti = rnti;
   itti_send_msg_to_task(TASK_RRC_ENB, 0, m);
 }
+static void inactivo(uint16_t rnti)
+{
+  MessageDef *m = itti_alloc_new_message(TASK_MAC_ENB, RRC_MAC_UE_INACTIVO);
+  RRC_MAC_UE_INACTIVO(m).rnti = rnti;
+  itti_send_msg_to_task(TASK_RRC_ENB, 0, m);
+}
+static int aviso(const nb_mac_aviso_t *a, int n, uint8_t *pdu, int cabe) { return (int)nb_codec_aviso(pdu, (size_t)cabe, a, n); }
 static void registro(const char *linea) { LOG_I(MAC, "%s\n", linea); }
 
 void mac_nb_iniciar(const nb_mac_config_t *c)
 {
-  static const nb_mac_entorno_t entorno = {rlc_pendiente, rlc_saca, rlc_llega, msg3, perdido, registro};
+  static const nb_mac_entorno_t entorno = {rlc_pendiente, rlc_saca, rlc_llega, msg3, perdido, inactivo, aviso, registro};
   nb_mac_iniciar(c, &entorno);
 }
 

@@ -43,6 +43,12 @@ int main(int argc, char **argv)
   static volatile unsigned suma;
   semilla = (unsigned)atoi(argv[2]);
   static unsigned char b[2000], otra[20000];
+  /* Los avisos que manda el eNB (Paging-NB), hechos a mano bit a bit; llenos caben en un bloque de 680 bits */
+  static const nb_mac_aviso_t quien[16] = {{1, 1, 0xc00000ad}, {2, 0x5a, 0xffffffff}};
+  if (nb_codec_aviso(otra, 85, quien, 1) != 7 || memcmp(otra, b, hex("40001c00000ad0", b)) ||
+      nb_codec_aviso(otra, 85, quien, 2) != 12 || memcmp(otra, b, hex("40801c00000ad0b5fffffffe", b)) ||
+      nb_codec_aviso(otra, 85, quien, 15) != 82 || nb_codec_aviso(otra, 85, quien, 16) != 0 || nb_codec_aviso(otra, 85, quien, 17) != 0)
+    return printf("Paging-NB mal codificado\n"), 1;
   for (long i = 0; i < total; i++) {
     const int dcch = i & 1;
     const char *const *base = dcch ? DCCH : CCCH;
@@ -99,7 +105,7 @@ def main():
         with open(fuente, "w", encoding="utf-8") as f:
             f.write(PRUEBA)
         subprocess.run(["gcc", "-std=gnu99", "-O1", "-g", "-w", "-fsanitize=address", "-DASN1_MINIMUM_VERSION=924",
-                        "-I/opt/oai/openair2/RRC/NB", "-I/opt/nb/rrc", "-I%s/CMakeFiles/Rel14" % OBRA, fuente,
+                        "-I/opt/oai/openair2/RRC/NB", "-I/opt/nb/rrc", "-I/opt/nb/mac", "-I%s/CMakeFiles/Rel14" % OBRA, fuente,
                         "%s/libRRC_LIB.a" % OBRA, "-lm", "-o", binario], check=True)
         entorno = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:allocator_may_return_null=1")
         hijos = [subprocess.Popen([binario, total, str(s)], env=entorno) for s in range(1, procesos + 1)]

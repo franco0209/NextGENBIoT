@@ -8,15 +8,20 @@
 // Sin canal, toda pérdida es un ERROR. Con canal (opciones_ue::canal) el módem hace lo que uno real cuando algo no llega:
 // repite el preámbulo, contesta NACK, suma reenvíos y repite en RLC. Lo que se lleva el canal se anota como PERDIDA; ERROR
 // sigue siendo solo lo que el eNB hace fuera de norma. Cada acceso acaba en una línea RESUMEN.
+//
+// Con NAS de verdad (opciones_ue::imsi, ue_nas.hpp) el módem se registra en un núcleo real y, al soltarlo la red, se duerme: solo
+// abre los ojos en su subtrama de avisos (TS 36.304 7, con la configuración leída del SIB2) y vuelve a entrar si le llaman.
 #pragma once
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <deque>
+#include <memory>
 #include <string>
 #include <vector>
 #include "canal.hpp"
 #include "ue_bajada.hpp"
+#include "ue_nas.hpp"
 #include "ue_npusch.hpp"
 #include "ue_receptor.hpp"
 #include "ue_rlc.hpp"
@@ -40,6 +45,10 @@ inline constexpr int TBS_SUBIDA[13][8] = {
     {120, 256, 392, 536, 680, 808, 0, 0},     {136, 296, 456, 616, 776, 936, 0, 0},
     {144, 328, 504, 680, 872, 1000, 0, 0},    {176, 376, 584, 776, 1000, 0, 0, 0},
     {208, 440, 680, 1000, 0, 0, 0, 0}};
+
+inline constexpr int N_SF_BAJADA[8] = {1, 2, 3, 4, 5, 6, 8, 10};
+inline constexpr int N_REP_BAJADA[16] = {1, 2, 4, 8, 16, 32, 64, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048};
+inline constexpr uint16_t P_RNTI = 0xFFFE;
 
 struct opciones_ue {
   int pci = 0, n_rb = 25, prb = 22;
@@ -66,6 +75,11 @@ struct opciones_ue {
   int gummei = 0;                    // registeredMME en el Msg5: 1, con PLMN; 2, sin él
   bool desaparece = false;           // se queda sin batería al recibir el NAS de bajada: ni oye ni transmite
   canal_ue canal;                    // ruido, desvanecimiento y desfase de frecuencia; apagado, el módem de libro
+  std::string imsi;                  // con NAS de verdad, para un núcleo real (siempre con canal); "": los mensajes fijos
+  bloque16 k{}, opc{};               // las claves del abonado
+  bool cp = true;                    // de reposo vuelve con CONTROL PLANE SERVICE REQUEST; si no, con SERVICE REQUEST
+  std::optional<double> snr_registro;   // SNR en los dos sentidos hasta que se duerme, y si entra por su cuenta; si no, la de canal
+  int calla = 0;                     // tras tantas subtramas sin nada que hacer pierde la cobertura: a reposo sin despedirse
   bool ndi_rar0 = false;             // otra lectura de TS 36.321 5.4.2.1: el Msg3 con la concesión del RAR cuenta como NDI 0
 };
 
@@ -76,13 +90,30 @@ inline constexpr long CONTENCION = 4 * 16 * 16;     // mac-ContentionResolutionT
 inline constexpr long VENTANA_RAR = 2 * 16 * 16;    // ra-ResponseWindowSize: 2 periodos comunes de 16 x 16 u 8 de 16 x 4
 inline constexpr int PREAMBULOS = 10;               // maxNumPreambleAttemptCE
 inline constexpr long RENDIRSE = 60000;             // un acceso que dura más se da por fallido
+inline constexpr long SIN_RED = 70000;              // con NAS de verdad: conectado y sin un solo turno
 
 class ue {
  public:
   ue(const opciones_ue &o, FILE *registro)
       : o_(o), log_(registro), celda_(celda_dl::de(o.n_rb, o.prb, o.pci)), rx_(celda_, o.sib1_info, o.si_tbs, o.si_nsf),
         demod_(celda_), spt_(celda_.muestras()), con_canal_(o.canal.activo),
-        ruidoso_(celda_, o.sib1_info, o.canal), ganancia_ul_(o.canal.doppler, o.canal.semilla * 2), azar_(o.canal.semilla) {}
+        ruidoso_(celda_, o.sib1_info, o.canal), ganancia_ul_(o.canal.doppler, o.canal.semilla * 2), azar_(o.canal.semilla) {
+    if (!o.imsi.empty())
+      nas_ = std::make_unique<nas_ue>(o.imsi, o.k, o.opc, o.cp, [this](bool mal, const std::string &m) {
+        if (mal) error(m);
+        else escribir("NAS: %s", m.c_str());
+      });
+    cerca(true);
+  }
+
+  // Un módem dormido entra por su cuenta, como si tuviera algo que mandar
+  void despertar(long espera) {
+    if (fase_ != fase::dormido) return;
+    escribir("se despierta solo");
+    cerca(true);
+    o_.desde = abs_ + espera;
+    fase_ = fase::inicio;
+  }
 
   // Una subtrama (abs = número absoluto, contado desde la primera que leyó el eNB) de lo que transmite el eNB
   void bajada(long abs, const int16_t *iq) {
@@ -122,7 +153,7 @@ class ue {
   // Lo mismo con canal: suma a y (n muestras complejas) la señal del UE tal como llega a la antena del eNB, sin ruido
   void subida_con_canal(int64_t desde, cf *y, int n) {
     // Es/N0 por tono de 15 kHz: A^2 N / (2 s^2), con N muestras por símbolo y s el ruido por componente
-    const double A = std::sqrt(2 * RUIDO_LSB * RUIDO_LSB * std::pow(10, o_.canal.snr_ul / 10) / FFT);
+    const double A = std::sqrt(2 * RUIDO_LSB * RUIDO_LSB * std::pow(10, (cerca_ ? *o_.snr_registro : o_.canal.snr_ul) / 10) / FFT);
     const double vueltas = o_.canal.cfo / (spt_ * 1000.0);
     const int64_t paso = spt_ / 8;                                   // el desvanecimiento se actualiza 8 veces por ms
     for (auto it = tramos_.begin(); it != tramos_.end();) {
@@ -149,7 +180,7 @@ class ue {
   }
 
  private:
-  enum class fase { inicio, rar, msg4, conectado, contencion, fin };
+  enum class fase { inicio, rar, msg4, conectado, contencion, dormido, fin };
 
   struct tramo {
     int64_t inicio = 0;
@@ -199,9 +230,14 @@ class ue {
     if (con_canal_) resumir();
     else escribir("FIN del acceso %d, hitos: %s", acceso_, resumen().c_str());
     rx_.cancelar();
-    if (acceso_ < o_.veces) {
+    if (nas_ || acceso_ < o_.veces) {
       acceso_++;
-      fase_ = fase::inicio;
+      fase_ = nas_ && nas_->registrado() ? fase::dormido : fase::inicio;
+      if (fase_ == fase::dormido) {
+        escribir("a dormir");
+        cerca(false);
+      }
+      por_aviso_ = false;
       o_.desde = abs_ + 2000;
       o_.semilla += 0x01010101;
       o_.preambulo = (o_.preambulo + 1) % 12;
@@ -251,11 +287,13 @@ class ue {
   // ---- Con canal ----
   void bajada_con_canal(long abs, const int16_t *iq) {
     std::erase_if(subidas_, [=](const auto &s) { return s.second < abs - 1; });
+    if (nas_ && !ciclo_)
+      if (const auto si = ruidoso_.leer_si(abs, iq, o_.si_tbs, o_.si_nsf)) leer_sib2(*si);
     // Semidúplex: no oye mientras transmite ni en la subtrama anterior ni en la siguiente
     const bool sordo = std::ranges::any_of(subidas_, [=](const auto &s) { return s.first <= abs + 1; });
     if (const auto d = ruidoso_.subtrama(abs, iq, donde_busca(abs), sordo)) dci(*d);
     if (const auto b = ruidoso_.npdsch()) bloque(*b);
-    if (fase_ == fase::inicio && sincronizado_) preambulo(abs);
+    if (fase_ == fase::inicio && sincronizado_ && (!nas_ || ciclo_)) preambulo(abs);
     plazos_con_canal(abs);
   }
 
@@ -267,8 +305,72 @@ class ue {
       case fase::msg4: return {tc_rnti_, o_.rmax_css, css, 0};
       case fase::contencion: return {crnti_, o_.rmax_css, css, 0};
       case fase::conectado: return {tc_rnti_, o_.rmax_uss, uss, uss / 4};
+      case fase::dormido: return {P_RNTI, rmax_aviso_, 10 * ciclo_, turno_aviso_, true};
       default: return {};
     }
+  }
+
+  void cerca(bool si) {
+    cerca_ = si && o_.snr_registro;
+    ruidoso_.senal(cerca_ ? *o_.snr_registro : o_.canal.snr_dl);
+  }
+
+  // ---- Avisos (paging) ----
+  // Del SIB2, lo que dice cuándo escucha un módem dormido: ciclo, nB y repeticiones (TS 36.331, UPER)
+  void leer_sib2(const std::vector<uint8_t> &m) {
+    lector l{m};
+    if (l.bits(3)) return error("lo que hay en el sitio del SIB2 es otra cosa");   // c1, systemInformation-r13, r13
+    l.bits(2 + 5);                                                   // opcionales y cuántos SIB van
+    if (l.bits(4)) return error("el primer SIB no es el SIB2");
+    l.bits(1 + 2 + 1 + 1 + 1);                                       // extensión y opcionales, hasta rach-ConfigCommon
+    const bool fallo_conexion = l.bits(1);
+    l.bits(4 + 2 + 4);
+    for (uint32_t n = l.bits(2) + 1; n; n--) l.bits(3 + 3);
+    l.bits((fallo_conexion ? 4 : 0) + 2);                            // connEstFailOffset y modificationPeriodCoeff
+    const int T = 128 << l.bits(2), nb = int(l.bits(4)), rep = int(l.bits(4));
+    if (nb > 12 || rep > 11) return error("pcch-Config reservada en el SIB2");
+    // TS 36.304 7.1 y 7.2. nB va de 4T (0) a T/1024 (12)
+    static constexpr int SF[3][4] = {{9}, {4, 9}, {0, 4, 5, 9}};
+    const int Ns = nb < 2 ? 4 >> nb : 1, N = nb <= 2 ? T : std::max(1, T >> (nb - 2)), id = nas_->ue_id();
+    turno_aviso_ = 10 * (T / N * (id % N)) + SF[Ns / 2][id / N % Ns];
+    rmax_aviso_ = 1 << rep;
+    ciclo_ = T;
+    escribir("SIB2: ciclo de avisos de %d tramas, nB %d, R_max %d: el módem %d escucha en la subtrama %d del ciclo", T, nb,
+             rmax_aviso_, id, turno_aviso_);
+  }
+
+  void dci_aviso(const receptor_bajada::dci_completa &d) {           // DCI N2 con el P-RNTI (TS 36.212 6.4.3.3)
+    const uint32_t b = d.dci.bits;
+    if (!(b >> 14 & 1)) return escribir("indicación directa: %02x", b >> 6 & 0xff);
+    const int i_sf = int(b >> 11 & 7), mcs = int(b >> 7 & 15), i_rep = int(b >> 3 & 15);
+    const int tbs = mcs < 13 ? TBS_BAJADA[mcs][i_sf] : 0;
+    escribir("AVISO: DCI N2 (%ld..%ld, R %d): I_SF %d, MCS %d, rep %d -> TBS %d", d.inicio, d.fin, d.r, i_sf, mcs, N_REP_BAJADA[i_rep], tbs);
+    if (!tbs) return error("tamaño de bloque del aviso no permitido");
+    ruidoso_.esperar(P_RNTI, d.fin, 0, N_SF_BAJADA[i_sf], N_REP_BAJADA[i_rep], tbs, false);
+  }
+
+  void aviso(const std::vector<uint8_t> &m) {                        // PCCH-Message-NB (TS 36.331 6.2.2)
+    lector l{m};
+    if (l.bits(1)) return error("mensaje PCCH de extensión");
+    const bool lista = l.bits(1);
+    l.bits(3);
+    bool mio = false;
+    const uint32_t n = lista ? l.bits(4) + 1 : 0;
+    for (uint32_t i = 0; i < n; i++) {
+      if (l.bits(2)) return error("registro del aviso con extensiones");
+      if (l.bits(1)) return error("aviso con IMSI: el módem tiene S-TMSI");
+      const uint8_t mmec = uint8_t(l.bits(8));
+      const uint32_t m_tmsi = l.bits(32);
+      mio |= mmec == nas_->mmec() && m_tmsi == nas_->m_tmsi();
+    }
+    if (l.n > 8 * m.size()) return error("aviso cortado");
+    while (l.n < 8 * m.size()) if (l.bits(1)) return error("relleno del aviso distinto de cero");
+    escribir("AVISO: %u módems%s", n, mio ? ", y uno soy yo" : "");
+    if (!mio) return;
+    hito("AVISADO");
+    por_aviso_ = true;
+    o_.desde = abs_ + 8;
+    fase_ = fase::inicio;
   }
 
   // Otro preámbulo, al azar, en la próxima ocasión (TS 36.321 5.1.4 y 5.1.5)
@@ -311,12 +413,21 @@ class ue {
         otro_preambulo("sin turno: acceso estando conectado");
         return;
       }
-      if (ack_nas2_ && abs - n_.nas > 10000) {
+      // Ni un turno en más de un minuto, que es lo que el eNB deja pasar sin preguntar: la red lo ha soltado y no lo sabe
+      if (nas_ && abs - ultima_dci_ > SIN_RED) {
+        perdida("más de un minuto sin noticias de la red: a reposo");
+        return terminar();
+      }
+      if (nas_ && o_.calla && ack_nas2_ && !am_.pendiente() && abs - n_.nas > o_.calla) {
+        escribir("pierde la cobertura: a reposo sin despedirse");
+        return terminar();
+      }
+      if (!nas_ && ack_nas2_ && abs - n_.nas > 10000) {
         perdida("no llega la liberación");
         return terminar();
       }
     }
-    if (n_.inicio >= 0 && abs - n_.inicio > RENDIRSE) {
+    if (n_.inicio >= 0 && !(nas_ && ack_nas2_) && abs - n_.inicio > RENDIRSE) {
       perdida("un minuto sin acabar");
       terminar();
     }
@@ -324,7 +435,7 @@ class ue {
 
   // Una línea por acceso, para tools/ue-canal.py. Los tiempos, en subtramas desde el primer preámbulo; -1, no llegó
   void resumir() {
-    static const char *const ETAPA[] = {"RAR", "RAR", "MSG4", "CONECTADO", "CONTENCION", "FIN"};
+    static const char *const ETAPA[] = {"RAR", "RAR", "MSG4", "CONECTADO", "CONTENCION", "DORMIDO", "FIN"};
     auto desde = [this](long t) { return t < 0 ? -1 : t - n_.inicio; };
     escribir("RESUMEN acceso=%d ok=%d etapa=%s preambulos=%d msg4=%ld nas=%ld fin=%ld bajada_perdida=%d subida_repetida=%d "
              "rlc=%d ra=%d falsas=%d", acceso_, ack_nas2_, ack_nas2_ ? "FIN" : ra_conectado_ ? "REENTRADA" : ETAPA[int(fase_)], n_.preambulos, desde(n_.msg4),
@@ -340,6 +451,7 @@ class ue {
   void bloque_perdido(const receptor_bajada::bloque &b) {
     n_.bajada++;
     perdida("NPDSCH del RNTI " + std::to_string(b.rnti) + " en " + std::to_string(b.inicio) + ".." + std::to_string(b.fin));
+    if (fase_ == fase::dormido) return;
     if (fase_ == fase::msg4) msg4_perdido_ = true;   // sin contención resuelta no se contesta (TS 36.321 5.3.2.2)
     if (fase_ != fase::conectado) return;
     if (dl_.ndi == dl_ndi_ && dl_ok_) return enviar_ack(b.fin, true);   // ya lo tenía
@@ -354,6 +466,12 @@ class ue {
     if (r.mal) error("PDU RLC mal formada");
     for (int e : r.confirmados) {
       if (e == 0) hito("RLC_ACK_MSG5");
+      if (nas_) {                                                    // hecho: el registro entero, o la vuelta de reposo
+        if (e != (vuelve_ ? 0 : 1)) continue;
+        ack_nas2_ = true;
+        n_.nas = abs_;
+        continue;
+      }
       if (e != 1) continue;
       hito("RLC_ACK_NAS");
       ack_nas2_ = true;
@@ -423,10 +541,12 @@ class ue {
   // ---- DCI ----
   void dci(const receptor_bajada::dci_completa &d) {
     const uint16_t r = d.dci.rnti;
+    if (r == P_RNTI) return dci_aviso(d);
     if (!rmax(r)) {
       escribir("DCI ajena: RNTI %04x bits %06x en %ld", r, d.dci.bits, d.inicio);
       return;
     }
+    ultima_dci_ = d.fin;
     const uint32_t b = d.dci.bits;
     const bool n1 = b >> 22 & 1;
     if (con_canal_) {                       // ya viene de su espacio de búsqueda y oída entera
@@ -464,8 +584,6 @@ class ue {
   }
 
   void dci_bajada(const receptor_bajada::dci_completa &d, uint32_t b) {
-    static constexpr int N_SF[8] = {1, 2, 3, 4, 5, 6, 8, 10};
-    static constexpr int N_REP[16] = {1, 2, 4, 8, 16, 32, 64, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048};
     static constexpr int K0[8] = {0, 4, 8, 12, 16, 32, 64, 128}, K0_G[8] = {0, 16, 32, 64, 128, 256, 512, 1024};
     if (b >> 21 & 1) { error("orden NPDCCH inesperada"); return; }
     if (fase_ == fase::contencion) { escribir("DCI N1 durante la contención: no la resuelve (TS 36.321 5.1.5)"); return; }
@@ -475,15 +593,15 @@ class ue {
     dl_.ndi = int(b >> 6 & 1);
     dl_.recurso_ack = int(b >> 2 & 15);
     escribir("DCI N1 RNTI %04x (%ld..%ld, R %d): retardo %d, I_SF %d, MCS %d, rep %d, NDI %d, ACK %d -> TBS %d",
-             d.dci.rnti, d.inicio, d.fin, d.r, retardo, i_sf, mcs, N_REP[i_rep], dl_.ndi, dl_.recurso_ack, tbs);
+             d.dci.rnti, d.inicio, d.fin, d.r, retardo, i_sf, mcs, N_REP_BAJADA[i_rep], dl_.ndi, dl_.recurso_ack, tbs);
     if (!tbs) { error("tamaño de bloque de bajada no permitido"); return; }
     if (con_canal_) {
       const bool sumar = fase_ == fase::msg4 ? msg4_perdido_ : fase_ == fase::conectado && dl_.ndi == dl_ndi_ && !dl_ok_;
-      ruidoso_.esperar(d.dci.rnti, d.fin, (o_.rmax_css < 128 ? K0 : K0_G)[retardo], N_SF[i_sf], N_REP[i_rep], tbs, sumar);
+      ruidoso_.esperar(d.dci.rnti, d.fin, (o_.rmax_css < 128 ? K0 : K0_G)[retardo], N_SF_BAJADA[i_sf], N_REP_BAJADA[i_rep], tbs, sumar);
       return;
     }
     if (rx_.esperando()) error("llega una DCI con un NPDSCH sin recibir");
-    rx_.esperar(d.dci.rnti, d.fin, (o_.rmax_css < 128 ? K0 : K0_G)[retardo], N_SF[i_sf], N_REP[i_rep], tbs);
+    rx_.esperar(d.dci.rnti, d.fin, (o_.rmax_css < 128 ? K0 : K0_G)[retardo], N_SF_BAJADA[i_sf], N_REP_BAJADA[i_rep], tbs);
   }
 
   void dci_subida(const receptor_bajada::dci_completa &d, uint32_t b) {
@@ -608,6 +726,7 @@ class ue {
     if (fase_ == fase::rar && b.rnti == ra_rnti_) rar(b);
     else if (fase_ == fase::msg4 && b.rnti == tc_rnti_) msg4(b);
     else if (fase_ == fase::conectado && b.rnti == tc_rnti_) datos(b);
+    else if (fase_ == fase::dormido && b.rnti == P_RNTI) aviso(b.tb);
   }
 
   // Respuesta de acceso aleatorio (TS 36.321 6.1.5 y 6.2.3)
@@ -664,14 +783,17 @@ class ue {
           o = uint8_t((o & ~(1 << d)) | (v >> (ancho - 1 - k) & 1) << d);
         }
       };
-      const bool con_stmsi = o_.stmsi && acceso_ % 2 == o_.stmsi - 1;
+      const bool en_red = nas_ && nas_->registrado(), con_stmsi = nas_ ? en_red : o_.stmsi && acceso_ % 2 == o_.stmsi - 1;
+      const uint8_t mmec = en_red ? nas_->mmec() : MMEC;
+      const uint32_t m_tmsi = en_red ? nas_->m_tmsi() : M_TMSI + uint32_t(acceso_);
       if (con_stmsi) {
         poner(6, 1, 0);
-        poner(7, 8, MMEC);
-        poner(15, 32, M_TMSI + uint32_t(acceso_));
+        poner(7, 8, mmec);
+        poner(15, 32, m_tmsi);
       }
-      if (o_.causa >= 0) poner(47, 3, uint32_t(o_.causa));
-      if (con_stmsi) escribir("IDENTIDAD s-tmsi %02x%08x", MMEC, M_TMSI + uint32_t(acceso_));
+      if (en_red) poner(47, 3, por_aviso_ ? 0 : 2);                  // mt-Access o mo-Data
+      else if (o_.causa >= 0) poner(47, 3, uint32_t(o_.causa));
+      if (con_stmsi) escribir("IDENTIDAD s-tmsi %02x%08x", mmec, m_tmsi);
       else escribir("IDENTIDAD aleatoria");
       ul_ndi_ = 0;
       const long inicio = b.fin + K0[retardo] + 1;
@@ -759,7 +881,8 @@ class ue {
     fase_ = fase::conectado;
     if (con_canal_) {
       n_.msg4 = abs_;
-      const std::vector<uint8_t> nas = nas1(o_.largo_nas, o_.esm);
+      vuelve_ = nas_ && nas_->registrado();
+      const std::vector<uint8_t> nas = nas_ ? nas_->inicial(por_aviso_) : nas1(o_.largo_nas, o_.esm);
       escribir("NAS de subida (Msg5): %s", hex(nas).c_str());
       am_.enviar(msg5(nas, o_.gummei), 0);
       return;
@@ -994,6 +1117,20 @@ class ue {
     for (uint32_t i = 0; i < n; i++) nas.push_back(uint8_t(l.bits(8)));
     escribir("NAS de bajada: %s", hex(nas).c_str());
     hito("NAS_BAJADA");
+    if (nas_) {
+      const bool antes = nas_->registrado();
+      for (const auto &r : nas_->recibir(nas)) {
+        escribir("NAS de subida: %s", hex(r).c_str());
+        am_.enviar(subida_nas(r), !antes && nas_->registrado() ? 1 : 2);
+      }
+      if (!antes && nas_->registrado()) {
+        const uint32_t ip = nas_->ip();
+        escribir("REGISTRADO %s ip %u.%u.%u.%u s-tmsi %02x%08x", o_.imsi.c_str(), ip >> 24, ip >> 16 & 255, ip >> 8 & 255, ip & 255,
+                 nas_->mmec(), nas_->m_tmsi());
+        hito("REGISTRADO");
+      }
+      return;
+    }
     if (con_canal_) {
       if (std::exchange(nas2_puesto_, true)) return;
       escribir("NAS de subida: %s", hex(nas2()).c_str());
@@ -1247,6 +1384,12 @@ class ue {
   rlc_am am_;
   bool nas2_puesto_ = false, msg4_perdido_ = false;
   long mira_desde_ = 0;                          // antes no se busca ninguna DCI
+  long ultima_dci_ = 0;                          // para él
+  // Con NAS de verdad
+  std::unique_ptr<nas_ue> nas_;
+  bool cerca_ = false;                           // con la señal de snr_registro
+  bool por_aviso_ = false, vuelve_ = false;      // esta conexión: porque le llaman, y viniendo de reposo
+  int ciclo_ = 0, rmax_aviso_ = 0, turno_aviso_ = 0;   // del SIB2: ciclo en tramas (0: sin leer) y subtrama en que escucha
   struct { long inicio = -1, msg4 = -1, nas = -1; int preambulos = 0, ra = 0, bajada = 0, subida = 0; } n_;   // de este acceso
 };
 

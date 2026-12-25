@@ -14,7 +14,7 @@ typedef struct {
   int rv;             /* 0 o 2 */
   int rnti, pci;
   int tbs;            /* bits */
-  int retransmision;  /* mismo bloque que el anterior: se suma a lo ya recibido */
+  int retransmision;  /* mismo bloque que el anterior de ese RNTI: se suma a lo ya recibido */
 } nb_ul_concesion_t;
 
 typedef struct {

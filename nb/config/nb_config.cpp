@@ -153,7 +153,8 @@ uint32_t ipv4(const char *texto, const string &clave) {
 void ajustes(const Grupo &g, nb_ajustes_t &a) {
   if (!g) return;
   g.admite({"modo_operacion", "crs_lte", "sib_rel13_5", "tx_escala", "tx_adelanto_4", "ul_receptor", "ul_msg3_1807", "ul_cfo_hz",
-            "ul_en_nprach", "ul_adaptativa", "turno_sin_ack", "ul_turbo2", "uss_g8", "cp_ciot", "msg3_mcs", "depuracion", "pruebas"}, {}, nullptr);
+            "ul_en_nprach", "ul_adaptativa", "turno_sin_ack", "ul_turbo2", "uss_g8", "cp_ciot", "msg3_mcs", "inactividad", "paging", "depuracion", "pruebas"},
+           {}, nullptr);
   static const int modos[] = {0, 2, 3};   // los de MasterInformationBlock-NB que usa el PHY
   a.opmode = modos[g.nombres("modo_operacion", {"inband", "guardband", "standalone"}, a.opmode == 0 ? 0 : a.opmode == 2 ? 1 : 2)];
   g.logico("crs_lte", a.lte_crs);
@@ -177,6 +178,9 @@ void ajustes(const Grupo &g, nb_ajustes_t &a) {
   g.logico("uss_g8", a.uss_g8);
   g.logico("cp_ciot", a.cp_ciot);
   a.msg3_mcs = (int)g.entero("msg3_mcs", a.msg3_mcs, 0, 7);
+  a.inactividad = (int)g.entero("inactividad", a.inactividad, 0, 86400);
+  static const int repite[] = {0, 1, 2, 4, 8};
+  a.paging = repite[g.lista("paging", {0, 1, 2, 4, 8}, a.paging)];
 
   const Grupo dep = g.grupo("depuracion");
   dep.admite({"volcado_ul", "volcado_ul_max"}, {}, nullptr);

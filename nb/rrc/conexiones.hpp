@@ -133,6 +133,13 @@ class Conexiones {
     return 0;
   }
 
+  int inactivo(uint16_t rnti) {
+    const int i = buscar([&](const Conexion &c) { return c.rnti == rnti; });
+    if (i < 0 || !tabla_[i].s1) return -1;
+    sal_.s1_inactivo(*tabla_[i].s1);
+    return 0;
+  }
+
   bool conectado(uint16_t rnti) const {
     const uint32_t v = (uint32_t)Estado::Conectada << 16 | rnti;
     return std::any_of(visible_.begin(), visible_.end(), [&](const auto &x) { return x.load(std::memory_order_relaxed) == v; });

@@ -52,6 +52,18 @@ class Bajada {
     if (k0 && std::ranges::any_of(si_, [&](const Tramo &o) { return pisa({t, ini}, o); })) return {};
     return hueco(ini, n);
   }
+  // n subtramas útiles desde t sin contar las de los SIB (TS 36.213 16.4.1 y 16.6), libres o no
+  Tramo sin_si(Sf t, int n) const {
+    const auto vale = [&](Sf x) { return util(x) && std::ranges::none_of(si_, [=](const Tramo &o) { return x >= o.ini && x <= o.fin; }); };
+    while (!vale(t)) t++;
+    Tramo r{t, t};
+    while (--n > 0) do r.fin++; while (!vale(r.fin));
+    return r;
+  }
+  bool solo_si(Tramo r) const {                            // ¿no lo ocupa nadie más que los SIB?
+    const auto cuantos = [&](const auto &v) { return std::ranges::count_if(v, [&](const Tramo &o) { return pisa(r, o); }); };
+    return cuantos(ocupado_) == cuantos(si_);
+  }
   void reservar(Tramo r, bool si = false) { ocupado_.push_back(r); if (si) si_.push_back(r); }
   void olvidar(Sf ahora) {
     for (auto *v : {&ocupado_, &si_}) std::erase_if(*v, [=](const Tramo &o) { return o.fin < ahora; });

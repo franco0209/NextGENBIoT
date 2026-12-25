@@ -19,6 +19,10 @@ namespace nb::sim {
 struct busqueda {
   uint16_t rnti = 0;
   int rmax = 0, periodo = 1, desplaza = 0;
+  bool aviso = false;                                               // DCI N2, de 15 bits, con su propia tabla de repeticiones
+  int bits() const { return aviso ? 15 : 23; }
+  int campos() const { return aviso ? 8 : 4; }                      // valores del campo de repeticiones, el último de la DCI
+  int r(uint32_t dci) const { return aviso ? r_de_aviso(int(dci & 7), rmax) : r_de_dci(int(dci & 3), rmax); }
   bool operator==(const busqueda &) const = default;
 };
 
@@ -30,6 +34,7 @@ class receptor_con_ruido {
   receptor_con_ruido(const celda_dl &c, int sib1_info, const canal_ue &k)
       : demod_(c), pci_(c.pci), sib1_info_(sib1_info), ganancia_(k.doppler, k.semilla * 2 + 1), azar_(k.semilla * 2 + 1),
         por_snr_(float(std::pow(10, -k.snr_dl / 10))) {}
+  void senal(double snr) { por_snr_ = float(std::pow(10, -snr / 10)); }
 
   // Subtrama que cuenta como de bajada NB-IoT: ni NPBCH, NPSS, NSSS y SIB1 ni las del SIB2/3, que van donde dice el SIB1
   // (periodo de 64 tramas, ventana de 160 ms, cada cuarta trama, desplazamiento de una trama)
@@ -68,9 +73,9 @@ class receptor_con_ruido {
       gold sec((uint32_t(sf_grupo) << 9) + uint32_t(pci_));         // se reinicia cada 4 subtramas desde k0 (36.211 10.2.5.2)
       for (size_t j = 0; j < v.llr.size(); j++) if (sec.bit()) v.llr[j] = -v.llr[j], v.limpia[j] = -v.limpia[j];
     }
-    for (int campo = 0, antes = 0; campo < 4; campo++) {
-      const int r = r_de_dci(campo, b.rmax);
-      if (r == antes || (n + 1) % r) continue;
+    for (int campo = 0, antes = 0; campo < b.campos(); campo++) {
+      const int r = b.r(uint32_t(campo));
+      if (!r || r == antes || (n + 1) % r) continue;
       antes = r;
       auto d = probar(n, r, b, &vista::llr);
       if (!d) continue;
@@ -90,6 +95,17 @@ class receptor_con_ruido {
     hecho_.reset();
   }
   bool esperando() const { return espera_.activa; }
+
+  // El primer mensaje de información del sistema (SIB2 y SIB3), de la señal limpia: el módem ya está enganchado a la celda
+  std::optional<std::vector<uint8_t>> leer_si(long abs, const int16_t *iq, int tbs, int n_sf) {
+    if (const int si = int(abs / 10 % 64), sf = int(abs % 10); si >= 16 || si % 4 != 1 || sf == 0 || sf == 5 || es_sib1(abs, pci_, sib1_info_)) return std::nullopt;
+    if (abs % 10 == 1) si_.clear();
+    const rejilla g = demod_(iq, int(abs % 10));
+    float nada;
+    si_.push_back({abs, llr_datos(g, estimar_canal(g, pci_, int(abs % 10)), pci_, nada)});
+    if (int(si_.size()) != n_sf) return std::nullopt;
+    return decodificar_npdsch(si_, n_sf, 1, tbs, 0xFFFF, true, pci_);
+  }
   int inventadas() const { return inventadas_; }
   void cancelar() { espera_.activa = false; hecho_.reset(); }
   // Llamar tras cada subtrama: el bloque recién acabado, con ok si el CRC es correcto
@@ -133,7 +149,7 @@ class receptor_con_ruido {
   }
 
   std::optional<dci_completa> probar(int n, int r, const busqueda &b, llr_subtrama vista::*cual) const {
-    constexpr int A = 23, K = A + 16;
+    const int A = b.bits(), K = A + 16;
     llr_subtrama e{};
     for (int i = n + 1 - r; i <= n; i++)
       for (size_t j = 0; j < e.size(); j++) e[j] += (vistas_[size_t(i)].*cual)[j];
@@ -143,8 +159,8 @@ class receptor_con_ruido {
     uint32_t crc = 0;
     for (int i = 0; i < A; i++) d.dci.bits = (d.dci.bits << 1) | bits[size_t(i)];
     for (int i = A; i < K; i++) crc = (crc << 1) | bits[size_t(i)];
-    d.dci.rnti = uint16_t(crc ^ crc16(std::span<const uint8_t>(bits.data(), A)));
-    if (d.dci.rnti != b.rnti || r_de_dci(int(d.dci.bits & 3), b.rmax) != r) return std::nullopt;
+    d.dci.rnti = uint16_t(crc ^ crc16(std::span<const uint8_t>(bits.data(), size_t(A))));
+    if (d.dci.rnti != b.rnti || b.r(d.dci.bits) != r) return std::nullopt;
     d.inicio = vistas_[size_t(n + 1 - r)].abs;
     d.fin = vistas_[size_t(n)].abs;
     d.r = r;
@@ -198,6 +214,7 @@ class receptor_con_ruido {
   std::vector<vista> vistas_;                                       // las R_max subtramas del espacio de búsqueda en curso
   pedido espera_;
   std::vector<float> acc_, signo_;
+  std::vector<subtrama_dl> si_;                                     // del mensaje de SI que se está leyendo
   int inventadas_ = 0;
   std::optional<bloque> hecho_;
 };

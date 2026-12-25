@@ -47,6 +47,7 @@ Solo trata un tono a 15 kHz, que es lo que programa el MAC. Para lo demás, el e
   python3 tools/banco_subida.py salida
   ```
 - `nb/pruebas/subida.cpp` es una prueba de unos 20 segundos, a los dos ritmos, que se ejecuta en cada construcción.
+- **Estas medidas son con un solo módem.** Con varios, hasta el 24-12-2026 lo sumado entre envíos se perdía en cuanto hablaba otro ([O48](correcciones.md)). Ahora cada módem tiene su suma.
 
 ## A 1,92 MS/s [Medido]
 
