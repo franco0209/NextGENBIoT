@@ -68,8 +68,10 @@ config/enb.fix21.conf.tmpl configuración del eNB usada en campo el 16-12 (de Na
 docker/referencia/         construcción de referencia de 8bb4c94 (E1): la vara de medir
 docker/e2/                 el eNB con la construcción nueva, en la cadena de 16.04 (comparación objeto por objeto)
 docker/e3a/                el eNB en Ubuntu 22.04: etapa de compilación e imagen liviana (nextgenbiot/enb:22.04)
+docker/campo/              esa imagen, preparada para los scripts de campo de Narrowcast-NB (nextgenbiot/campo:22.04)
 docker/uhd/                UHD 4.10, la misma que Lain5G; se compila una sola vez
 docker/candidata/          recompila solo lo que cambia, para iterar rápido
+campo/                     la sesión con el X300 y el módulo: nextgen.sh (FPGA, MME, perfiles, emitir), ajustes/ e informe.py
 tools/radio-falsa/         radio falsa: huella de cada subtrama transmitida, tiempos, memoria y perfil
 tools/banco-subida.sh      curvas de bloques perdidos de los receptores de subida (se leen con banco_subida.py)
 tools/juez-srsran.sh       decodifica la bajada propia con srsRAN 4G, con R de 1 a 128
@@ -90,6 +92,7 @@ tools/nucleo-banco.py      pone a prueba el MME de ese núcleo, sin radio ni eNB
 tools/comparar_generado.py compara el código S1AP generado por dos versiones del generador
 tests/                     pruebas de las herramientas (test_herramientas.py) y, con datos al azar, del analizador RLC y del códec RRC (fuzz_*.py)
 docs/plan.md               etapas y cómo se comprueba cada una
+docs/sesion-campo.md       cómo probarlo en el laboratorio, paso a paso, y qué se ensayó sin radio
 docs/configuracion.md      el .conf: qué lo detiene, qué no hace nada y la sección NB_IoT_ajustes
 docs/correcciones.md       correcciones propias (O8 a O51)
 docs/ue-simulado.md        UE simulado: qué recorre, casos y qué no prueba

@@ -75,7 +75,9 @@ static void pedir_setup(void) { enviar(0, s1_cod_setup(sale, &celda), "S1 Setup 
 static void servicio(int hay)
 {
   static int avisado;
-  LOG_W(S1AP, hay ? "enlace S1 en servicio\n" : "se ha perdido el MME: se liberan los modems conectados\n");
+  /* El nombre entre paréntesis lo busca scripts/campo/sesion.sh de Narrowcast-NB: hasta leerlo no enciende el módem */
+  LOG_W(S1AP, hay ? "enlace S1 en servicio (s1ap_eNB_handle_s1_setup_response)\n"
+                  : "se ha perdido el MME: se liberan los modems conectados\n");
   if (!hay || avisado) return;
   avisado = 1;                   /* la celda se enciende con el primer MME y ya no se apaga */
   MessageDef *m = itti_alloc_new_message(TASK_S1AP, S1AP_REGISTER_ENB_CNF);

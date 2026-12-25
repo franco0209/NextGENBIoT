@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# En el sitio donde scripts/oai-enb-start.sh de Narrowcast-NB busca el eNB. Añade al .conf que genera los ajustes propios
+# (docs/configuracion.md) de data/nextgen.conf, si existe, y arranca el eNB. exec: las señales de parada le llegan a él.
+set -euo pipefail
+conf=
+for ((i = 1; i < $#; i++)); do [[ ${!i} == -O ]] && { j=$((i + 1)); conf=${!j}; }; done
+propios=${NEXTGEN_AJUSTES:-/data/nextgen.conf}
+if [[ -n $conf && -f $propios ]]; then
+  if grep -qx '// campo: 6 PRB' "$propios"; then   # 1,92 MS/s: otra tasa y otro centro, la misma portadora (docs/muestreo-1920.md)
+    sed -i -E 's/^([[:space:]]*N_RB_DL[[:space:]]*=[[:space:]]*)25;/\16;/; s/^([[:space:]]*downlink_frequency[[:space:]]*=[[:space:]]*)929992500L;/\1931342500L;/' "$conf"
+    grep -qE '^[[:space:]]*N_RB_DL[[:space:]]*=[[:space:]]*6;' "$conf" && grep -qE '^[[:space:]]*downlink_frequency[[:space:]]*=[[:space:]]*931342500L;' "$conf" ||
+      { echo "[campo] no se pudo pasar a 6 PRB: la plantilla no es la esperada"; exit 1; }
+    echo "[campo] 6 PRB, 1,92 MS/s"
+  fi
+  printf '\n' >> "$conf"; cat "$propios" >> "$conf"
+  echo "[campo] ajustes de $propios"
+else
+  echo "[campo] sin $propios: ajustes por defecto"
+fi
+cd /opt/nextgenbiot
+exec /opt/nextgenbiot/lte-softmodem "$@"

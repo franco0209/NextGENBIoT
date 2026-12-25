@@ -98,6 +98,8 @@ En el registro del eNB, `AVISO a 4 5: DCI 25621-25621…` va a los módems con `
 
 ## Para probarlo en campo
 
+En la PC del laboratorio, el núcleo y los ajustes ya van preparados: es la sesión D de la [guía de campo](sesion-campo.md). A mano:
+
 1. En el MME, `mme.gtpu` con una dirección que alcance el SGW-U. En el eNB, `inactividad = 20` y `paging = 1`. Registrar el módulo.
 2. A los 20 s sin datos, el eNB escribe `RNTI …: 20 s sin datos` y el MME, `UE Context Release`.
 3. `ping` a la dirección del módulo. En el eNB sale `AVISO a N`, con N = `IMSI mod 1024`.

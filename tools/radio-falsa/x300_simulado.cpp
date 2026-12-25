@@ -203,7 +203,8 @@ struct rx_sim : uhd::rx_streamer {
       if (const char *v = getenv("X300_DESBORDES"))
         for (const char *q = v; *q;) { char *f; const double s = strtod(q, &f); if (f == q) break; cortes.push_back(siguiente + int64_t(s * E.tasa) + 321); q = *f ? f + 1 : f; }
       if (c.time_spec.get_real_secs() < E.ahora()) E.fallo("orden de arranque tardía", siguiente, 0);
-    } else siguiente = -1;
+    } else if (c.stream_mode == uhd::stream_cmd_t::STREAM_MODE_NUM_SAMPS_AND_DONE) siguiente = int64_t(E.ahora() * E.tasa);   /* el barrido */
+    else siguiente = -1;
   }
   void post_input_action(const std::shared_ptr<uhd::rfnoc::action_info> &, const size_t) override {}
 };
@@ -246,7 +247,7 @@ struct tx_sim : uhd::tx_streamer {
 
 struct x300_sim : usrp_base {
   std::map<std::string, double> v;
-  double pon(const char *q, double x, size_t c) { E.anotar(q, x, c); return v[std::string(q) + char('0' + c)] = x; }
+  double pon(const char *q, double x, size_t c) { if (c == ALL_CHANS) c = 0; E.anotar(q, x, c); return v[std::string(q) + char('0' + c)] = x; }
   double da(const char *q, size_t c) { return v[std::string(q) + char('0' + c)]; }
   uhd::tune_result_t sintonia(const char *q, const uhd::tune_request_t &r, size_t c) { pon(q, r.target_freq, c); return uhd::tune_result_t(); }
 
@@ -274,6 +275,11 @@ struct x300_sim : usrp_base {
   void set_tx_bandwidth(double b, size_t c) override { pon("ancho_tx", b, c); }
   double get_rx_bandwidth(size_t c) override { return da("ancho_rx", c); }
   double get_tx_bandwidth(size_t c) override { return da("ancho_tx", c); }
+  /* Lo que además pide rx_samples_to_file, el barrido de la imagen de campo (docker/campo) */
+  std::string get_pp_string() override { return "X300 simulado"; }
+  std::vector<std::string> get_rx_sensor_names(size_t) override { return {"lo_locked"}; }
+  uhd::sensor_value_t get_rx_sensor(const std::string &n, size_t) override { return uhd::sensor_value_t(n, true, "locked", "unlocked"); }
+  std::vector<std::string> get_mboard_sensor_names(size_t) override { return {}; }
   std::string get_rx_antenna(size_t) override { return "RX2"; }
   std::string get_tx_antenna(size_t) override { return "TX/RX"; }
 
