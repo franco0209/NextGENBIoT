@@ -42,6 +42,7 @@ campo/nextgen.sh emitir         # otro barrido, módem, eNB, 120 s, apagado e in
 
 - **Repetir A al menos tres veces** antes de cambiar nada: el 16-12 el módulo solo se registró en 6 de 23 sesiones, y una sola no dice nada. Cuando lo hizo, tardó entre 44 y 107 s ([referencia](referencia-campo.md)).
 - **Para D hace falta otra terminal** con `campo/nextgen.sh ping` abierto antes de emitir. A los 8 s sin datos el eNB duerme al módem y esa terminal le hace ping. En el informe tienen que salir `avisos emitidos` y `volvió con S-TMSI`. **Que el módem vuelva a entrar ya prueba el aviso**, aunque el ping no se conteste: no sabemos si el SIM7000G contesta pings. Con `NB_UDP=1` el módulo abre su conexión de datos, y así es más fácil que conteste.
+- **D necesita que el módulo se registre pronto.** Si pasa de los 90 s, no queda tiempo para dormirlo y llamarlo: no es un fallo del aviso, hay que repetir.
 - **Si el eNB se cae,** no repetir a ciegas: el informe copia el motivo.
 
 ## Qué apuntar
