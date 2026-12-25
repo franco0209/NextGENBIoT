@@ -79,6 +79,8 @@ struct opciones_ue {
   bloque16 k{}, opc{};               // las claves del abonado
   bool cp = true;                    // de reposo vuelve con CONTROL PLANE SERVICE REQUEST; si no, con SERVICE REQUEST
   std::optional<double> snr_registro;   // SNR en los dos sentidos hasta que se duerme, y si entra por su cuenta; si no, la de canal
+  int ping = 0;                      // bytes del ping que manda cada vez que entra por su cuenta, dentro del primer mensaje; 0: ninguno
+  bool rai = false;                  // con cada paquete dice si espera más, para que la red lo suelte en cuanto acabe
   int calla = 0;                     // tras tantas subtramas sin nada que hacer pierde la cobertura: a reposo sin despedirse
   bool ndi_rar0 = false;             // otra lectura de TS 36.321 5.4.2.1: el Msg3 con la concesión del RAR cuenta como NDI 0
 };
@@ -103,6 +105,7 @@ class ue {
         if (mal) error(m);
         else escribir("NAS: %s", m.c_str());
       });
+    if (nas_) nas_->indicar_fin(o.rai);
     cerca(true);
   }
 
@@ -110,6 +113,7 @@ class ue {
   void despertar(long espera) {
     if (fase_ != fase::dormido) return;
     escribir("se despierta solo");
+    por_su_cuenta_ = true;
     cerca(true);
     o_.desde = abs_ + espera;
     fase_ = fase::inicio;
@@ -237,7 +241,7 @@ class ue {
         escribir("a dormir");
         cerca(false);
       }
-      por_aviso_ = false;
+      por_aviso_ = por_su_cuenta_ = false;
       o_.desde = abs_ + 2000;
       o_.semilla += 0x01010101;
       o_.preambulo = (o_.preambulo + 1) % 12;
@@ -882,7 +886,9 @@ class ue {
     if (con_canal_) {
       n_.msg4 = abs_;
       vuelve_ = nas_ && nas_->registrado();
-      const std::vector<uint8_t> nas = nas_ ? nas_->inicial(por_aviso_) : nas1(o_.largo_nas, o_.esm);
+      const std::vector<uint8_t> ip = vuelve_ && por_su_cuenta_ && o_.ping ? nas_->ping(size_t(o_.ping)) : std::vector<uint8_t>{};
+      if (!ip.empty()) escribir("NAS: manda un ping de %zu bytes", ip.size());
+      const std::vector<uint8_t> nas = nas_ ? nas_->inicial(por_aviso_, ip) : nas1(o_.largo_nas, o_.esm);
       escribir("NAS de subida (Msg5): %s", hex(nas).c_str());
       am_.enviar(msg5(nas, o_.gummei), 0);
       return;
@@ -1388,7 +1394,7 @@ class ue {
   // Con NAS de verdad
   std::unique_ptr<nas_ue> nas_;
   bool cerca_ = false;                           // con la señal de snr_registro
-  bool por_aviso_ = false, vuelve_ = false;      // esta conexión: porque le llaman, y viniendo de reposo
+  bool por_aviso_ = false, por_su_cuenta_ = false, vuelve_ = false;   // esta conexión: porque le llaman, porque quiere, y viniendo de reposo
   int ciclo_ = 0, rmax_aviso_ = 0, turno_aviso_ = 0;   // del SIB2: ciclo en tramas (0: sin leer) y subtrama en que escucha
   struct { long inicio = -1, msg4 = -1, nas = -1; int preambulos = 0, ra = 0, bajada = 0, subida = 0; } n_;   // de este acceso
 };

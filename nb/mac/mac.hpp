@@ -86,6 +86,7 @@ class Mac {
         u->oido = ahora_;
         u->avisado = false;
         u->ul_ultima.reset();
+        if (u->pide_acuse) u->debe_acuse = true;
         if (u->liberacion == ENVIADA) {
           u->liberacion = e_.rlc_pendiente(rnti, 0) == 0 ? ENTREGADA : EN_COLA;
           u->liberacion_desde = ahora_;
@@ -201,6 +202,7 @@ class Mac {
     // Bajada: el último bloque, por si hay que repetirlo
     std::vector<std::uint8_t> bloque;
     bool repite = false, ndi_dl = false, hay_datos = false;
+    bool pide_acuse = false, debe_acuse = false;                     // el bloque pide un estado al RLC del módem; ya le ha llegado
     int intentos = 0;
     // Subida
     bool ndi_ul = false, ndi_dci = false, escuchando = false;        // del último bloque recibido y de la última DCI
@@ -288,7 +290,7 @@ class Mac {
     if (u) {
       if (partes.lleva(CCCH)) u->ndi_dci = false;
       u->ndi_ul = !msg3 && !u->ndi_ul;
-      u->escuchando = false;
+      u->escuchando = u->debe_acuse = false;
       u->perdidas = u->por_subir = 0;
       u->avisado = false;
       u->ul_ultima = ahora_ - 1;
@@ -308,6 +310,7 @@ class Mac {
   }
 
   static bool son_datos(std::uint8_t rlc) { return rlc & 0x80; }     // y no un estado (TS 36.322 6.2.1)
+  static bool pide_acuse(std::uint8_t rlc) { return (rlc & 0xA0) == 0xA0; }
 
   void msg3_nuevo(std::uint16_t rnti, std::span<const std::uint8_t> d) {
     const std::span ccch = d.subspan(1);                             // el primer byte lleva el margen de potencia y lo que queda por subir
@@ -393,15 +396,16 @@ class Mac {
   void decidir(Ue &u) {
     if (!u.conectado) {
       u.sondeos = u.intentos = 0;
-      u.hay_datos = u.repite = u.avisado = false;
+      u.hay_datos = u.repite = u.avisado = u.debe_acuse = false;
       u.estado_desde.reset();
       u.contencion.reset();
       u.liberacion = NO;
       if (u.duda) en_duda(u);
       return;
     }
-    // Con la celda llena, la orden y sus repeticiones esperan turno: el plazo corto es para cuando ya no queda nada que mandar
-    const bool en_curso = u.liberacion == EN_COLA ? u.hay_datos || u.hace == BAJAR : u.liberacion == ENVIADA && u.intentos > 0;
+    // Con la celda llena, la orden, sus repeticiones y el acuse esperan turno: el plazo corto es para cuando ya no se espera nada
+    const bool en_curso = u.liberacion == EN_COLA ? u.hay_datos || u.hace == BAJAR
+                        : u.liberacion == ENVIADA ? u.intentos > 0 : u.hace == SUBIR;
     if (u.liberacion == PEDIDA) {
       u.liberacion = EN_COLA;
       u.liberacion_desde = ahora_;
@@ -428,6 +432,7 @@ class Mac {
         u.hace = SUBIR;
       } else if (u.perdidas > 12) {
         u.por_subir = 0;                                             // no está: un turno de vez en cuando, por si vuelve
+        u.debe_acuse = false;
         if (ahora_ > u.oido + PERDIDO && !u.avisado) {
           di("RNTI %x: %d s sin oirlo, se da por perdido", u.rnti, PERDIDO / 1000);
           u.avisado = true;
@@ -438,7 +443,9 @@ class Mac {
     }
     if (u.hace != NADA || (ahora_ < pausa_ && ahora_ > u.oido + CALLADO) || (!u.hay_datos && ahora_ % 8)) return;
     const int pendiente = !u.hay_datos && ahora_ < u.vacio_hasta ? 0 : e_.rlc_pendiente(u.rnti, 0);
-    if (u.hay_datos || pendiente > 4) {
+    // Si hay cola, a quien debe un acuse le toca antes hablar: el RLC da por perdido lo que aún no le han podido confirmar, y sus
+    // repeticiones llenaban la celda (O50)
+    if (u.hay_datos || (pendiente > 4 && (!u.debe_acuse || nadie_espera()))) {
       u.hay_datos = false;
       u.sondeos = 0;
       u.estado_desde.reset();
@@ -456,12 +463,15 @@ class Mac {
     if (u.por_subir > 0) {
       u.hace = SUBIR;
       u.sondeos = 0;
-    } else if (!u.avisado && accesos_.empty() && (!u.ul_ultima || ahora_ > *u.ul_ultima + cada(u))) {
-      u.sondeos++;                                                   // por si tiene algo y no lo ha dicho
+    } else if (!u.avisado && (u.debe_acuse || nadie_espera()) && (!u.ul_ultima || ahora_ > *u.ul_ultima + cada(u))) {
+      u.sondeos++;                                                   // el acuse, o por si tiene algo y no lo ha dicho
       u.ul_ultima = ahora_;
       u.por_subir = 60;
       u.hace = SUBIR;
     }
+  }
+  bool nadie_espera() const {
+    return accesos_.empty() && std::ranges::none_of(ues_, [](const Ue &u) { return u.hace == SUBIR || u.hace == BAJAR; });
   }
   static int cada(const Ue &u) { return u.perdidas > 12 ? SONDEO_AUSENTE : u.sondeos < 200 ? SONDEO : SONDEO_CALLADO; }
   void soltar(Ue &u, const char *motivo) {
@@ -629,6 +639,7 @@ class Mac {
     const int nb = otra ? e_.rlc_saca(u.rnti, cabe, b.data()) : 0;
     if (na + nb == 0) return false;
     if ((na && son_datos(a[0])) || (nb && son_datos(b[0]))) u.activo = ahora_;
+    u.pide_acuse = (na && pide_acuse(a[0])) || (nb && pide_acuse(b[0]));
     Pdu &p = u.bloque;
     p.clear();
     for (const int n : {na, nb})

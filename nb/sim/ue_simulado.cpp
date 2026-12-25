@@ -18,6 +18,8 @@
 // hasta que se acaba el plazo. NB_UE_CP=0: vuelven con SERVICE REQUEST.
 // NB_UE_SNR_REGISTRO (dB): la señal hasta que se duermen por primera vez; después, la de NB_UE_SNR_UL y NB_UE_SNR_DL.
 // NB_UE_DESPIERTA=archivo: cada vez que aparece (lo borra), los dormidos entran por su cuenta, con la señal del registro.
+// NB_UE_PING=n: cada vez que entran por su cuenta mandan un ping de n bytes a la puerta de enlace, dentro del primer mensaje.
+// NB_UE_RAI=1: con cada paquete dicen si esperan más (Release assistance indication), y la red los suelta en cuanto acaban.
 // NB_UE_CALLA=n: n subtramas después de acabar lo suyo pierden la cobertura y se van a reposo sin despedirse.
 // NB_UE_PLAZO (subtramas; al pasarlas, se rinde), NB_UE_RITMO_US (microsegundos por subtrama; 0: sin esperar).
 #include <cinttypes>
@@ -190,6 +192,8 @@ extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
     r->con_canal = true;
     o.cp = entero("NB_UE_CP", 1) != 0;
     o.calla = int(entero("NB_UE_CALLA", 0));
+    o.ping = int(entero("NB_UE_PING", 0));
+    o.rai = entero("NB_UE_RAI", 0) != 0;
     if (const char *v = getenv("NB_UE_SNR_REGISTRO"); v && *v) o.snr_registro = strtod(v, nullptr);
     // Las de docker/nucleo/abonados.js
     o.k = {0x46, 0x5b, 0x5c, 0xe8, 0xb1, 0x99, 0xb4, 0x9f, 0xaa, 0x5f, 0x0a, 0x2e, 0xe2, 0x38, 0xa6, 0xbc};

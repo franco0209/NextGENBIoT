@@ -13,44 +13,58 @@ NB_IoT_ajustes = {
 
 **Van juntos.** Sin `inactividad`, el eNB no duerme a nadie; sin `paging`, a un módem dormido no le llega nada hasta que transmite él.
 
-**Con el SIM7000G no basta todavía:** lo que manda la norma, y lo que ese módulo ya hizo el 16-12-2026 al volver por su cuenta, es contestar con un mensaje que el fork de Open5GS rechaza. Está en [qué le falta al núcleo](#qué-le-falta-al-núcleo).
+**Hace falta el fork de Open5GS con `mme.gtpu`** (R11 a R13 de su `NBIOT.md`). El SIM7000G contesta al aviso con CONTROL PLANE SERVICE REQUEST y lleva sus datos dentro del NAS; sin ese ajuste el MME lo rechaza, como pasó el 16-12-2026 ([referencia](referencia-campo.md)). Con él, el ping a un módem dormido llega y vuelve.
 
 ## Medidas
 
-Todo en simulación, a 1,92 MS/s y a tiempo real: doce módems dormidos a los que Open5GS llama a la vez, con la misma señal en los dos sentidos ([cómo se mide](ue-simulado.md#contra-el-open5gs-de-verdad)). Una llamada está contestada cuando el MME acepta la respuesta del módem, y llega tarde si para entonces ya se había rendido (6 s); la acepta igual. Son de 36 a 108 llamadas por punto, con hasta ±7 puntos de margen.
+Todo en simulación, a 1,92 MS/s y a tiempo real: módems dormidos a los que se hace un ping a la vez, con el eNB entero y Open5GS detrás ([cómo se mide](ue-simulado.md#contra-el-open5gs-de-verdad)). El tiempo cuenta desde que sale el ping hasta que vuelve, con lo que tarda el módem en escuchar (hasta 2,6 s) incluido.
 
-| Llamadas contestadas | −4 dB | −2 | 0 | 2 | 4 o más |
-|---|---|---|---|---|---|
-| Valores de campo | 0 % | 0 % | 0 % | 98 %; de ellas, tarde el 44 % | 100 % |
-| `msg3_mcs = 0` y `turno_sin_ack` | 3 % | 100 %; tarde el 31 % | 100 %; tarde el 22 % | 100 % | 100 % |
+| Pings que vuelven, con doce módems | −4 dB | −2 | 0 | 2 | 4 | 10 | 40 |
+|---|---|---|---|---|---|---|---|
+| Valores de campo | | | 3 % | 92 % | 100 % | 100 % | 100 % |
+| Cuánto tardan: la mitad; el 90 % | | | | 5,0 s; 10,2 | 5,8 s; 7,1 | 5,1 s; 7,1 | 5,6 s; 7,0 |
+| `msg3_mcs = 0` y `turno_sin_ack` | 22 % | 100 % | 100 % | 100 % | 100 % | 100 % | |
+| Cuánto tardan: la mitad; el 90 % | 7,1 s; 13,2 | 10,0 s; 12,3 | 6,7 s; 8,6 | 6,1 s; 7,4 | 5,8 s; 7,3 | 5,7 s; 7,3 | |
+
+La misma señal en los dos sentidos. Son 36 pings por punto: el margen es de ±5 puntos donde vuelven todos, ±9 a 2 dB y ±13 a −4.
+
+| Módems a la vez, con buena señal y los valores de campo | 1 | 2 | 4 | 8 | 12 | 20 |
+|---|---|---|---|---|---|---|
+| Pings que vuelven | 12 de 12 | 16 de 16 | 24 de 24 | 32 de 32 | 36 de 36 | 60 de 60 |
+| La mitad, en menos de | 2,0 s | 3,5 s | 3,9 s | 4,7 s | 5,6 s | 8,9 s |
+| El 90 %, en menos de | 3,8 s | 4,4 s | 4,5 s | 5,8 s | 7,0 s | 10,9 s |
+
+Si los módems avisan de que han terminado (`NB_UE_RAI=1`), con 1, 4 y 12 también vuelven todos y tardan lo mismo; la conexión se suelta antes.
+
+- **Hasta el 25-12-2026 no era así:** con doce módems volvían dos pings de cada tres. Era nuestro planificador ([O50](correcciones.md)).
+- **El aviso llega más lejos que el acceso de después,** así que `paging = 1` basta: repetirlo solo serviría si también se repitiera el RAR.
 
 | Avisos que el módem lee enteros, según la señal de bajada | −4 dB | −6 | −8 | −10 |
 |---|---|---|---|---|
 | `paging = 1` | 94 % | 57 % | 7 % | |
 | `paging = 4` | | 100 % | 100 % | 61 % |
 
-Entre 24 y 141 avisos por punto. La señal de subida no influye en esto.
+Entre 24 y 141 avisos por punto (24-12-2026). La señal de subida no influye en esto.
 
-- **El aviso llega más lejos que el acceso de después,** así que `paging = 1` basta: repetirlo solo serviría si también se repitiera el RAR.
-- **Contestar lleva 1,3 s** con buena señal, desde que el módem oye el aviso; el 90 % lo hace en unos 4,5 s, con los doce entrando a la vez. Antes hay que esperar a que le toque escuchar: hasta 2,6 s.
-- **Con la señal desvaneciéndose** (1 Hz) y los valores de campo, se contesta el 81 % a 4 dB de media, el 92 % a 8 y el 100 % a 12. Con los dos ajustes, el 86 % a 0 dB y el 100 % desde 4. Aquí el margen llega a ±13 puntos.
+- **Con la señal desvaneciéndose** (1 Hz) y los valores de campo, se contesta el 81 % de las llamadas a 4 dB de media, el 92 % a 8 y el 100 % a 12. Con los dos ajustes, el 86 % a 0 dB y el 100 % desde 4. Aquí el margen llega a ±13 puntos, y es anterior a O50.
 - **A 7,68 MS/s va igual:** con cuatro módems, 24 de 24 llamadas contestadas, a 40 y a 4 dB y con los valores de campo.
 - **A los conectados casi no los estorba.** Con 16 módems recibiendo datos, un aviso cada 2,56 s los retrasa un 2 %; cada 640 ms, un 7 %; cada 160 ms, un 36 % (`nb/pruebas/mac.cpp molestia`, media de 60 comienzos). Entrar no se retrasa nada que se pueda medir.
 - **Sin [O48](correcciones.md) nada de esto valía con varios módems:** a 0 dB se contestaba el 36 % en vez del 100.
 
 ## Qué le falta al núcleo
 
-Visto con el fork NB-IoT de Open5GS (`0efff7c8e`) entero: MME, HSS, SGW, SMF, PCRF y UPF. Nada de esto se arregla en el eNB.
+Visto con el fork NB-IoT de Open5GS entero: MME, HSS, SGW, SMF, PCRF y UPF. Nada de esto se arregla en el eNB.
 
 | Qué pasa | Consecuencia | Dónde |
 |---|---|---|
-| **El MME no entiende CONTROL PLANE SERVICE REQUEST.** Es como tiene que contestar a un aviso, y como vuelve de reposo, un módem que manda sus datos por NAS (TS 24.301 5.6.1.2.2). Con cabecera de seguridad `0x5` dice «Not implemented»; con la normal, «Invalid EMM message type [77]» | El módem oye el aviso y entra, pero el MME lo echa. **El 16-12-2026 el SIM7000G ya hizo un segundo acceso con cabecera `0x5` que el MME rechazó** ([referencia](referencia-campo.md)) | `src/mme/s1ap-path.c` |
-| **No entrega datos de bajada por NAS.** Su propio `NBIOT.md` lo da por pendiente, junto con lo anterior | El módem despierta y entra, pero lo que provocó la llamada no le llega. Aquí se ha medido hasta que el MME acepta la respuesta | S11-U en el MME |
-| **Si las tres llamadas fallan, no vuelve a llamar a ese módem** hasta que él transmita. El SGW guarda el paquete y solo pide un aviso cuando la cola está vacía; al fallar el aviso no la vacía. Viene así de Open5GS | Un módem que un día no oye tres avisos seguidos deja de ser accesible, aunque recupere la señal | `lib/pfcp/handler.c`, `src/sgwc/s11-handler.c` |
+| **Si las tres llamadas fallan, no vuelve a llamar a ese módem** hasta que él transmita. El SGW guarda el paquete y solo pide un aviso cuando la cola está vacía; al fallar el aviso no la vacía. Viene así de Open5GS | Un módem que un día no oye tres avisos seguidos deja de ser accesible, aunque recupere la señal. Cuando transmite, recibe lo guardado | `lib/pfcp/handler.c`, `src/sgwc/s11-handler.c` |
+| **El MME obedece los mensajes de sesión (ESM) con la firma mala o sin firma,** como el de desconectarse de la red. Viene así de Open5GS. Los datos por NAS sí se comprueban | Quien hable en nombre de un módem puede cortarle los datos | `src/mme/s1ap-path.c`, `src/mme/mme-sm.c` |
+| **Un módem registrado puede tumbar el MME o el SMF** con un solo mensaje: el MME, con un DEACTIVATE EPS BEARER CONTEXT ACCEPT que nadie le ha pedido; el SMF, al pedir cambiar un portador con un filtro cortado. Viene así de Open5GS | Se corta el servicio de toda la red. Sin comprobar si puede hacerlo alguien sin las claves de un abonado | `src/mme/mme-gtp-path.c`, `lib/gtp/v2/types.c` |
+| **El SGW se cayó una vez** en las pruebas del banco, con el PC muy cargado y AddressSanitizer. No se repitió en tres pasadas con el PC libre. Causa sin buscar | Se corta el servicio de toda la red | `src/sgwc/sxa-handler.c` |
 | **eDRX:** el MME lo negocia con el módem, pero no se lo dice al eNB en el aviso | El módem escucha cada muchos segundos y el eNB lo avisa en un ciclo normal: solo coincidirían por casualidad. Dejar `mme.edrx.enabled: false` | `src/mme/s1ap-build.c` |
 | **El MME se rinde a los 6 s** (tres llamadas, una cada 2 s) y el ciclo del eNB es de 2,56 s | Caben dos o tres avisos por llamada. Con poca señal convendría darle más tiempo: el doble, unos 5 s entre llamadas | T3413, en `src/mme/mme-timer.c` |
 
-Con PSM no hay nada que arreglar: pasado su tiempo activo (T3324) el módem no escucha, y el MME lo tiene en cuenta y no lo llama (`src/mme/mme-s11-handler.c`).
+Con PSM no hay nada que arreglar: pasado su tiempo activo (T3324) el módem no escucha, y el MME lo tiene en cuenta y no lo llama (`src/mme/mme-s11-handler.c`). Lo que le llega mientras tanto se le entrega en cuanto vuelve.
 
 ## Cómo funciona
 
@@ -84,9 +98,9 @@ En el registro del eNB, `AVISO a 4 5: DCI 25621-25621…` va a los módems con `
 
 ## Para probarlo en campo
 
-1. `inactividad = 20` y `paging = 1`, y registrar el módulo.
+1. En el MME, `mme.gtpu` con una dirección que alcance el SGW-U. En el eNB, `inactividad = 20` y `paging = 1`. Registrar el módulo.
 2. A los 20 s sin datos, el eNB escribe `RNTI …: 20 s sin datos` y el MME, `UE Context Release`.
 3. `ping` a la dirección del módulo. En el eNB sale `AVISO a N`, con N = `IMSI mod 1024`.
-4. En menos de 5 s tiene que haber un acceso con S-TMSI. Si no lo hay, probar `paging = 4`. Si lo hay y el MME lo rechaza, es lo de la tabla de arriba.
+4. En menos de 5 s tiene que haber un acceso con S-TMSI y volver el ping. Si no hay acceso, probar `paging = 4`. Si lo hay y el MME lo rechaza, mirar que tenga `mme.gtpu` puesto y el eNB en `mme.nbiot.enb_id`.
 
 Mejor empezar con un IMSI cuyo resto entre 256 sea impar: escucha justo en su subtrama. De los pares, y de los que dan 1, 5, 9 o 13 al dividir otra vez entre 64, la suya está ocupada y les toca la siguiente que valga; es lo que dice la norma, pero es donde un módulo podría entender otra cosa.

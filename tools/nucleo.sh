@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO=https://github.com/franco0209/open5gs-nbiot
-COMMIT=${1:-0efff7c8e84d2687b9a39de1c9a9e4d082e60434}   # main, 24-12-2026
+COMMIT=${1:-367e6856463b179c6602fc281591ad64aa9f7c51}   # rama cp-ciot-datos, 25-12-2026
 if [[ -z ${FORK:-} ]]; then
   FORK=$(mktemp -d); trap 'rm -rf "$FORK"' EXIT
   git -C "$FORK" init -q

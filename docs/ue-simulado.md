@@ -156,7 +156,7 @@ Con desvanecimiento, `msg3_mcs = 0` baja los Msg3 perdidos (a 4 dB, del 44 al 13
 
 ## Contra el Open5GS de verdad
 
-Los [avisos a módems dormidos](paging.md) no tendría sentido probarlos con un MME de mentira. `tools/ue-avisos.py` pone detrás del eNB el fork NB-IoT de Open5GS entero (MME, HSS, SGW, SMF, PCRF y UPF), con 64 abonados de prueba, y delante, módems con NAS de verdad (`nb/sim/ue_nas.hpp`): se registran con su autenticación, comprueban la firma de lo que manda la red, se duermen cuando los sueltan y solo escuchan en su subtrama.
+Los [avisos a módems dormidos](paging.md) no tendría sentido probarlos con un MME de mentira. `tools/ue-avisos.py` pone detrás del eNB el fork NB-IoT de Open5GS entero (MME, HSS, SGW, SMF, PCRF y UPF), con 64 abonados de prueba, y delante, módems con NAS de verdad (`nb/sim/ue_nas.hpp`): se registran con su autenticación, comprueban la firma de lo que manda la red, se duermen cuando los sueltan y solo escuchan en su subtrama. Llevan los datos dentro del NAS, como el SIM7000G: devuelven los pings que les llegan y mandan los suyos.
 
 ```sh
 tools/nucleo.sh                                                # la red, en una imagen; una vez, unos 3 minutos
@@ -164,11 +164,20 @@ tools/ue-avisos.py nextgenbiot/enb:22.04 /tmp/avisos           # con buena seña
 tools/ue-avisos.py nextgenbiot/enb:22.04 /tmp/avisos2 --snr=4,2,0,-2 --ajustes "msg3_mcs = 0; turno_sin_ack = true;"
 ```
 
-- **Cada ronda** hace ping a todos los módems dormidos. El MME los llama, el eNB los avisa y cada uno tiene que volver a entrar.
-- **Una fila por señal, cada una con su propia red.** Separa los avisos oídos, los leídos y las llamadas contestadas: así se ve si falla el aviso o el acceso de después.
+- **Cada ronda** hace ping a todos los módems dormidos. El MME los llama, el eNB los avisa y cada uno tiene que volver a entrar y devolver el ping. Al final, cada módem entra por su cuenta y manda el suyo a la red.
+- **Una fila por señal, cada una con su propia red.** Separa los avisos oídos, los leídos, las llamadas contestadas y los pings que vuelven, con lo que tardan: así se ve si falla el aviso, el acceso de después o los datos.
 - **A tiempo real,** porque el MME cuenta en segundos de verdad. De uno a cuatro minutos, con todas las señales a la vez.
-- **Acaba con error** si con 10 dB o más y sin desvanecimiento queda alguna llamada sin contestar, si el eNB se cae o si se sale de la norma.
-- `--cp` contesta con CONTROL PLANE SERVICE REQUEST, como un módem de verdad con CP-CIoT. El fork todavía lo rechaza ([qué le falta](paging.md#qué-le-falta-al-núcleo)).
+- **Acaba con error** si con 10 dB o más y sin desvanecimiento queda alguna llamada sin contestar o algún ping sin volver, si el eNB se cae o si se sale de la norma.
+- `--pings 4 --cada 4` manda más pings a cada módem en cada ronda: el primero lo pilla dormido, y los demás, todavía conectado. `--bytes` cambia su tamaño y `--espera`, cuánto se aguarda la respuesta.
+- `--ue NB_UE_RAI=1` hace que los módems digan cuándo han terminado, y la red los suelta en cuanto pueden dormir.
+- `--service-request` contesta al modo de LTE. Sirve para comparar: el MME lo acepta, pero los datos no llegan, porque el eNB no lleva portadores de radio.
+
+**El MME, solo:** `tools/nucleo-banco.py` lo prueba sin radio y sin nuestro eNB, con módems escritos aparte sobre pycrate, para que un error nuestro no se tape con otro igual. Comprueba lo que hace un módem sano, lo que hay que rechazar sin que el de verdad lo note, los mensajes de siempre cortados en cada byte y miles de mensajes estropeados. Con los cortados aparecieron el 25-12-2026 dos caídas del MME, que ya venían de Open5GS: bastaba un SERVICE REQUEST de menos de 4 bytes, sin firma. Están corregidas en el fork.
+
+```sh
+tools/nucleo-banco.py nextgenbiot/nucleo /tmp/banco            # todo, sin cifrar y con EEA2: un minuto y medio
+tools/nucleo-banco.py nextgenbiot/nucleo /tmp/banco2 aviso malos --eea 2
+```
 
 `tools/mme-minimo` se queda para la batería y para lo que un MME sano no hace: caerse, reiniciarse o mandar errores.
 

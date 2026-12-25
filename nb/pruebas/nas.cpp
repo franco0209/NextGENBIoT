@@ -54,6 +54,11 @@ int main() {
   igual("f5", a.sqn, "ff9bb4d0b607");
   // TS 33.401 C.2, juego 2
   if (eia2(de16("d3c5d592327fb11c4035c6680af8c6d1"), 0x398a59b4, 0x1a, 1, de("484583d5afe082ae")) != 0xb93787e6) printf("FALLA EIA2\n"), fallos++;
+  // TS 33.401 C.1, juego 1: 253 bits
+  octetos cifrado = de("981ba6824c1bfb1ab485472029b71d808ce33e2cc3c0b5fc1f3de8a6dc66b1f0");
+  eea2(de16("d3c5d592327fb11c4035c6680af8c6d1"), 0x398a59b4, 0x15, 1, cifrado);
+  cifrado.back() &= 0xf8;
+  igual("EEA2", cifrado, "e9fed8a63d155304d71df20bf3e82214b20ed7dad2f233dc3c22d7bdeeed8e78");
   // Una red que no conoce la clave no pasa: el módem contesta AUTHENTICATION FAILURE, causa 20
   int errores = 0;
   nas_ue ue("999700000000001", de16("465b5ce8b199b49faa5f0a2ee238a6bc"), de16("cd63cb71954a9f4e48a5994e37a02baf"), true,

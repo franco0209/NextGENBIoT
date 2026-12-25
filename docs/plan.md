@@ -86,7 +86,7 @@ Para seguir:
 2. Lo que el UE simulado aún no hace: cobertura CE1/CE2 y repeticiones altas, desfase de frecuencia y canal con desvanecimiento y seguridad AS.
 3. Sin revisar con datos al azar: en RLC AM, la reordenación y la retransmisión. Los analizadores de cabeceras MAC, de PDU RLC AM y de los mensajes RRC de subida sí (`nb/pruebas/mac.cpp`, `tests/fuzz_rlc.py`, `tests/fuzz_asn1.py`) y el de S1AP (`tests/fuzz_s1ap.py`).
 4. Lo que el eNB no hace y puede notarse en campo:
-   - Paging: hecho el 24-12-2026, apagado por defecto ([avisos](paging.md)). Con el SIM7000G no servirá hasta que el MME entienda cómo contesta.
+   - Paging: hecho el 24-12-2026, apagado por defecto ([avisos](paging.md)). Con el SIM7000G hace falta el fork de Open5GS con `mme.gtpu`.
    - Al Attach Request sin proteger se le quita la petición de información ESM, como hacía la versión de campo cambiando un byte a ciegas. Ahora se busca el elemento en el NAS ([S1AP](s1ap.md)). Decidir en campo si aún hace falta.
    - No pide repetir un Msg3 que llega mal: el módem repite el acceso entero.
    - El MAC no descuenta el SIB2/3 al colocar candidatos de DCI ([O21](correcciones.md)).
@@ -95,12 +95,19 @@ Para seguir:
 
 Lo del 20-12, a continuación.
 
+### Un ping a un módem dormido llega y vuelve (25-12-2026)
+
+El MME del fork de Open5GS ya entiende cómo contesta el SIM7000G a un aviso y lleva los datos por NAS en los dos sentidos (`mme.gtpu`, apagado por defecto; R11 a R13 en su `NBIOT.md`). Con el eNB entero y módems simulados, vuelven todos los pings mientras haya señal para entrar ([medidas](paging.md#medidas)).
+
+- **De paso salió un fallo nuestro:** con doce módems despertando a la vez volvían dos pings de cada tres. Era el planificador ([O50](correcciones.md)).
+- **Al eNB ya le sobra su GTP-U,** que es de OAI: los datos no pasan por él. Es lo siguiente que se puede quitar ([O51](correcciones.md)); después, el RLC, que cierra O47.
+- **Falta el campo:** el módem simulado es nuestra lectura de la norma.
+
 ### Avisos a módems dormidos: hecho (24-12-2026)
 
 El eNB duerme a los módems sin tráfico (`inactividad`) y los avisa cuando los llama el MME (`paging`), todo apagado por defecto ([detalle y medidas](paging.md)). Se probó con el fork de Open5GS entero detrás y módems simulados con NAS de verdad, no con un MME de prueba: `tools/nucleo.sh` y `tools/ue-avisos.py`.
 
 - **El aviso llega más lejos que el acceso de después.** Con la señal justa, lo que falla es volver a entrar.
-- **Con el SIM7000G no servirá hasta que el MME entienda cómo contesta** (CONTROL PLANE SERVICE REQUEST). Es lo siguiente que hay que hacer, y es en el fork, no aquí.
 - De paso salieron dos fallos nuestros con varios módems, ya corregidos: el eNB no aprovechaba las repeticiones de subida ([O48](correcciones.md); a −2 dB se pasa de contestar el 61 % de las llamadas al 100 %) y, con la celda llena, alguna orden de dormir no salía ([O49](correcciones.md)).
 
 ### Módem simulado con mala señal: hecho (23-12-2026)

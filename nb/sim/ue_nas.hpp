@@ -1,6 +1,7 @@
 // nextGeNBIot: NAS del módem simulado, para hablar con un núcleo de verdad (docs/ue-simulado.md): registro con autenticación
-// y seguridad, y vuelta desde reposo. Escrito desde TS 24.301 (mensajes), 33.401 (claves y EIA2) y 35.206 (Milenage). Solo
-// lo que hace un módem NB-IoT con CP-CIoT: un portador, EIA2 y EEA0. Comprueba todo lo que firma la red.
+// y seguridad, vuelta desde reposo y datos IP dentro del NAS. Escrito desde TS 24.301 (mensajes), 33.401 (claves, EIA2 y EEA2) y
+// 35.206 (Milenage). Solo lo que hace un módem NB-IoT con CP-CIoT: un portador, EIA2 y EEA0 o EEA2. Comprueba todo lo que firma
+// la red. Contesta a los pings y manda los suyos.
 #pragma once
 #include <algorithm>
 #include <array>
@@ -9,6 +10,7 @@
 #include <functional>
 #include <span>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 #include <immintrin.h>
@@ -147,6 +149,17 @@ inline uint32_t eia2(const bloque16 &clave, uint32_t cuenta, int portador, int s
   return uint32_t(t[0] << 24 | t[1] << 16 | t[2] << 8 | t[3]);
 }
 
+// EEA2 (TS 33.401 B.1.3), en su sitio
+inline void eea2(const bloque16 &clave, uint32_t cuenta, int portador, int sentido, std::span<uint8_t> m) {
+  const aes128 e(clave);
+  bloque16 t = {uint8_t(cuenta >> 24), uint8_t(cuenta >> 16), uint8_t(cuenta >> 8), uint8_t(cuenta), uint8_t(portador << 3 | sentido << 2)};
+  for (size_t i = 0; i < m.size(); i++) {
+    t[14] = uint8_t(i >> 12);
+    t[15] = uint8_t(i >> 4);
+    m[i] ^= e(t)[i % 16];
+  }
+}
+
 // El módem: recibir() devuelve lo que hay que contestar a cada mensaje de la red
 class nas_ue {
  public:
@@ -156,6 +169,9 @@ class nas_ue {
   nas_ue(std::string imsi, const bloque16 &k, const bloque16 &opc, bool cp, aviso di)
       : imsi_(std::move(imsi)), k_(k), opc_(opc), cp_(cp), di_(std::move(di)) {}
 
+  // Con cada paquete dice si espera más (Release assistance indication): tras su ping, la respuesta; tras contestar a otro, nada
+  void indicar_fin(bool si) { indica_ = si; }
+
   bool registrado() const { return registrado_; }
   uint32_t ip() const { return ip_; }
   uint16_t mmegi() const { return mmegi_; }
@@ -163,11 +179,20 @@ class nas_ue {
   uint32_t m_tmsi() const { return m_tmsi_; }
   int ue_id() const { return int(std::stoull(imsi_) % 4096); }      // TS 36.304 7.1
 
-  // El primer mensaje de una conexión: petición de registro o, ya registrado, la vuelta desde reposo
-  octetos inicial(bool por_aviso) {
+  // El primer mensaje de una conexión: petición de registro o, ya registrado, la vuelta desde reposo; con CP-CIoT puede llevar ya
+  // un paquete IP, y entonces va cifrado solo él (TS 24.301 4.4.5)
+  octetos inicial(bool por_aviso, const octetos &ip = {}) {
     firmada_ = false;
+    pide_ = registrado_;
     if (registrado_) {
-      if (cp_) return proteger(1, {0x07, 0x4d, uint8_t(ksi_ << 4 | por_aviso)});
+      if (cp_) {
+        octetos m = {0x07, 0x4d, uint8_t(ksi_ << 4 | por_aviso)};
+        if (ip.empty()) return proteger(1, m);
+        const octetos d = datos(ip, 2);
+        m.insert(m.end(), {0x78, uint8_t(d.size() >> 8), uint8_t(d.size())});
+        m.insert(m.end(), d.begin(), d.end());
+        return proteger(5, m);
+      }
       octetos m = {0xc7, uint8_t(ksi_ << 5 | (ul_ & 31))};          // 8.2.25: con la cuenta y la firma recortadas
       const uint32_t c = eia2(k_int_, ul_++, 0, 0, m);
       m.push_back(uint8_t(c >> 8));
@@ -186,16 +211,36 @@ class nas_ue {
     return m;
   }
 
-  std::vector<octetos> recibir(const octetos &m) {
+  // Un ping suyo a la puerta de enlace, de n bytes con la cabecera IP
+  octetos ping(size_t n) {
+    octetos p(std::max<size_t>(n, 28));
+    const uint32_t a = (ip_ & 0xffff0000) | 1;
+    const uint8_t cab[] = {0x45, 0, uint8_t(p.size() >> 8), uint8_t(p.size()), 0, 0, 0, 0, 64, 1, 0, 0, uint8_t(ip_ >> 24), uint8_t(ip_ >> 16),
+                           uint8_t(ip_ >> 8), uint8_t(ip_), uint8_t(a >> 24), uint8_t(a >> 16), uint8_t(a >> 8), uint8_t(a), 8, 0, 0, 0,
+                           0x4e, 0x42, uint8_t(pings_ >> 8), uint8_t(pings_)};
+    pings_++;
+    std::ranges::copy(cab, p.begin());
+    for (size_t i = 28; i < p.size(); i++) p[i] = uint8_t(i * 7 + pings_);
+    for (const auto &[desde, hasta, en] : {std::tuple<size_t, size_t, size_t>{0, 20, 10}, {20, p.size(), 22}}) {
+      const uint16_t s = suma(std::span(p).subspan(desde, hasta - desde));
+      p[en] = uint8_t(s >> 8);
+      p[en + 1] = uint8_t(s);
+    }
+    return ping_ = p;
+  }
+
+  std::vector<octetos> recibir(octetos m) {
     if (m.size() < 3) return falla("mensaje NAS corto");
     const int cabecera = m[0] >> 4;
     std::span<const uint8_t> p = m;
     if ((m[0] & 15) == 7 && cabecera) {
-      if (m.size() < 9) return falla("mensaje NAS protegido corto");
+      if (m.size() < 8) return falla("mensaje NAS protegido corto");
       p = p.subspan(6);
       if (cabecera == 3) {                                          // SECURITY MODE COMMAND: contexto nuevo
         if (p[1] != 0x5d) return falla("contexto nuevo en un mensaje que no es SECURITY MODE COMMAND");
-        if (p[2] != 0x02) return falla("algoritmos de seguridad no pedidos: " + hexa(p[2]));
+        if (p[2] != 0x02 && p[2] != 0x22) return falla("algoritmos de seguridad no pedidos: " + hexa(p[2]));
+        cifra_ = p[2] >> 4;
+        k_enc_ = derivar(k_asme_, 1, 2);
         k_int_ = derivar(k_asme_, 2, 2);
         ul_ = dl_ = 0;
       } else if (cabecera != 2 || !segura_) {
@@ -208,9 +253,11 @@ class nas_ue {
       if (cuenta != dl_) di_(false, "faltan " + std::to_string(cuenta - dl_) + " mensajes NAS de la red");
       dl_ = cuenta + 1;
       firmada_ = true;
+      if (cifra_ && cabecera == 2) eea2(k_enc_, cuenta, 0, 1, std::span(m).subspan(6));
     } else if (firmada_ || (p[0] & 15) == 2 || !vale_sin_firma(p[1])) {
       return falla("mensaje NAS sin firma: " + hexa(p[1]));
     }
+    if (p.size() < 3 && p[1] != 0x4f && p[1] != 0x46) return falla("mensaje NAS corto: " + hexa(p[1]));
     if ((p[0] & 15) == 2) return sesion(p);
     switch (p[1]) {
       case 0x42: return aceptado(p);
@@ -218,7 +265,10 @@ class nas_ue {
         registrado_ = segura_ = false;
         if (p[1] == 0x4e && p[2] == 9) { di_(false, "servicio rechazado, la red no lo reconoce: tiene que registrarse otra vez"); return {}; }
         return falla(std::string(p[1] == 0x44 ? "registro" : "servicio") + " rechazado, causa " + std::to_string(p[2]));
-      case 0x4f: di_(false, "SERVICE ACCEPT"); return {};
+      case 0x4f:
+        if (!std::exchange(pide_, false)) return falla("SERVICE ACCEPT sin haberlo pedido, o después de los datos");
+        di_(false, "SERVICE ACCEPT");
+        return {};
       case 0x52: return autenticar(p);
       case 0x55: {                                                  // IDENTITY REQUEST: IMSI o IMEISV
         octetos r = {0x07, 0x56, 8, uint8_t((imsi_[0] - '0') << 4 | 9)};
@@ -260,11 +310,13 @@ class nas_ue {
     return r;
   }
 
+  // Cabeceras: 1, solo firma; 2 y 4, además cifrado; 5, cifrado solo el valor del contenedor
   octetos proteger(int cabecera, const octetos &m) {
     octetos r(6 + m.size());
     r[0] = uint8_t(cabecera << 4 | 7);
     r[5] = uint8_t(ul_);
     std::ranges::copy(m, r.begin() + 6);
+    if (cifra_ && cabecera != 1) eea2(k_enc_, ul_, 0, 0, std::span(r).subspan(cabecera == 5 ? 12 : 6));
     const uint32_t c = eia2(k_int_, ul_++, 0, 0, std::span(r).subspan(5));
     for (size_t i = 0; i < 4; i++) r[1 + i] = uint8_t(c >> (24 - 8 * i));
     return r;
@@ -324,11 +376,56 @@ class nas_ue {
     mmec_ = p[i + 8];
     m_tmsi_ = uint32_t(p[i + 9] << 24 | p[i + 10] << 16 | p[i + 11] << 8 | p[i + 12]);
     registrado_ = true;
+    ebi_ = e[0] >> 4;
     di_(false, "REGISTRADO");
     return {proteger(2, {0x07, 0x43, 0, 3, e[0], 0, 0xc2})};        // ATTACH COMPLETE con ACTIVATE DEFAULT... ACCEPT
   }
 
+  octetos datos(const octetos &ip, uint8_t fin) const {             // ESM DATA TRANSPORT (8.3.25)
+    octetos r(5 + ip.size() + indica_, uint8_t(0xf0 | fin));
+    std::ranges::copy(octetos{uint8_t(ebi_ << 4 | 2), 0, 0xeb, uint8_t(ip.size() >> 8), uint8_t(ip.size())}, r.begin());
+    std::ranges::copy(ip, r.begin() + 5);
+    return r;
+  }
+
+  static uint16_t suma(std::span<const uint8_t> p) {                // RFC 1071
+    uint32_t s = 0;
+    for (size_t i = 0; i < p.size(); i++) s += uint32_t(p[i]) << (i % 2 ? 0 : 8);
+    while (s >> 16) s = (s & 0xffff) + (s >> 16);
+    return uint16_t(~s);
+  }
+
+  // Un paquete IP para el módem: si es un ping, devuelve la respuesta
+  octetos paquete(std::span<const uint8_t> p) {
+    const size_t c = p.empty() ? 0 : 4 * size_t(p[0] & 15);
+    if (c < 20 || p.size() < c + 8 || p[0] >> 4 != 4 || size_t(p[2] << 8 | p[3]) != p.size() || suma(p.first(c)))
+      return falla("lo que hay en ESM DATA TRANSPORT no es un paquete IPv4"), octetos{};
+    if (uint32_t(p[16] << 24 | p[17] << 16 | p[18] << 8 | p[19]) != ip_) return falla("paquete IP para otro"), octetos{};
+    const std::string largo = std::to_string(p.size()) + " bytes";
+    if (p[9] != 1 || (p[c] != 8 && p[c] != 0)) return di_(false, "paquete IP de " + largo), octetos{};
+    if (suma(p.subspan(c))) return falla("ping estropeado"), octetos{};
+    if (p[c] == 0) {                                                // la respuesta al suyo
+      if (ping_.size() != p.size() || !std::equal(p.begin() + 24, p.end(), ping_.begin() + 24)) falla("la respuesta al ping no es la suya");
+      else di_(false, "vuelve su ping de " + largo);
+      return {};
+    }
+    di_(false, "ping de " + largo);
+    octetos r(p.begin(), p.end());
+    std::swap_ranges(r.begin() + 12, r.begin() + 16, r.begin() + 16);
+    r[c] = r[c + 2] = r[c + 3] = 0;
+    const uint16_t s = suma(std::span(r).subspan(c));
+    r[c + 2] = uint8_t(s >> 8);
+    r[c + 3] = uint8_t(s);
+    return r;
+  }
+
   std::vector<octetos> sesion(std::span<const uint8_t> p) {
+    pide_ = false;                                                  // un mensaje de sesión también acepta el servicio (5.6.1.4.2)
+    if (p[2] == 0xeb) {
+      if (p.size() < 5 || p.size() < size_t(5 + (p[3] << 8 | p[4])) || p[0] >> 4 != ebi_) return falla("ESM DATA TRANSPORT mal formado");
+      const octetos r = paquete(p.subspan(5, size_t(p[3] << 8 | p[4])));
+      return r.empty() ? std::vector<octetos>{} : std::vector<octetos>{proteger(2, datos(r, 1))};
+    }
     if (p[2] != 0xd9) return falla("mensaje ESM sin atender: " + hexa(p[2]));
     octetos r = {0x02, p[1], 0xda, 0x28, 9, 8};                     // ESM INFORMATION RESPONSE con el APN
     for (char c : {'i', 'n', 't', 'e', 'r', 'n', 'e', 't'}) r.push_back(uint8_t(c));
@@ -336,14 +433,17 @@ class nas_ue {
   }
 
   std::string imsi_;
-  bloque16 k_, opc_, k_int_{};
-  bool cp_;
+  bloque16 k_, opc_, k_int_{}, k_enc_{};
+  bool cp_, indica_ = false;
   aviso di_;
   std::array<uint8_t, 32> k_asme_{};
   std::array<uint8_t, 6> sqn_{};
   bool registrado_ = false, segura_ = false;
   bool firmada_ = false;                                            // la red ya ha firmado algo en esta conexión
-  int ksi_ = 7;
+  bool cifra_ = false;                                              // EEA2; si no, EEA0
+  bool pide_ = false;                                               // ha pedido servicio y la red no ha contestado
+  int ksi_ = 7, ebi_ = 5, pings_ = 0;
+  octetos ping_;                                                    // el último suyo
   uint32_t ul_ = 0, dl_ = 0;                                        // cuentas NAS: la siguiente que se manda y la que se espera
   uint32_t ip_ = 0, m_tmsi_ = 0;
   uint16_t mmegi_ = 0;

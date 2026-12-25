@@ -502,3 +502,39 @@ A velocidad real hacen falta unos 300 ms de retraso con los valores de campo, y 
 **Qué se cambió** (`nb/mac/mac.hpp`). El plazo cuenta desde que la orden sale. Mientras espera turno o se está repitiendo, el límite son 30 s.
 
 **Comprobado.** `nb/pruebas/mac.cpp` suelta a la vez hasta veinte módems que no oyen la orden hasta la tercera vez: todos la confirman, y sin el arreglo la prueba falla. Con el eNB entero y Open5GS, las últimas ocho medidas dieron 370 órdenes y salieron todas, menos cuatro que cortó el final de la medida.
+
+## O50 — Con muchos módems despertando a la vez, un tercio de los pings no volvía
+
+**Estado: corregido en simulación (25-12-2026).** Siempre activo. Cambia lo que sale al aire solo cuando hay cola: con la celda desocupada, la bajada es idéntica bit a bit. Falta el campo. Es un fallo nuestro (MAC de E8), no de OAI.
+
+**Cómo se encontró.** Con un ping a la vez a doce módems dormidos y Open5GS detrás: con buena señal, los doce oían el aviso, entraban y el MME aceptaba su respuesta, pero solo volvían dos pings de cada tres, y en unos diez segundos.
+
+**Qué pasaba [Medido].** El eNB se llenaba de repeticiones que no hacían falta:
+
+- Mientras alguien entraba, los ya conectados no recibían turno para hablar, ni siquiera para confirmar lo que acababan de recibir.
+- El RLC espera esa confirmación 500 ms y repite. Esas repeticiones pasaban delante del turno que el módem necesitaba para confirmar, y a la quinta se da por vencido.
+- Los turnos «por si acaso» de los que no tenían nada que decir ocupaban la subida de los que sí.
+- El módem que lleva 4 s esperando turno vuelve a entrar desde el principio: otro acceso más en la misma cola.
+
+**Qué se cambió** (`nb/mac/mac.hpp`). El planificador apunta qué bloques piden confirmación. A quien debe una le toca hablar antes de recibir nada más, y los turnos «por si acaso» solo se dan cuando no espera nadie.
+
+**Comprobado.**
+
+- Doce módems dormidos, un ping a la vez a todos, tres rondas por señal, el eNB entero y Open5GS a tiempo real:
+
+| Pings que vuelven (la mitad, en menos de) | −4 dB | −2 | 0 | 2 | 4 | 10 | 40 |
+|---|---|---|---|---|---|---|---|
+| Valores de campo, antes | | | 0 % | 92 % (10,8 s) | 83 % (12,3 s) | 64 % (9,4 s) | 69 % (11,3 s) |
+| Valores de campo, ahora | | | 3 % | 92 % (5,0 s) | 100 % (5,8 s) | 100 % (5,1 s) | 100 % (5,6 s) |
+| `msg3_mcs = 0` y `turno_sin_ack`, antes | 11 % | 75 % (13,7 s) | 61 % (11,4 s) | 58 % (9,4 s) | 56 % (8,2 s) | 69 % (9,0 s) | |
+| `msg3_mcs = 0` y `turno_sin_ack`, ahora | 22 % | 100 % (10,0 s) | 100 % (6,7 s) | 100 % (6,1 s) | 100 % (5,8 s) | 100 % (5,7 s) | |
+
+- Con 1, 2, 4, 8 y 20 módems a la vez y buena señal también vuelven todos ([tiempos](paging.md#medidas)).
+- `nb/pruebas/mac.cpp`, en cada construcción: 1, 8 y 20 módems a la vez contestan todos, sin una sola repetición de más. Sin el arreglo la prueba falla. `./mac avalancha 100` da la tabla entera hasta 48 módems; a partir de unos 30 lo que limita es el acceso, no esto.
+- La batería del módem simulado: 108 de 108 (54 casos, a 25 y 6 PRB). Con el eNB bajo AddressSanitizer, otras 54 a 6 PRB y 72 pings de Open5GS a doce módems, a 40 y a 0 dB: vuelven todos, sin un informe.
+
+## O51 — Un mensaje GTP-U desconocido para el eNB
+
+**Estado: pendiente (25-12-2026).** Es de OAI (`NwGtpv1u.c`): al recibir por el puerto 2152 un tipo de mensaje que no conoce, el programa se detiene en un `assert` en vez de ignorarlo. Uno de ellos, End Marker, lo manda cualquier SGW al mover una sesión con portadores de radio.
+
+Con los datos por NAS ([avisos](paging.md)) el eNB no usa GTP-U para nada, así que no se arregla: se quita entero cuando el fork de Open5GS con `mme.gtpu` esté en campo. Mientras tanto, ese puerto solo debe verlo el SGW.
