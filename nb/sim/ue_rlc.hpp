@@ -42,7 +42,7 @@ class rlc_am {
     return n;
   }
 
-  // PDU de estado (6.2.1.6), si se debe y cabe en sitio bytes
+  // PDU de estado (6.2.1.6), si se debe y cabe en sitio bytes. Si no caben todas las que faltan, habla solo de las primeras (5.2.3)
   std::optional<bytes> estado(size_t sitio) {
     if (!debe_estado_) return std::nullopt;
     struct nack { int sn; bool tramo; size_t a, b; };
@@ -61,9 +61,15 @@ class rlc_am {
       }
       if (!p.final) faltan.push_back({sn, true, p.hay.size(), 0x7fff});
     }
+    int ack = alto_;
+    const auto bits = [&] { size_t n = 15; for (const nack &f : faltan) n += f.tramo ? 42 : 12; return n; };
+    while (!faltan.empty() && bits() > 8 * sitio) {
+      ack = faltan.back().sn;
+      while (!faltan.empty() && faltan.back().sn == ack) faltan.pop_back();
+    }
     escritor w;
     w.bits(0, 4);
-    w.bits(unsigned(alto_ % 1024), 10);
+    w.bits(unsigned(ack % 1024), 10);
     w.bits(!faltan.empty(), 1);
     for (size_t k = 0; k < faltan.size(); k++) {
       w.bits(unsigned(faltan[k].sn % 1024), 10);

@@ -7,7 +7,6 @@
 #include "nb_rrc.h"
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <cstring>
 #include <optional>
 #include <span>
@@ -17,12 +16,11 @@ namespace nb::rrc {
 enum class Estado : uint8_t { Libre, EsperaMsg5, Conectada };
 
 struct Conexion {
+  Estado estado = Estado::Libre;
   uint16_t rnti = 0;
   nb_rrc_identidad_t identidad{};
   uint8_t causa = 0;
   std::optional<uint32_t> s1;          // desde el Initial UE Message
-  std::array<uint8_t, NB_RRC_MAX_PORTADORES> tuneles{};
-  int n_tuneles = 0;
   uint32_t orden = 0;                  // para echar a la que más lleva esperando el Msg5
 };
 
@@ -48,9 +46,8 @@ class Conexiones {
 
     Conexion &c = tabla_[i];
     c.rnti = rnti; c.identidad = id; c.causa = causa; c.orden = ++orden_;
-    publicar(i, Estado::EsperaMsg5);
+    c.estado = Estado::EsperaMsg5;
     transaccion();                       // la del Msg4, que siempre lleva 0: así los demás mensajes siguen su cuenta
-    sal_.abrir_srb(rnti);
     return 0;
   }
 
@@ -58,19 +55,18 @@ class Conexiones {
     const int i = buscar([&](const Conexion &c) { return c.rnti == rnti; });
     if (i < 0) { sal_.aviso(rnti, "UL-DCCH-NB sin conexión", m.original); return -1; }
     Conexion &c = tabla_[i];
-    const Estado e = estado(i);
 
-    if (m.tipo == NB_RRC_UL_SETUP_COMPLETE && e == Estado::EsperaMsg5) {
+    if (m.tipo == NB_RRC_UL_SETUP_COMPLETE && c.estado == Estado::EsperaMsg5) {
       do {
         s1_ = (s1_ + 1) & 0xFFFFFF;                    // 24 bits
       } while (s1_ < NB_RRC_S1_MIN || del_mme(s1_) >= 0);
       c.s1 = s1_;
-      publicar(i, Estado::Conectada);
+      c.estado = Estado::Conectada;
       const nb_rrc_inicial_t ini{s1_, rnti, c.causa, c.identidad, m.mme, m.nas};
       sal_.s1_inicial(&ini);
       return 0;
     }
-    if (m.tipo == NB_RRC_UL_NAS && e == Estado::Conectada) {
+    if (m.tipo == NB_RRC_UL_NAS && c.estado == Estado::Conectada) {
       sal_.s1_nas(*c.s1, m.nas);
       return 0;
     }
@@ -93,22 +89,9 @@ class Conexiones {
       sal_.aviso(c.rnti, "Initial Context Setup con demasiados portadores", (int)pide.size());
       pide = pide.first(NB_RRC_MAX_PORTADORES);
     }
-    // Si el MME lo repite, sobran los de antes que ya no pide. Los que vuelve a pedir no se borran: GTP-U crea al momento
-    // pero borra por mensaje, y el borrado llegaría después y se llevaría el nuevo
-    const auto fin = std::remove_if(c.tuneles.begin(), c.tuneles.begin() + c.n_tuneles, [&](uint8_t id) {
-      return std::any_of(pide.begin(), pide.end(), [&](const nb_rrc_portador_t &q) { return q.id == id; });
-    });
-    c.n_tuneles = (int)(fin - c.tuneles.begin());
-    borrar_tuneles(c);
-    std::array<nb_rrc_portador_t, NB_RRC_MAX_PORTADORES> p{};
-    std::copy(pide.begin(), pide.end(), p.begin());
-    int n = 0;
-    if (!pide.empty()) n = std::clamp(sal_.crear_tuneles(c.rnti, p.data(), (int)pide.size()), 0, (int)pide.size());
-    for (int k = 0; k < n; k++) c.tuneles[k] = p[k].id;
-    c.n_tuneles = n;
     for (const nb_rrc_portador_t &q : pide)
       if (q.nas.p && q.nas.n) enviar(c, q.nas);
-    sal_.s1_contexto_hecho(s1, p.data(), n);
+    sal_.s1_contexto_hecho(s1, pide.data(), (int)pide.size());
     return 0;
   }
 
@@ -141,18 +124,13 @@ class Conexiones {
   }
 
   bool conectado(uint16_t rnti) const {
-    const uint32_t v = (uint32_t)Estado::Conectada << 16 | rnti;
-    return std::any_of(visible_.begin(), visible_.end(), [&](const auto &x) { return x.load(std::memory_order_relaxed) == v; });
+    return std::any_of(tabla_.begin(), tabla_.end(), [=](const Conexion &c) { return c.estado == Estado::Conectada && c.rnti == rnti; });
   }
 
  private:
-  // Estado y RNTI de cada hueco en una sola palabra: es lo único que leen otros hilos
-  Estado estado(int i) const { return Estado(visible_[i].load(std::memory_order_relaxed) >> 16); }
-  void publicar(int i, Estado e) { visible_[i].store((uint32_t)e << 16 | tabla_[i].rnti, std::memory_order_relaxed); }
-
   template <class F> int buscar(F f) const {
     for (int i = 0; i < NB_RRC_MAX_UE; i++)
-      if (estado(i) != Estado::Libre && f(tabla_[i])) return i;
+      if (tabla_[i].estado != Estado::Libre && f(tabla_[i])) return i;
     return -1;
   }
 
@@ -160,8 +138,8 @@ class Conexiones {
   int hueco() {
     int viejo = -1;
     for (int i = 0; i < NB_RRC_MAX_UE; i++) {
-      if (estado(i) == Estado::Libre) return i;
-      if (estado(i) == Estado::EsperaMsg5 && (viejo < 0 || (int32_t)(tabla_[i].orden - tabla_[viejo].orden) < 0)) viejo = i;
+      if (tabla_[i].estado == Estado::Libre) return i;
+      if (tabla_[i].estado == Estado::EsperaMsg5 && (viejo < 0 || (int32_t)(tabla_[i].orden - tabla_[viejo].orden) < 0)) viejo = i;
     }
     if (viejo >= 0) olvidar(viejo);
     return viejo;
@@ -177,16 +155,9 @@ class Conexiones {
     return -1;
   }
 
-  void borrar_tuneles(Conexion &c) {
-    if (c.n_tuneles) sal_.borrar_tuneles(c.rnti, c.tuneles.data(), c.n_tuneles);
-    c.n_tuneles = 0;
-  }
-
   void olvidar(int i) {
-    borrar_tuneles(tabla_[i]);
     if (tabla_[i].s1) sal_.s1_perdido(*tabla_[i].s1);
     tabla_[i] = Conexion{};
-    publicar(i, Estado::Libre);
   }
 
   // La norma da 0..3; se usan 0..2, como en la versión probada en campo
@@ -194,7 +165,6 @@ class Conexiones {
 
   nb_rrc_salida_t sal_;
   std::array<Conexion, NB_RRC_MAX_UE> tabla_{};
-  std::array<std::atomic<uint32_t>, NB_RRC_MAX_UE> visible_{};
   uint32_t s1_;
   uint32_t orden_ = 0;
   uint8_t tx_ = 0;

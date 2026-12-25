@@ -40,7 +40,7 @@
 | **E6c** | Que el eNB siga tras un RX OVERFLOW, causa de 9 de las 23 caídas del 16-12 | X300 simulado con desbordamientos; bajada idéntica | **Hecho** (20-12-2026): hueco de 50 ms en la subida y la bajada no se corta ([radio](radio.md)). **Falta el campo** |
 | **E6** | Mejoras de radio. Primero, muestreo a **1,92 MS/s** en standalone: 4 veces menos tráfico con el X300, contra la causa número 1 de fallos (RX OVERFLOW). Después, robustez del NPUSCH (con el oráculo UL), avance temporal y RNTI dinámico | UL, pila y **campo** | **1,92 MS/s hecho en simulación** (21-12-2026), con 7,68 por defecto ([detalle](muestreo-1920.md)). **Falta el campo.** Lo demás, pendiente |
 | **E7** | Perfil `4g-nbiot-x310` para Lain5G con las imágenes del eNB y del fork de Open5GS (misma base v2.7.5 `7dfd9a3`) | Pila y campo | Pendiente |
-| **E8** | Reescritura por capas en C++ moderno. **Es la prioridad desde el 22-12-2026** ([regla](#regla-de-trabajo-desde-el-22-12-2026)) | El oráculo de la capa: bajada bit a bit o batería del UE simulado, y los mismos bytes por radio y hacia el MME | **Bajada hecha** (20-12-2026): `nb/phy/dl`, idéntica bit a bit a OAI en todas las celdas salvo O15 ([abajo](#bajada-propia-nbphydl-hecha)). **Receptor NPUSCH hecho** (E6b). **RRC hecho** (22-12-2026): `nb/rrc` ([detalle](rrc.md)). **MAC hecho** (22-12-2026): `nb/mac`, con las mismas decisiones que el de OAI ([detalle y lo que sigue](mac.md)). **S1AP hecho** (22-12-2026): `nb/s1ap`; el eNB sobrevive a las caídas del MME ([detalle](s1ap.md)). **Lector de configuración hecho** (23-12-2026): `nb/config` ([detalle](configuracion.md)). **Capa de radio hecha** (23-12-2026): `nb/radio` ([detalle](capa-radio.md)). **Avisos a módems dormidos hechos** (24-12-2026), apagados por defecto ([detalle](paging.md)). Quedan de OAI la transformada, el receptor heredado (hasta el campo) y el controlador del USRP. RLC y PDCP se quedan de momento |
+| **E8** | Reescritura por capas en C++ moderno. **Es la prioridad desde el 22-12-2026** ([regla](#regla-de-trabajo-desde-el-22-12-2026)) | El oráculo de la capa: bajada bit a bit o batería del UE simulado, y los mismos bytes por radio y hacia el MME | **Bajada hecha** (20-12-2026): `nb/phy/dl`, idéntica bit a bit a OAI en todas las celdas salvo O15 ([abajo](#bajada-propia-nbphydl-hecha)). **Receptor NPUSCH hecho** (E6b). **RRC hecho** (22-12-2026): `nb/rrc` ([detalle](rrc.md)). **MAC hecho** (22-12-2026): `nb/mac`, con las mismas decisiones que el de OAI ([detalle y lo que sigue](mac.md)). **S1AP hecho** (22-12-2026): `nb/s1ap`; el eNB sobrevive a las caídas del MME ([detalle](s1ap.md)). **Lector de configuración hecho** (23-12-2026): `nb/config` ([detalle](configuracion.md)). **Capa de radio hecha** (23-12-2026): `nb/radio` ([detalle](capa-radio.md)). **Avisos a módems dormidos hechos** (24-12-2026), apagados por defecto ([detalle](paging.md)). Quedan de OAI la transformada, el receptor heredado (hasta el campo) y el controlador del USRP. **RLC hecho** (25-12-2026): `nb/rlc`; con él se van también el PDCP, el GTP-U y el UDP de OAI ([detalle](rlc.md)) |
 
 ## Regla de trabajo desde el 22-12-2026
 
@@ -84,7 +84,7 @@ Para seguir:
 
 1. Sesión de campo con esta versión ([paso a paso](sesion-campo.md)), a 7,68 MS/s y después a 1,92: registro, datos en los dos sentidos, liberación y un segundo registro sin reiniciar el eNB. Probar también que el módem, conectado y tras más de 33 s sin tráfico, consiga mandar un dato: hará un NPRACH estando conectado (O37). Y, con mala señal, que la bajada perdida llegue al repetirse (O38). Si el MME usa portador (Initial Context Setup), el segundo registro comprueba además O40. Al soltar la conexión, mirar que al módem le llega la orden y la confirma (`confirmada por el modem` en el registro del eNB, O49). Lo de los avisos tiene [su propia lista](paging.md#para-probarlo-en-campo).
 2. Lo que el UE simulado aún no hace: cobertura CE1/CE2 y repeticiones altas, desfase de frecuencia y canal con desvanecimiento y seguridad AS.
-3. Sin revisar con datos al azar: en RLC AM, la reordenación y la retransmisión. Los analizadores de cabeceras MAC, de PDU RLC AM y de los mensajes RRC de subida sí (`nb/pruebas/mac.cpp`, `tests/fuzz_rlc.py`, `tests/fuzz_asn1.py`) y el de S1AP (`tests/fuzz_s1ap.py`).
+3. Todo lo que llega de fuera se prueba con datos al azar: cabeceras MAC (`nb/pruebas/mac.cpp`), RLC (`nb/pruebas/rlc.cpp`), mensajes RRC de subida (`tests/fuzz_asn1.py`) y S1AP (`tests/fuzz_s1ap.py`).
 4. Lo que el eNB no hace y puede notarse en campo:
    - Paging: hecho el 24-12-2026, apagado por defecto ([avisos](paging.md)). Con el SIM7000G hace falta el fork de Open5GS con `mme.gtpu`.
    - Al Attach Request sin proteger se le quita la petición de información ESM, como hacía la versión de campo cambiando un byte a ciegas. Ahora se busca el elemento en el NAS ([S1AP](s1ap.md)). Decidir en campo si aún hace falta.
@@ -100,7 +100,7 @@ Lo del 20-12, a continuación.
 El MME del fork de Open5GS ya entiende cómo contesta el SIM7000G a un aviso y lleva los datos por NAS en los dos sentidos (`mme.gtpu`, apagado por defecto; R11 a R13 en su `NBIOT.md`). Con el eNB entero y módems simulados, vuelven todos los pings mientras haya señal para entrar ([medidas](paging.md#medidas)).
 
 - **De paso salió un fallo nuestro:** con doce módems despertando a la vez volvían dos pings de cada tres. Era el planificador ([O50](correcciones.md)).
-- **Al eNB ya le sobra su GTP-U,** que es de OAI: los datos no pasan por él. Es lo siguiente que se puede quitar ([O51](correcciones.md)); después, el RLC, que cierra O47.
+- **Al eNB ya le sobraba su GTP-U,** que era de OAI: los datos no pasan por él. Se quitó el mismo día, junto con el [RLC y el PDCP](rlc.md).
 - **Falta el campo:** el módem simulado es nuestra lectura de la norma.
 
 ### Avisos a módems dormidos: hecho (24-12-2026)
@@ -112,7 +112,7 @@ El eNB duerme a los módems sin tráfico (`inactividad`) y los avisa cuando los 
 
 ### Módem simulado con mala señal: hecho (23-12-2026)
 
-`tools/ue-canal.py` mide cuántos accesos conectan según la señal, sin radio ([medidas](ue-simulado.md#medidas-23-12-2026)). Con los valores de campo el eNB necesita unos 2 dB, y lo limita el Msg3; con `msg3_mcs = 0`, unos −2 dB. Salieron dos fallos, [O46 y O47](correcciones.md); O47 sigue pendiente.
+`tools/ue-canal.py` mide cuántos accesos conectan según la señal, sin radio ([medidas](ue-simulado.md#medidas-23-12-2026)). Con los valores de campo el eNB necesita unos 2 dB, y lo limita el Msg3; con `msg3_mcs = 0`, unos −2 dB. Salieron dos fallos, [O46 y O47](correcciones.md), ya corregidos.
 
 **O46 corregido (24-12-2026)**, con `turno_sin_ack`, apagado por defecto: a −3 dB y con `msg3_mcs = 0` conecta el 94 % en vez del 66, y dos módems ya no acaban con el mismo RNTI ([medidas](ue-simulado.md#el-turno-sin-ack-24-12-2026)).
 

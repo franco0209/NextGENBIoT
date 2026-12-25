@@ -18,9 +18,8 @@ void logRecord_mt(const char *file, const char *func, int line, int comp,
 
 static void check_sib1(unsigned tac, unsigned identity, int band, int digits, unsigned hfn)
 {
-  static rrc_eNB_carrier_data_NB_IoT_t carrier;
-  uint8_t bytes[NBIOT_BCCH_BYTES] = {0};
-  carrier.SIB1_NB_IoT = bytes;
+  static nb_si_t si;
+  const uint8_t *bytes = si.pdu_sib1;
   RrcConfigurationReq cfg = {0};
   cfg.frame_type[0] = FDD;
   cfg.mcc = 901;
@@ -30,8 +29,8 @@ static void check_sib1(unsigned tac, unsigned identity, int band, int digits, un
   cfg.cell_identity = identity;
   cfg.eutra_band[0] = band;
 
-  unsigned size = do_SIB1_NB_IoT(0, 0, &carrier, &cfg, hfn);
-  assert(size && size <= sizeof(bytes));
+  unsigned size = do_SIB1_NB_IoT(&si, &cfg, hfn);
+  assert(size && size <= NBIOT_BCCH_BYTES);
   void *decoded = NULL;
   asn_dec_rval_t rv = uper_decode_complete(NULL, &asn_DEF_BCCH_DL_SCH_Message_NB,
                                           &decoded, bytes, size);
@@ -64,13 +63,12 @@ static void check_sib1(unsigned tac, unsigned identity, int band, int digits, un
 
 static void check_sib2(void)
 {
-  static rrc_eNB_carrier_data_NB_IoT_t carrier;
-  uint8_t bytes[900] = {0};
-  carrier.SIB23_NB_IoT = bytes;
+  static nb_si_t celda;
+  const uint8_t *bytes = celda.pdu_sib23;
   RrcConfigurationReq cfg = {0};
 
-  unsigned size = do_SIB23_NB_IoT(0, 0, &carrier, &cfg);
-  assert(size && size <= sizeof(bytes));
+  unsigned size = do_SIB23_NB_IoT(&celda, &cfg);
+  assert(size && size <= sizeof(celda.pdu_sib23));
   void *decoded = NULL;
   asn_dec_rval_t rv = uper_decode_complete(NULL, &asn_DEF_BCCH_DL_SCH_Message_NB,
                                           &decoded, bytes, size);

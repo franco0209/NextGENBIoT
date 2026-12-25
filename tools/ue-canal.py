@@ -9,8 +9,7 @@ VAR son las de tools/ue-simulado.sh (MODEMS=4, DOPPLER=1, CFO=200, SNR_DL=40, UL
 distinto, ve otro trozo. Se comparan como muestras independientes, y por eso la columna «±» (95 %, Wilson).
 Con --ritmo 250 el MME, que va con el reloj de verdad, parece más lento y el NAS sale unos 30 ms tarde: los porcentajes
 valen, pero los tiempos se miden con --ritmo 1000.
-Deja en SALIDA los registros, tabla.txt y puntos.json. Sale con error si el eNB se cae o se sale de la norma, o si el
-equipo no dio abasto.
+Deja en SALIDA los registros, tabla.txt y puntos.json. Sale con error si el eNB se cae o se sale de la norma.
 """
 import argparse
 import glob
@@ -29,8 +28,6 @@ PREAMBULO = re.compile(r"preámbulo en la subtrama (\d+), subportadora (\d+)")
 DETECTADO = re.compile(rb"at frame (\d+)|estimated subaccier = (\d+)")
 ESCUCHA = re.compile(rb"\[NPUSCH\] (?:escucha .*?formato (\d)( \(Msg3\))?|formato (\d) (recibido|perdido|sin senal|ACK|NACK))")
 
-CONEXION = re.compile(rb"Receive MSG3|SUBIDA recibida|already exist SRB|rrc_rlc_add_rlc  SRB")
-
 
 def compilar(imagen, salida):
     destino = os.path.join(salida, "liboai_device.so")
@@ -45,7 +42,7 @@ def compilar(imagen, salida):
 def leer(carpeta):
     """Lo que cuentan los registros de una pasada."""
     r = {"accesos": [], "preambulos": 0, "detectados": 0, "inventados": 0, "msg3": 0, "msg3_bien": 0, "datos_ul": 0,
-         "datos_ul_mal": 0, "tarde": 0}
+         "datos_ul_mal": 0}
     enviados = set()
     for registro in sorted(glob.glob(glob.escape(carpeta) + "/ue*.log")):   # uno por módem
         suyos = []
@@ -72,17 +69,6 @@ def leer(carpeta):
             r["detectados"] += 1
         else:
             r["inventados"] += 1
-    # El hilo RRC del eNB prepara el RLC después de mandar el Msg4. Con el equipo ahogado llega detrás del Msg5, que se pierde:
-    # eso no es la señal, y la medida no vale
-    sin_rlc = False
-    for m in CONEXION.finditer(texto):
-        if m[0] == b"Receive MSG3":
-            sin_rlc = True
-        elif m[0] == b"SUBIDA recibida":
-            r["tarde"] += sin_rlc
-            sin_rlc = False
-        else:
-            sin_rlc = False
     es_msg3 = False
     for m in ESCUCHA.finditer(texto):
         if m[1]:
@@ -181,11 +167,6 @@ def main():
     puntos = [(s, juntar([r for x, r, _ in hechas if x == s])) for s in snrs]
     fallos = [(s, f) for s, _, fs in hechas for f in fs]
     texto = "%s, %d PRB, %s\n%s\n" % (a.imagen, a.prb, " ".join("%s=%s" % x for x in vars_.items()) or "valores de campo", tabla(puntos))
-    tarde = sum(t["tarde"] for _, t in puntos)
-    ahogado = tarde > .02 * sum(t["n"] for _, t in puntos)
-    if tarde:
-        texto += "%s el equipo se retrasó en %d conexiones (RLC preparado después del Msg5)%s\n" % (
-            ("NO VALE:", tarde, "; repetir, con menos --a-la-vez si se repite") if ahogado else ("Aviso:", tarde, ""))
     if fallos:
         texto += "FALLOS (%d):\n" % len(fallos) + "\n".join("  SNR %g: %s" % x for x in fallos[:12]) + "\n"
     with open(a.salida + "/tabla.txt", "w", encoding="utf-8") as f:
@@ -193,7 +174,7 @@ def main():
     with open(a.salida + "/puntos.json", "w", encoding="utf-8") as f:
         json.dump({"vars": a.vars, "prb": a.prb, "puntos": puntos, "fallos": fallos}, f, ensure_ascii=False, indent=1)
     print(texto + "%.0f s" % (time.time() - antes))
-    return 1 if fallos or ahogado else 0
+    return 1 if fallos else 0
 
 
 if __name__ == "__main__":

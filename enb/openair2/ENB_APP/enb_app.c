@@ -37,15 +37,6 @@
 #include "log.h"
 
 /*------------------------------------------------------------------------------*/
-static void configurar_rrc(void)
-{
-  MessageDef *msg_p = itti_alloc_new_message(TASK_ENB_APP, RRC_CONFIGURATION_REQ);
-
-  nb_config_para_rrc(&RRC_CONFIGURATION_REQ(msg_p));
-  itti_send_msg_to_task(TASK_RRC_ENB, ENB_MODULE_ID_TO_INSTANCE(0), msg_p);
-}
-
-/*------------------------------------------------------------------------------*/
 static void registrar_en_el_mme(void)
 {
   MessageDef *msg_p = itti_alloc_new_message(TASK_ENB_APP, S1AP_REGISTER_ENB_REQ);
@@ -68,7 +59,6 @@ void *eNB_app_task(void *args_p)
 
   itti_mark_task_ready (TASK_ENB_APP);
 
-  configurar_rrc();
   registrar_en_el_mme();
 
   do {

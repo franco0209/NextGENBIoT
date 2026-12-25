@@ -21,6 +21,7 @@
 // NB_UE_PING=n: cada vez que entran por su cuenta mandan un ping de n bytes a la puerta de enlace, dentro del primer mensaje.
 // NB_UE_RAI=1: con cada paquete dicen si esperan más (Release assistance indication), y la red los suelta en cuanto acaban.
 // NB_UE_CALLA=n: n subtramas después de acabar lo suyo pierden la cobertura y se van a reposo sin despedirse.
+// NB_UE_CORTE=n (con canal): en cada acceso, al llegarle los primeros datos se queda n subtramas sin señal, en los dos sentidos.
 // NB_UE_PLAZO (subtramas; al pasarlas, se rinde), NB_UE_RITMO_US (microsegundos por subtrama; 0: sin esperar).
 #include <cinttypes>
 #include <cstdio>
@@ -200,6 +201,7 @@ extern "C" int device_init(openair0_device *device, openair0_config_t *cfg) {
     o.opc = {0xe8, 0xed, 0x28, 0x9d, 0xeb, 0xa9, 0x52, 0xe4, 0x28, 0x3b, 0x54, 0xe8, 0x8e, 0x61, 0x83, 0xca};
   }
   o.canal.activo = r->con_canal;
+  o.corte = int(entero("NB_UE_CORTE", 0));
   o.canal.snr_ul = decimal("NB_UE_SNR_UL", o.canal.snr_ul);
   o.canal.snr_dl = decimal("NB_UE_SNR_DL", o.canal.snr_dl);
   o.canal.cfo = decimal("NB_UE_CFO", o.canal.cfo);

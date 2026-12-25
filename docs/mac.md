@@ -1,6 +1,6 @@
 # MAC propio
 
-**El planificador de OAI ya no está** (22-12-2026). Lo sustituye `nb/mac`, en C++20 y sin cabeceras de OAI, unido al eNB por `enb/openair2/MAC_NB`.
+**El planificador de OAI ya no está** (22-12-2026). Lo sustituye `nb/mac`, en C++20 y sin cabeceras de OAI, unido al eNB por `enb/openair2/MAC_NB`. Cada módem lleva dentro su [RLC](rlc.md).
 
 | Archivo | Qué hace |
 |---|---|
@@ -8,7 +8,8 @@
 | `nb/mac/recursos.hpp` | Qué subtramas de bajada y qué tonos de subida quedan libres |
 | `nb/mac/cabecera.hpp` | Lee las cabeceras MAC de subida; todo límite se comprueba aquí |
 | `nb/mac/subida.hpp` | Duración de cada concesión según la señal |
-| `enb/openair2/MAC_NB/mac_nb.c` | Traduce a nFAPI y llama a RLC, PDCP y RRC |
+| `nb/mac/cola.hpp` | Lo que el RRC manda al MAC, de un hilo a otro |
+| `enb/openair2/MAC_NB/mac_nb.c` | Lo une a la capa de radio y al RRC |
 | `enb/openair2/MAC_NB/config_nb.c` | Lo que el SIB2 anuncia, para la capa física y el planificador |
 
 **Con un módem toma las mismas decisiones que el de OAI, así que por sí solo no cambia ningún tiempo ni ningún kbit/s.** Lo que gana es atender a [varios a la vez](#varios-módems-a-la-vez), que el otro no podía. Las mejoras de abajo se hicieron sobre el viejo y siguen igual en el nuevo.

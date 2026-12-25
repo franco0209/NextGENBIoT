@@ -24,7 +24,6 @@
 #define __PHY_EXTERN_H__
 
 #include "PHY/defs.h"
-#include "PHY_INTERFACE/defs.h"
 
 extern  char* namepointer_chMag ;
 extern char* namepointer_log2;
@@ -46,7 +45,6 @@ extern PHY_VARS_eNB ***PHY_vars_eNB_g;
 extern PHY_VARS_RN **PHY_vars_RN_g;
 extern LTE_DL_FRAME_PARMS *lte_frame_parms_g;
 
-extern MAC_xface *mac_xface;
 
 
 extern short primary_synch0[144];

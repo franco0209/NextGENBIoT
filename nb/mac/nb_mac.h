@@ -1,5 +1,6 @@
 /* nextGeNBIot, núcleo propio: MAC de NB-IoT para el código en C del eNB (docs/mac.md). Decide qué se emite y qué se
- * escucha en cada subtrama. Un solo hilo, el de radio, salvo nb_mac_hay_datos, nb_mac_liberar y nb_mac_avisar. */
+ * escucha en cada subtrama, y lleva el RLC de cada módem (docs/rlc.md). Un solo hilo, el de radio, salvo nb_mac_enviar,
+ * nb_mac_liberar y nb_mac_avisar. */
 #ifndef NB_MAC_H
 #define NB_MAC_H
 #include <stdint.h>
@@ -33,6 +34,11 @@ typedef struct {
   int turno_sin_ack;                        /* sin ACK del Msg4, además de repetirlo se le da turno por si ya está conectado */
   int aviso_ciclo, aviso_rmax;              /* paging, lo del SIB2: ciclo en tramas (con nB = T) y repeticiones de la DCI */
   int inactividad;                          /* subtramas sin datos en ningún sentido para dormir a un módem; 0, nunca */
+  struct {
+    int sondeo;                             /* ms sin que el módem confirme lo que ya tiene para volver a preguntarle */
+    int cada_pdus, cada_bytes;              /* cada cuánto se le pide que confirme, además de al final; 0, solo al final */
+    int reenvios;                           /* de un mismo trozo, antes de dar la conexión por rota */
+  } rlc;
 } nb_mac_config_t;
 
 /* Un módem dormido al que llama el MME */
@@ -43,11 +49,10 @@ typedef struct {
 
 /* Lo que el MAC pide al resto del eNB */
 typedef struct {
-  int (*rlc_pendiente)(uint16_t rnti, int cabe);                   /* bytes por enviar; fija el tamaño de la próxima PDU */
-  int (*rlc_saca)(uint16_t rnti, int cabe, uint8_t *pdu);
-  void (*rlc_llega)(uint16_t rnti, int lcid, const uint8_t *pdu, int n);
-  const uint8_t *(*msg3)(uint16_t rnti, const uint8_t *ccch, int n);   /* los 10 bytes del Msg4, o NULL si no vale */
-  void (*perdido)(uint16_t rnti);   /* conectado, pero lleva 30 s sin contestar: que el RRC cierre la conexión */
+  /* Empieza la conexión número conexion: los 10 bytes de su Msg4, o NULL si el Msg3 no vale */
+  const uint8_t *(*msg3)(uint16_t rnti, uint32_t conexion, const uint8_t *ccch, int n);
+  void (*sube)(uint16_t rnti, const uint8_t *sdu, int n);   /* un mensaje RRC del módem, entero y en orden */
+  void (*perdido)(uint16_t rnti);   /* conectado, pero ya no contesta o no confirma nada: que el RRC cierre la conexión */
   void (*inactivo)(uint16_t rnti);  /* conectado y sin datos: que se pida su liberación. Se repite si sigue conectado */
   int (*aviso)(const nb_mac_aviso_t *a, int n, uint8_t *pdu, int cabe);   /* Paging-NB con esos módems: sus bytes, o 0 */
   void (*registro)(const char *linea);
@@ -82,9 +87,10 @@ void nb_mac_ack(uint16_t rnti, int ack);
 void nb_mac_bloque(uint16_t rnti, const uint8_t *mac, int n);
 const nb_mac_orden_t *nb_mac_cerrar(void);
 
-/* Desde cualquier hilo: hay datos nuevos en RLC; el RRC ha soltado la conexión */
-void nb_mac_hay_datos(uint16_t rnti);
-void nb_mac_liberar(uint16_t rnti);
+/* Desde un solo hilo (RRC), y se cumplen en su orden: un mensaje para el módem, y soltarlo cuando lo tenga todo. Lleva el
+ * número de conexión que dio msg3: lo de una que ya no existe se ignora. -1 si la cola está llena */
+int nb_mac_enviar(uint16_t rnti, uint32_t conexion, const uint8_t *sdu, int n);
+int nb_mac_liberar(uint16_t rnti, uint32_t conexion);
 /* Desde un solo hilo (S1AP): avisar a un módem dormido en su próxima ocasión. -1 si hay demasiados a la espera */
 int nb_mac_avisar(const nb_mac_aviso_t *a);
 

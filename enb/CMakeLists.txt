@@ -5,8 +5,7 @@
 #
 # Uso, desde un directorio de compilación (el de referencia es cmake_targets/lte_build_oai/build):
 #   cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo <enb> && make lte-softmodem oai_usrpdevif
-# Requiere asn1c de Eurecom (224dc1f), castxml, python3 (o python), libconfig, libssl, nettle, libsctp, libxml2,
-# UHD.
+# Requiere asn1c de Eurecom (224dc1f), castxml, python3 (o python), libconfig, libsctp y UHD.
 cmake_minimum_required(VERSION 3.5)
 project(nextgenbiot_enb C CXX)
 
@@ -38,8 +37,6 @@ set(NB_DEFINICIONES
   "DRIVER2013"
   "ENABLE_FXP"
   "ENABLE_ITTI"
-  "ENABLE_NAS_UE_LOGGING"
-  "ENABLE_SECURITY"
   "ENABLE_USE_CPU_EXECUTION_TIME"
   "ENABLE_USE_MME"
   "ENABLE_VCD"
@@ -47,23 +44,17 @@ set(NB_DEFINICIONES
   "EXMIMO_IOT"
   "FIRMWARE_VERSION=\"No svn information\""
   "JUMBO_FRAME"
-  "LINK_ENB_PDCP_TO_GTPV1U"
   "LOG_NO_THREAD"
   "MAC_CONTEXT"
   "MAX_NUM_CCs=1"
-  "NAS_BUILT_IN_UE"
-  "NAS_UE"
   "NB_ANTENNAS_RX=2"
   "NB_ANTENNAS_TX=4"
   "NB_ANTENNAS_TXRX=2"
   "NB_IOT"
   "NB_IOT_CRC_REVOVERY"
-  "NETTLE_VERSION_MAJOR=3"
-  "NETTLE_VERSION_MINOR=2"
   "NEW_FFT"
   "NO_RRM"
   "None=1"
-  "OAI_NW_DRIVER_USE_NETLINK"
   "OAI_USRP=1"
   "OPENAIR1"
   "OPENAIR2"
@@ -78,10 +69,7 @@ set(NB_DEFINICIONES
   "PUCCH"
   "Rel14=1"
   "S1AP_VERSION=R10"
-  "TRACE_RLC_AM_PDU"
-  "TRACE_RLC_MUTEX"
   "USER_MODE"
-  "X2AP_VERSION=R11"
   "STDC_HEADERS=1"
   "HAVE_SYS_TYPES_H=1"
   "HAVE_SYS_STAT_H=1"
@@ -111,70 +99,33 @@ set(NB_CABECERAS
   ${GEN}/R10.5
   ${OAI}/openair3/S1AP
   ${OAI}/targets/ARCH/USRP/USERSPACE/LIB
-  ${OAI}/targets/ARCH/ETHERNET/USERSPACE/LIB
   ${OAI}/targets/ARCH/COMMON
   ${GEN}
   ${OAI}/openair2/COMMON
   ${OAI}/openair2/UTIL
   ${OAI}/openair2/UTIL/LOG
-  ${OAI}/openair3/COMMON
   ${OAI}/openair3/UTILS
   ${OAI}/openair1
   ${OAI}/openair2
-  ${OAI}/openair2/LAYER2/RLC
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0
-  ${OAI}/openair2/LAYER2/RLC/UM_v9.3.0
-  ${OAI}/openair2/LAYER2/RLC/TM_v9.3.0
-  ${OAI}/openair2/LAYER2/PDCP_v10.1.0
   ${OAI}/openair2/RRC/LITE/MESSAGES
   ${OAI}/openair2/RRC/LITE
   ${OAI}/common/utils
   ${OAI}/common/utils/itti
-  ${OAI}/openair3/NAS/COMMON
-  ${OAI}/openair3/NAS/COMMON/API/NETWORK
-  ${OAI}/openair3/NAS/COMMON/EMM/MSG
-  ${OAI}/openair3/NAS/COMMON/ESM/MSG
-  ${OAI}/openair3/NAS/COMMON/IES
-  ${OAI}/openair3/NAS/COMMON/UTIL
-  ${OAI}/openair3/SECU
-  ${OAI}/openair3/UDP
-  ${OAI}/openair3/GTPV1-U
   ${OAI}/targets/COMMON
   ${OAI}/openair2/ENB_APP
-  ${OAI}/openair2/ENB_APP/CONTROL_MODULES/MAC
-  ${OAI}/openair2/UTIL/OSA
   ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/inc
   ${OAI}/openair2/UTIL/LFDS/liblfds7.0.0/liblfds700/inc
-  ${OAI}/openair2/UTIL/MEM
-  ${OAI}/openair2/UTIL/LISTS
-  ${OAI}/openair2/UTIL/FIFO
-  ${OAI}/openair2/UTIL/OCG
-  ${OAI}/openair2/UTIL/MATH
-  ${OAI}/openair2/UTIL/OMG
-  ${OAI}/openair2/UTIL/OTG
-  ${OAI}/openair2/UTIL/CLI
-  ${OAI}/openair2/UTIL/OPT
-  ${OAI}/openair2/UTIL/OMV
-  ${OAI}/openair3/GTPV1-U/nw-gtpv1u/shared
-  ${OAI}/openair3/GTPV1-U/nw-gtpv1u/include
   /opt/oai
-  ${OAI}/common/utils/hashtable
-  ${OAI}/common/utils/msc
-  ${OAI}/openair3/NAS/UE
-  ${OAI}/openair3/NAS/UE/API/USER
-  ${OAI}/openair3/NAS/UE/API/USIM
-  ${OAI}/openair3/NAS/UE/EMM
-  ${OAI}/openair3/NAS/UE/EMM/SAP
-  ${OAI}/openair3/NAS/UE/ESM
-  ${OAI}/openair3/NAS/UE/ESM/SAP
   ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src
   ${OAI}/openair2/UTIL/LFDS/liblfds7.0.0/liblfds700/src
-  /usr/include/libxml2
-  /usr/include/pgm-5.2
-  /usr/lib/x86_64-linux-gnu/pgm-5.2/include
-  /usr/include/atlas
-  /usr/include/X11
   ${OAI}/common/utils/T
+  ${OAI}/../nb/phy/ul
+  ${OAI}/../nb/phy/dl
+  ${OAI}/../nb/rrc
+  ${OAI}/../nb/mac
+  ${OAI}/../nb/s1ap
+  ${OAI}/../nb/config
+  ${OAI}/../nb/radio
 )
 
 # ---------------------------------------------------------------- ASN.1 generado (mismos scripts que OAI)
@@ -225,7 +176,6 @@ add_custom_command(OUTPUT ${GEN}/messages_xml.h
 if(NOT CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 10)
   message(FATAL_ERROR "nextGeNBIot necesita g++ >= 10: la bajada (nb/phy/dl) y la subida nueva son C++20")
 endif()
-list(APPEND NB_CABECERAS ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/rrc ${OAI}/../nb/mac ${OAI}/../nb/s1ap ${OAI}/../nb/config ${OAI}/../nb/radio)
 # Subida: -ffast-math solo aquí y solo al compilar; al enlazar cambiaría el redondeo de todo el eNB.
 add_library(nb_phy STATIC ${OAI}/../nb/phy/ul/nb_ul.cpp)
 set_target_properties(nb_phy PROPERTIES COMPILE_FLAGS
@@ -277,37 +227,10 @@ nb_biblioteca(S1AP_ENB
 )
 set_source_files_properties(${OAI}/openair3/S1AP/codec_s1ap.c ${OAI}/openair3/S1AP/enlace_sctp.c ${OAI}/openair3/S1AP/s1ap_nb.c
   PROPERTIES COMPILE_FLAGS "-Wall -Wextra")
-nb_biblioteca(GTPV1U
-  ${OAI}/openair3/GTPV1-U/nw-gtpv1u/src/NwGtpv1uTunnelEndPoint.c
-  ${OAI}/openair3/GTPV1-U/nw-gtpv1u/src/NwGtpv1uTrxn.c
-  ${OAI}/openair3/GTPV1-U/nw-gtpv1u/src/NwGtpv1uMsg.c
-  ${OAI}/openair3/GTPV1-U/nw-gtpv1u/src/NwGtpv1u.c
-  ${OAI}/openair3/GTPV1-U/gtpv1u_teid_pool.c
-)
-nb_biblioteca(SECU_OSA
-  ${OAI}/openair2/UTIL/OSA/osa_rijndael.c
-  ${OAI}/openair2/UTIL/OSA/osa_snow3g.c
-  ${OAI}/openair2/UTIL/OSA/osa_stream_eea.c
-  ${OAI}/openair2/UTIL/OSA/osa_stream_eia.c
-)
 nb_biblioteca(UTIL
   ${OAI}/common/utils/nb_ajustes.c
-  ${OAI}/openair2/UTIL/LISTS/list.c
-  ${OAI}/openair2/UTIL/LISTS/list2.c
   ${OAI}/openair2/UTIL/LOG/log.c
   ${OAI}/openair2/UTIL/LOG/vcd_signal_dumper.c
-  ${OAI}/openair2/UTIL/MATH/oml.c
-  ${OAI}/openair2/UTIL/MEM/mem_block.c
-  ${OAI}/openair2/UTIL/OPT/probe.c
-  ${OAI}/openair2/UTIL/OTG/otg_tx.c
-  ${OAI}/openair2/UTIL/OTG/otg.c
-  ${OAI}/openair2/UTIL/OTG/otg_models.c
-)
-nb_biblioteca(HASHTABLE
-  ${OAI}/common/utils/hashtable/hashtable.c
-)
-nb_biblioteca(UDP
-  ${OAI}/openair3/UDP/udp_eNB_task.c
 )
 # De la capa física de OAI quedan la transformada (lte_dfts.c) y el receptor NPUSCH heredado, hasta la prueba de campo
 nb_biblioteca(PHY
@@ -343,38 +266,8 @@ nb_biblioteca(LFDS
   ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_abstraction/lfds611_abstraction_malloc.c
 )
 nb_biblioteca(L2
-  ${OAI}/openair2/LAYER2/PDCP_v10.1.0/pdcp.c
-  ${OAI}/openair2/LAYER2/PDCP_v10.1.0/pdcp_fifo.c
-  ${OAI}/openair2/LAYER2/PDCP_v10.1.0/pdcp_sequence_manager.c
-  ${OAI}/openair2/LAYER2/PDCP_v10.1.0/pdcp_primitives.c
-  ${OAI}/openair2/LAYER2/PDCP_v10.1.0/pdcp_security.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am_init.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am_timer_poll_retransmit.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am_timer_reordering.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am_timer_status_prohibit.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am_segment.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am_in_sdu.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am_receiver.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am_retransmit.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am_rx_list.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am_reassembly.c
-  ${OAI}/openair2/LAYER2/RLC/AM_v9.3.0/rlc_am_status_report.c
-  ${OAI}/openair2/LAYER2/RLC/TM_v9.3.0/rlc_tm.c
-  ${OAI}/openair2/LAYER2/RLC/TM_v9.3.0/rlc_tm_init.c
-  ${OAI}/openair2/LAYER2/RLC/UM_v9.3.0/rlc_um.c
-  ${OAI}/openair2/LAYER2/RLC/UM_v9.3.0/rlc_um_fsm.c
-  ${OAI}/openair2/LAYER2/RLC/UM_v9.3.0/rlc_um_control_primitives.c
-  ${OAI}/openair2/LAYER2/RLC/UM_v9.3.0/rlc_um_segment.c
-  ${OAI}/openair2/LAYER2/RLC/UM_v9.3.0/rlc_um_reassembly.c
-  ${OAI}/openair2/LAYER2/RLC/UM_v9.3.0/rlc_um_receiver.c
-  ${OAI}/openair2/LAYER2/RLC/UM_v9.3.0/rlc_um_dar.c
-  ${OAI}/openair2/LAYER2/RLC/rlc_mac.c
-  ${OAI}/openair2/LAYER2/RLC/rlc.c
-  ${OAI}/openair2/LAYER2/RLC/rlc_rrc.c
   ${OAI}/openair2/RRC/NB/rrc_nb.c
   ${OAI}/openair2/RRC/NB/si_nb.c
-  ${OAI}/openair2/RRC/LITE/L2_interface_NB_IoT.c
   ${OAI}/openair2/MAC_NB/config_nb.c
   ${OAI}/openair2/MAC_NB/mac_nb.c
   ${OAI}/openair2/ENB_APP/enb_app.c
@@ -395,17 +288,16 @@ add_executable(lte-softmodem ${GEN}/messages_xml.h
   ${OAI}/targets/RT/USER/lte-softmodem.c
   ${OAI}/targets/COMMON/create_tasks.c
   ${OAI}/common/utils/system.c
-  ${OAI}/openair3/GTPV1-U/gtpv1u_eNB.c
 )
 target_compile_definitions(lte-softmodem PRIVATE ${NB_DEFINICIONES})
 target_include_directories(lte-softmodem PRIVATE ${NB_CABECERAS})
-set_target_properties(lte-softmodem PROPERTIES LINK_FLAGS "-Wl,-rpath -Wl,${CMAKE_BINARY_DIR} -L/usr/lib64/atlas -Wl,--gc-sections -Wl,--dynamic-list=${OAI}/exportados.txt -Wl,-Map=${CMAKE_BINARY_DIR}/mapa.txt -ldl")
+set_target_properties(lte-softmodem PROPERTIES LINK_FLAGS "-Wl,-rpath -Wl,${CMAKE_BINARY_DIR} -Wl,--gc-sections -Wl,--dynamic-list=${OAI}/exportados.txt -Wl,-Map=${CMAKE_BINARY_DIR}/mapa.txt -ldl")
 # El binario busca liboai_device.so (dlopen) junto a sí mismo: así funciona fuera del directorio de compilación.
 # BUILD_RPATH existe desde CMake 3.8; en la cadena de 16.04 (3.5) se ignora y queda la ruta de compilación.
 set_target_properties(lte-softmodem PROPERTIES BUILD_RPATH "$ORIGIN")
 target_link_libraries(lte-softmodem
-  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB GTPV1U SECU_OSA UTIL HASHTABLE UDP PHY LFDS L2 ITTI ${NB_NUCLEO_LIBS} -Wl,--end-group
-  -lxml2 -lpthread -lm -lconfig -lrt -lcrypt -lcrypto -lssl -lcrypto -lnettle -lsctp -ldl -lssl -lnettle -lsctp -ldl -Wl,-rpath,/usr/lib64/atlas)
+  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB UTIL PHY LFDS L2 ITTI ${NB_NUCLEO_LIBS} -Wl,--end-group
+  -lpthread -lm -lconfig -lrt -lsctp -ldl)
 
 # ---------------------------------------------------------------- controlador del USRP (dlopen liboai_device.so)
 add_library(oai_usrpdevif MODULE ${OAI}/targets/ARCH/USRP/USERSPACE/LIB/usrp_lib.cpp)
@@ -416,8 +308,6 @@ target_compile_definitions(oai_usrpdevif PRIVATE
   "DRIVER2013"
   "ENABLE_FXP"
   "ENABLE_ITTI"
-  "ENABLE_NAS_UE_LOGGING"
-  "ENABLE_SECURITY"
   "ENABLE_USE_CPU_EXECUTION_TIME"
   "ENABLE_USE_MME"
   "ENABLE_VCD"
@@ -425,23 +315,17 @@ target_compile_definitions(oai_usrpdevif PRIVATE
   "EXMIMO_IOT"
   "FIRMWARE_VERSION=\"No svn information\""
   "JUMBO_FRAME"
-  "LINK_ENB_PDCP_TO_GTPV1U"
   "LOG_NO_THREAD"
   "MAC_CONTEXT"
   "MAX_NUM_CCs=1"
-  "NAS_BUILT_IN_UE"
-  "NAS_UE"
   "NB_ANTENNAS_RX=2"
   "NB_ANTENNAS_TX=4"
   "NB_ANTENNAS_TXRX=2"
   "NB_IOT"
   "NB_IOT_CRC_REVOVERY"
-  "NETTLE_VERSION_MAJOR=3"
-  "NETTLE_VERSION_MINOR=2"
   "NEW_FFT"
   "NO_RRM"
   "None=1"
-  "OAI_NW_DRIVER_USE_NETLINK"
   "OAI_USRP=1"
   "OPENAIR1"
   "OPENAIR2"
@@ -456,10 +340,7 @@ target_compile_definitions(oai_usrpdevif PRIVATE
   "PUCCH"
   "Rel14=1"
   "S1AP_VERSION=R10"
-  "TRACE_RLC_AM_PDU"
-  "TRACE_RLC_MUTEX"
   "USER_MODE"
-  "X2AP_VERSION=R11"
   "NDEBUG"
   "UPDATE_RELEASE_9"
   "UPDATE_RELEASE_10"

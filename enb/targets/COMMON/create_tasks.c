@@ -20,66 +20,20 @@
  *      contact@openairinterface.org
  */
 
-# include "intertask_interface.h"
-# include "create_tasks.h"
-# include "log.h"
+#include "intertask_interface.h"
+#include "create_tasks.h"
+#include "s1ap_nb.h"
+#include "RRC/NB/rrc_nb.h"
+#include "enb_app.h"
 
-#     include "s1ap_nb.h"
-#     include "nas_ue_task.h"
-#     include "udp_eNB_task.h"
-#     include "gtpv1u_eNB_task.h"
-#   include "RRC/LITE/defs.h"
-# include "enb_app.h"
-
-int create_tasks(uint32_t enb_nb, uint32_t ue_nb)
+int create_tasks(void)
 {
-  itti_wait_ready(1);
-  if (itti_create_task (TASK_L2L1, l2l1_task, NULL) < 0) {
-    LOG_E(PDCP, "Create task for L2L1 failed\n");
-    return -1;
-  }
-
-  if (enb_nb > 0) {
-    /* Last task to create, others task must be ready before its start */
-    if (itti_create_task (TASK_ENB_APP, eNB_app_task, NULL) < 0) {
-      LOG_E(ENB_APP, "Create task for eNB APP failed\n");
-      return -1;
-    }
-  }
-
-
-  {
-    {
-      if (enb_nb > 0) {
-        if (itti_create_task (TASK_S1AP, s1ap_eNB_task, NULL) < 0) {
-          LOG_E(S1AP, "Create task for S1AP failed\n");
-          return -1;
-        }
-
-        if (itti_create_task (TASK_UDP, udp_eNB_task, NULL) < 0) {
-          LOG_E(UDP_, "Create task for UDP failed\n");
-          return -1;
-        }
-
-        if (itti_create_task (TASK_GTPV1_U, &gtpv1u_eNB_task, NULL) < 0) {
-          LOG_E(GTPU, "Create task for GTPV1U failed\n");
-          return -1;
-        }
-      }
-
-    }
-
-    if (enb_nb > 0) {
-      if (itti_create_task (TASK_RRC_ENB, rrc_enb_task, NULL) < 0) {
-        LOG_E(RRC, "Create task for RRC eNB failed\n");
-        return -1;
-      }
-
-    }
-  }
-
-
-  itti_wait_ready(0);
-
-  return 0;
+  static const struct { task_id_t cual; void *(*que)(void *); } tareas[] = {
+    {TASK_L2L1, l2l1_task}, {TASK_ENB_APP, eNB_app_task}, {TASK_S1AP, s1ap_eNB_task}, {TASK_RRC_ENB, rrc_enb_task},
+  };
+  int mal = 0;
+  itti_wait_ready(1);                    /* ninguna empieza hasta que estén todas */
+  for (size_t i = 0; i < sizeof tareas / sizeof *tareas; i++) mal |= itti_create_task(tareas[i].cual, tareas[i].que, NULL) < 0;
+  if (!mal) itti_wait_ready(0);
+  return mal ? -1 : 0;
 }

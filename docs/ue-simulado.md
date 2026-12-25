@@ -94,6 +94,8 @@ tools/ue-canal.py nextgenbiot/enb:22.04 /tmp/canal --snr=-2,0,2,4 --accesos 96
 tools/ue-canal.py nextgenbiot/enb:22.04 /tmp/canal0 --snr=-4,-2,0 --accesos 96 MSG3_MCS=0 SNR_DL=40
 ```
 
+`CORTE=3000` deja al módem sin señal en los dos sentidos durante 3 s, en cada acceso, justo al empezar los datos de bajada. Con `NAS_BAJADA=1400` se ve si la descarga sobrevive; con cortes de hasta 12 s, siempre (25-12-2026).
+
 Va a cuatro veces el tiempo real. El MME sigue el reloj de verdad y parece más lento, así que los porcentajes valen, pero los tiempos hay que medirlos con `--ritmo 1000`.
 
 `nb/pruebas/ue_canal.cpp` prueba sin eNB el receptor de bajada contra el transmisor real, y el RLC contra sí mismo con pérdidas. Con `curvas` da el límite del propio UE.

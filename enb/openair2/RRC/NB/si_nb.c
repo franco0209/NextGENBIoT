@@ -20,121 +20,46 @@
  * For more information about the OpenAirInterface (OAI) Software Alliance:
  *      contact@openairinterface.org
  */
-#include "RRC/LITE/defs_NB_IoT.h"
-#include "RRC/LITE/proto_NB_IoT.h"
+#include <string.h>
+#include "si_nb.h"
 #include "openair2/MAC_NB/mac_nb.h"
 #include "MESSAGES/asn1_msg_NB_IoT.h"
 #include "UTIL/LOG/log.h"
 #include "assertions.h"
-#include "rrc_nb.h"
 
-eNB_RRC_INST_NB_IoT *eNB_rrc_inst_NB_IoT;
+static nb_si_t si;
 
-uint8_t *get_NB_IoT_MIB(int cc, uint32_t frame, uint32_t hyper_frame, uint8_t *size)
+const uint8_t *nb_si_mib(uint32_t trama, uint32_t hipertrama, uint8_t *n)
 {
-  rrc_eNB_carrier_data_NB_IoT_t *c = &eNB_rrc_inst_NB_IoT->carrier[cc];
-  if (frame % 64 == 0)
-    c->sizeof_MIB_NB_IoT = do_MIB_NB_IoT(c, eNB_rrc_inst_NB_IoT->configuration.N_RB_DL[cc],
-                                         frame, hyper_frame);
-  *size = c->sizeof_MIB_NB_IoT;
-  AssertFatal(*size && *size <= NBIOT_BCCH_BYTES, "Invalid MIB-NB size %u\n", *size);
-  return c->MIB_NB_IoT;
+  if (trama % 64 == 0) si.n_mib = do_MIB_NB_IoT(&si, si.conf.N_RB_DL[0], trama, hipertrama);
+  AssertFatal(si.n_mib && si.n_mib <= NBIOT_BCCH_BYTES, "Invalid MIB-NB size %u\n", si.n_mib);
+  *n = si.n_mib;
+  return si.pdu_mib;
 }
 
-uint8_t *get_NB_IoT_SIB1(uint8_t mod, int cc, uint32_t hyper_frame, uint8_t *size)
+const uint8_t *nb_si_sib1(uint32_t hipertrama, uint8_t *n)
 {
-  rrc_eNB_carrier_data_NB_IoT_t *c = &eNB_rrc_inst_NB_IoT->carrier[cc];
-  /* Only the high eight bits of H-SFN vary between SIB1 transmissions. */
-  uint8_t msb = (uint8_t)(hyper_frame >> 2);
-  if (msb != c->sib1_hyper_msb) {
-    memset(c->SIB1_NB_IoT, 0, NBIOT_BCCH_TB_BYTES); /* nextGeNBIot O8: relleno a cero hasta el TBS */
-    c->sizeof_SIB1_NB_IoT = do_SIB1_NB_IoT(mod, cc, c, &eNB_rrc_inst_NB_IoT->configuration,
-                                            hyper_frame);
-    c->sib1_hyper_msb = msb;
+  const uint8_t alta = (uint8_t)(hipertrama >> 2);   /* es lo único del SIB1 que cambia con el tiempo */
+  if (alta != si.hipertrama_sib1) {
+    memset(si.pdu_sib1, 0, sizeof si.pdu_sib1);
+    si.n_sib1 = do_SIB1_NB_IoT(&si, &si.conf, hipertrama);
+    si.hipertrama_sib1 = alta;
   }
-  *size = c->sizeof_SIB1_NB_IoT;
-  AssertFatal(*size && *size <= NBIOT_BCCH_BYTES, "Invalid SIB1-NB size %u\n", *size);
-  return c->SIB1_NB_IoT;
-}
-
-uint8_t *get_NB_IoT_SIB23(void)
-{
-  return eNB_rrc_inst_NB_IoT->carrier[0].SIB23_NB_IoT;
-}
-
-static void nb_si_portadora(uint8_t Mod_id, int CC_id, rrc_eNB_carrier_data_NB_IoT_t *carrier, RrcConfigurationReq *configuration, uint32_t frame, uint32_t hyper_frame)
-{
-
- //copy basic parameters
-  carrier->physCellId      = configuration->Nid_cell[CC_id];
-  carrier->p_rx_eNB   = 1;
-  carrier->Ncp             = configuration->prefix_type[CC_id]; //DL Cyclic prefix
-  carrier->Ncp_UL           = configuration->prefix_type_UL[CC_id];//UL cyclic prefix
-  carrier->dl_CarrierFreq  = configuration->downlink_frequency[CC_id];
-  carrier->ul_CarrierFreq  = configuration->downlink_frequency[CC_id]+ configuration->uplink_frequency_offset[CC_id];
-
-  //TODO: verify who allocate memory for sib1_NB_IoT, sib2_NB_IoT, sib3_NB and mib_nb in the carrier before being passed as parameter
-
-  carrier->sizeof_SIB1_NB_IoT  = 0;
-  carrier->sizeof_SIB23_NB_IoT = 0;
-  carrier->sizeof_MIB_NB_IoT   = 0;
-
-  //MIB
-  carrier->MIB_NB_IoT = (uint8_t*) malloc16(NBIOT_BCCH_BYTES); //MIB is 34 bits=5bytes needed
-  if (carrier->MIB_NB_IoT) memset(carrier->MIB_NB_IoT, 0, NBIOT_BCCH_BYTES); /* nextGeNBIot O8 */
-
-  AssertFatal(carrier->MIB_NB_IoT != NULL, "MIB-NB allocation failed\n");
-  carrier->sizeof_MIB_NB_IoT = do_MIB_NB_IoT(carrier, configuration->N_RB_DL[CC_id], frame, hyper_frame);
-  AssertFatal(carrier->sizeof_MIB_NB_IoT <= NBIOT_BCCH_BYTES, "MIB-NB encoding failed\n");
-
- //SIB1_NB_IoT
-  carrier->SIB1_NB_IoT = (uint8_t*) malloc16(NBIOT_BCCH_TB_BYTES); /* nextGeNBIot O8: TBS maximo, a cero */
-  if (carrier->SIB1_NB_IoT) memset(carrier->SIB1_NB_IoT, 0, NBIOT_BCCH_TB_BYTES);
-
-  AssertFatal(carrier->SIB1_NB_IoT != NULL, "SIB1-NB allocation failed\n");
-  carrier->sizeof_SIB1_NB_IoT = do_SIB1_NB_IoT(Mod_id, CC_id, carrier, configuration, hyper_frame);
-  AssertFatal(carrier->sizeof_SIB1_NB_IoT <= NBIOT_BCCH_BYTES, "SIB1-NB encoding failed\n");
-  carrier->sib1_hyper_msb = (uint8_t)(hyper_frame >> 2);
-
-  //dump SIB1_NB_IoT
-
-  LOG_I(RRC,"Dump SIB1 NB-IoT content\n");
-
-  for(int i = 0; i<32;i++)
-	printf("%02X ",carrier->SIB1_NB_IoT[i]);
-  printf("\n");
-
-  //SIB23_NB_IoT
-  carrier->SIB23_NB_IoT = (uint8_t*) malloc16(NBIOT_BCCH_TB_BYTES); /* nextGeNBIot O8: TBS maximo, a cero */
-  if (carrier->SIB23_NB_IoT) memset(carrier->SIB23_NB_IoT, 0, NBIOT_BCCH_TB_BYTES);
-
-  if (carrier->SIB23_NB_IoT) {
-    carrier->sizeof_SIB23_NB_IoT = do_SIB23_NB_IoT(
-          Mod_id,
-          CC_id,
-          carrier,
-          configuration
-        );
-
-    if (carrier->sizeof_SIB23_NB_IoT == 255) {
-      //exit here
-    }
-
-    //Configure MAC
-    mac_nb_configurar(CC_id, carrier);
-
-
-  } else {
-      LOG_E(RRC, " init_SI: FATAL, no memory for SIB23_NB_IoT allocated\n");
-    //exit here
-  }
+  AssertFatal(si.n_sib1 && si.n_sib1 <= NBIOT_BCCH_BYTES, "Invalid SIB1-NB size %u\n", si.n_sib1);
+  *n = si.n_sib1;
+  return si.pdu_sib1;
 }
 
 void nb_si_iniciar(const RrcConfigurationReq *configuracion)
 {
-  if (eNB_rrc_inst_NB_IoT == NULL) eNB_rrc_inst_NB_IoT = calloc(1, sizeof(*eNB_rrc_inst_NB_IoT)); /* O10 */
-  AssertFatal(eNB_rrc_inst_NB_IoT != NULL, "sin memoria para la informacion de sistema\n");
-  eNB_rrc_inst_NB_IoT->configuration = *configuracion;
-  for (int cc = 0; cc < MAX_NUM_CCs; cc++)
-    nb_si_portadora(0, cc, &eNB_rrc_inst_NB_IoT->carrier[cc], &eNB_rrc_inst_NB_IoT->configuration, 0, 0);
+  uint8_t n;
+  si.conf = *configuracion;
+  nb_si_mib(0, 0, &n);
+  si.hipertrama_sib1 = 0xFF;                         /* que lo codifique */
+  nb_si_sib1(0, &n);
+  LOG_I(RRC, "Dump SIB1 NB-IoT content\n");
+  for (int i = 0; i < 32; i++) printf("%02X ", si.pdu_sib1[i]);
+  printf("\n");
+  do_SIB23_NB_IoT(&si, &si.conf);
+  mac_nb_configurar(&si);
 }

@@ -43,6 +43,7 @@
 # SNR (los dos sentidos), SNR_UL, SNR_DL (dB por tono de 15 kHz), CFO (Hz, en la subida), DOPPLER (Hz): canal con ruido,
 # desfase y desvanecimiento; con cualquiera de ellas el módem repite lo que se pierde y el veredicto es otro: que el eNB no
 # se salga de la norma y que lo que llega, llegue entero. SEMILLA_CANAL: otra tirada. Para medir, tools/ue-canal.py.
+# CORTE=n (con SNR): en cada acceso, n ms sin señal en los dos sentidos justo al empezar los datos de bajada.
 # BIBLIOTECA: el módem ya compilado (liboai_device.so), para no hacerlo en cada pasada.
 # HERRAMIENTAS: imagen con g++ y python si IMAGEN es la de ejecución.
 set -euo pipefail
@@ -114,7 +115,7 @@ docker run --rm --network "container:$MME" --cap-add SYS_NICE --cap-add IPC_LOCK
   -e NB_UE_CAUSA="${CAUSA:--1}" -e NB_UE_STMSI="${STMSI:-0}" -e NB_UE_ESM="${ESM:-0}" -e NB_UE_GUMMEI="${GUMMEI:-0}" -e NB_UE_PIERDE="${PIERDE:-0}" -e NB_UE_G_CSS="${G_CSS:-16}" \
   -e NB_UE_MODEMS="${MODEMS:-1}" -e NB_UE_DESAPARECEN="${DESAPARECEN:-0}" -e NB_UE_SEPARA="${SEPARA:-320}" -e NB_UE_RLC_MALO="${RLC_MALO:-0}" \
   -e NB_UE_SNR_UL="${SNR_UL:-${SNR:-}}" -e NB_UE_SNR_DL="${SNR_DL:-${SNR:-}}" -e NB_UE_CFO="${CFO:-}" \
-  -e NB_UE_DOPPLER="${DOPPLER:-}" -e NB_UE_SEMILLA_CANAL="${SEMILLA_CANAL:-1}" "${ARRANQUE[@]}"
+  -e NB_UE_CORTE="${CORTE:-0}" -e NB_UE_DOPPLER="${DOPPLER:-}" -e NB_UE_SEMILLA_CANAL="${SEMILLA_CANAL:-1}" "${ARRANQUE[@]}"
 
 # Veredicto
 if compgen -G "$SALIDA/asan.*" >/dev/null; then   # imagen de docker/asan

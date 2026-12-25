@@ -1,13 +1,13 @@
 # RRC de NB-IoT propio
 
-Sustituye entero al RRC de OAI (22-12-2026). Solo hace lo que usa un eNB NB-IoT con el plano de control de CIoT (CP-CIoT): acceso, NAS en los dos sentidos, Initial Context Setup con su túnel GTP-U y liberación. Los datos del módem van en mensajes NAS por SRB1bis.
+Sustituye entero al RRC de OAI (22-12-2026). Solo hace lo que usa un eNB NB-IoT con el plano de control de CIoT (CP-CIoT): acceso, NAS en los dos sentidos, Initial Context Setup y liberación. Los datos del módem van en mensajes NAS por SRB1bis.
 
 | Pieza | Qué hace |
 |---|---|
 | `nb/rrc/` | Núcleo en C++20: la tabla de conexiones y qué se hace con cada evento. Sin memoria dinámica, colas, ASN.1 ni cabeceras de OAI |
 | `enb/openair2/RRC/NB/codec_nb.c` | Entre los mensajes ASN.1 (asn1c) y las estructuras del núcleo. Lo que viene del módem se comprueba aquí |
-| `enb/openair2/RRC/NB/rrc_nb.c` | La tarea RRC: pasa los mensajes de las colas al núcleo y hace lo que este pide a RLC, PDCP, MAC, S1AP y GTP-U |
-| `enb/openair2/RRC/NB/si_nb.c` | MIB, SIB1 y SIB2/3, sin cambios respecto al fork |
+| `enb/openair2/RRC/NB/rrc_nb.c` | La tarea RRC: pasa los mensajes de las colas al núcleo y hace lo que este pide al MAC y a S1AP |
+| `enb/openair2/RRC/NB/si_nb.c` | MIB, SIB1 y SIB2/3; los codifica el código del fork |
 | `nb/pruebas/rrc.cpp` | Pruebas del núcleo, con un caso por cada error del RRC heredado (O28, O30, O37, O39, O40, O42 y O43) |
 
 ## Cómo funciona
@@ -17,7 +17,7 @@ Libre --Msg3--> EsperaMsg5 --Msg5--> Conectada --orden del MME--> Libre
 ```
 
 - Un mensaje que no toca en el estado de la conexión se descarta y queda en el registro.
-- Un Msg3 con el RNTI o la identidad de otra conexión acaba con la anterior. Nada pasa de una a otra: ni identidad, ni identificador S1AP, ni túneles.
+- Un Msg3 con el RNTI o la identidad de otra conexión acaba con la anterior. Nada pasa de una a otra: ni identidad, ni identificador S1AP, ni mensajes a medio enviar.
 - Un módem que lleva 30 s sin contestar: se pide al MME que lo libere. Si el MME aún no lo conoce, se cierra sin más.
 - Un módem sin datos (`inactividad`): se pide al MME que lo duerma. La conexión sigue abierta hasta que llega su orden; si el MME no contestó a su primer mensaje, la suelta S1AP ([avisos](paging.md)).
 - Con la tabla llena (32) sale quien más lleva sin mandar el Msg5.

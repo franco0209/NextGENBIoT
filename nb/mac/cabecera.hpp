@@ -6,7 +6,7 @@
 
 namespace nb::mac {
 
-enum Lcid { CCCH = 0, SRB1 = 1, SRB1BIS = 3, PHR = 26, C_RNTI = 27, BSR_TRUNCADO = 28, BSR_CORTO = 29, BSR_LARGO = 30, RELLENO = 31 };
+enum Lcid { CCCH = 0, SRB1BIS = 3, PHR = 26, C_RNTI = 27, BSR_TRUNCADO = 28, BSR_CORTO = 29, BSR_LARGO = 30, RELLENO = 31 };
 
 struct Parte { int lcid; std::span<const std::uint8_t> datos; };
 struct Bloque {

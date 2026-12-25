@@ -8,13 +8,12 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include "PHY/defs.h"
-#include "PHY_INTERFACE/defs.h"
 #include "UTIL/LOG/log.h"
 #include "assertions.h"
 #include "create_tasks.h"
 #include "intertask_interface.h"
 #include "intertask_interface_init.h"
-#include "MAC_NB/mac_nb.h"
+#include "RRC/NB/rrc_nb.h"
 #include "nb_config_oai.h"
 #include "radio_nb.h"
 #include "system.h"
@@ -22,11 +21,7 @@
 volatile int oai_exit = 0;
 static int ha_fallado;
 
-/* Variables que RLC, PDCP, GTP y el registro de OAI esperan encontrar */
-unsigned char NB_eNB_INST = 1, NB_INST = 1;
-MAC_xface *mac_xface;
-double cpuf;
-int otg_enabled = 0;
+double cpuf;                             /* la frecuencia de la CPU, para el registro de OAI */
 
 void exit_fun(const char *motivo)
 {
@@ -121,12 +116,9 @@ int main(int argc, char **argv)
   cpuf = get_cpu_freq_GHz();
 
   itti_init(TASK_MAX, THREAD_MAX, MESSAGES_ID_MAX, tasks_info, messages_info, messages_definition_xml, NULL);
-  mac_xface = calloc(1, sizeof *mac_xface);
-  AssertFatal(mac_xface, "sin memoria\n");
-  mac_xface->macphy_exit = &exit_fun;
-  mac_nb_l2_iniciar();
-  radio_nb_abrir(reloj_externo);         /* antes que las tareas: el RRC le da la configuración del acceso */
-  if (create_tasks(1, 0) < 0) {
+  radio_nb_abrir(reloj_externo);
+  rrc_nb_configurar();                   /* con la radio abierta, porque le da la configuración del acceso */
+  if (create_tasks() < 0) {
     printf("cannot create ITTI tasks\n");
     return EXIT_FAILURE;
   }

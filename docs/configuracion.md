@@ -13,7 +13,7 @@ Detienen el arranque:
 
 Los parámetros del SIB2 que falten toman el valor de la plantilla de campo (`config/enb.fix21.conf.tmpl`).
 
-Las claves de LTE y las de funciones que ya no existen se aceptan y no hacen nada; al arrancar, el eNB dice cuántas hay. Son las `rach_*`, `prach_*`, `pusch_*`, `pucch_*`, `srs_*` y temporizadores sin `_NB`, `tdd_config`, `otg_config`, `rrh_gw_config` (con `rrh_gw_active = "yes"` no arranca: no hay radios remotas) y, de NB-IoT, las que el SIB2 nunca llevó (`dl_Gap*`, `npusch_srs_SubframeConfig_NB`, `nprach_rsrp_range`) y `numRepetitionsPerPreambleAttempt`, que siempre salió como 1 ([O10](correcciones.md)).
+Las claves de LTE y las de funciones que ya no existen se aceptan y no hacen nada; al arrancar, el eNB dice cuántas hay. Son las `rach_*`, `prach_*`, `pusch_*`, `pucch_*`, `srs_*` y temporizadores sin `_NB`, `tdd_config`, `otg_config`, `rrh_gw_config` (con `rrh_gw_active = "yes"` no arranca: no hay radios remotas) y, de NB-IoT, las que el SIB2 nunca llevó (`dl_Gap*`, `npusch_srs_SubframeConfig_NB`, `nprach_rsrp_range`) y `numRepetitionsPerPreambleAttempt`, que siempre salió como 1 ([O10](correcciones.md)). Desde el [RLC propio](rlc.md), tampoco los tres plazos de `srb1_parameters` ni `ENB_PORT_FOR_S1U`.
 
 ### Qué cambia respecto al lector de OAI
 
@@ -36,7 +36,7 @@ El código está en `nb/config/` (lector, sin nada de OAI) y `enb/openair2/ENB_A
 
 - Construcción desde cero: la bajada sale idéntica bit a bit, también con el X300 simulado (mismas frecuencias, ganancias y tasas que antes del cambio) y con dos RX OVERFLOW.
 - Los 51 casos de la batería a 25 y 6 PRB: con los valores de campo, con `G_CSS=4 UL_EN_NPRACH=1 UL_ADAPTATIVA=1` y con el eNB entero bajo AddressSanitizer.
-- `nb/pruebas/config.cpp`: 520 comprobaciones, en cada construcción.
+- `nb/pruebas/config.cpp`: 378 comprobaciones, en cada construcción.
 
 Sin probar: al aire, y con un `.conf` que no salga de la plantilla. Uno que tenga alguna clave que el lector no conoce y el de OAI ignoraba ahora no arranca; el mensaje dice cuál quitar.
 

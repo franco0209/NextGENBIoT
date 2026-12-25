@@ -252,6 +252,8 @@ En la regresión en serie, los 27 263 bloques comunes en reposo y los 27 260 de 
 
 ## Reserva de bloques de RLC y PDCP
 
+Histórico: desde el 25-12-2026 ese asignador ya no existe ([RLC propio](rlc.md)).
+
 En `integracion-e7` la reserva estática `mem_block_var` pasó de 299,6 a 18,8 MiB. Antes se inicializaban y bloqueaban en RAM las reservas para 16 móviles. Ahora cada tamaño empieza con una reserva y puede crecer hasta el mismo número de bloques de antes. Cada bloque adicional se reserva alineado a 64 bytes bajo el mutex existente y se recicla en la lista del mismo tamaño. Se libera al reiniciar o limpiar el asignador, por lo que el consumo depende del máximo uso simultáneo.
 
 **Límite de la medida.** En reposo y en acceso con Msg3 inyectado, los contadores de este asignador dieron cero en todas las clases. El RSS bajó de 1006 a 725 MiB en reposo y de 1008 a 727 MiB en acceso. El primer crecimiento de cada clase implica reservar y poner a cero memoria. Si el sistema carece de RAM o alcanza su límite de memoria bloqueada puede fallar antes de alcanzar la capacidad nominal. Falta medir latencia y máximos con tráfico RLC/PDCP real. En reposo se observó una subtrama de 43,5 ms de reloj durante la construcción de la imagen de compilación. En acceso ninguna de 62 142 superó 1 ms.

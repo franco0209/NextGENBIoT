@@ -25,13 +25,7 @@ RUN rm -f /tmp/reconfigurar && cd /opt/oai-nuevo \
     && (make -j"${JOBS}" lte-softmodem oai_usrpdevif narrowcast_sib1 > /tmp/make.log 2>&1 || { grep -m30 -B2 -A6 "error" /tmp/make.log; tail -n 30 /tmp/make.log; exit 1; }) \
     && grep -cE "Building C(XX)? object" /tmp/make.log | sed 's/^/objetos recompilados: /' \
     && { grep -E "warning:" /tmp/make.log | grep -E "implicit-function|int-conversion|incompatible-pointer|uninitialized|array-bounds" | sort -u || true; } \
-    && ./narrowcast_sib1 && for p in run exactitud memoria bajada planificador; do \
-         if [ -f /opt/oai/tests/narrowcast/$p.py ]; then python3 /opt/oai/tests/narrowcast/$p.py; fi; done \
-    && g++ -std=c++20 -O2 -mavx2 -ffp-contract=off -I/opt/nb/radio -I/opt/nb/mac -I/opt/nb/phy/dl -I/opt/nb/phy/ul /opt/nb/pruebas/radio.cpp \
-         /opt/nb/radio/nb_radio.cpp /opt/nb/phy/dl/nb_dl.cpp /opt/nb/phy/ul/nb_ul.cpp -o /tmp/radio && /tmp/radio \
-    && gcc -c /opt/oai/common/utils/nb_ajustes.c -o /tmp/ajustes.o \
-    && g++ -std=c++20 -O1 -I/opt/oai/common/utils /opt/nb/pruebas/config.cpp /opt/nb/config/nb_config.cpp /tmp/ajustes.o -lconfig -o /tmp/config \
-    && /tmp/config /opt/config/enb.fix21.conf.tmpl \
+    && bash /opt/nb/pruebas/todas.sh sib1 run exactitud bajada planificador radio config \
     && mkdir -p /opt/nextgenbiot \
     && objcopy --only-keep-debug lte-softmodem /opt/nextgenbiot/lte-softmodem.debug \
     && strip --strip-debug -o /opt/nextgenbiot/lte-softmodem lte-softmodem \

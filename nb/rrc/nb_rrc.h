@@ -5,8 +5,8 @@
  * descodificados y salen acciones por nb_rrc_salida_t. No sabe de ASN.1, de colas ni de OAI (eso es
  * enb/openair2/RRC/NB), y por eso se prueba sola (nb/pruebas/rrc.cpp).
  *
- * Todo se llama desde la tarea RRC, salvo nb_rrc_conectado, que vale desde cualquier hilo. Los punteros de los eventos y
- * de las acciones solo valen durante la llamada: quien quiera guardar un NAS, que lo copie. */
+ * Todo se llama desde la tarea RRC. Los punteros de los eventos y de las acciones solo valen durante la llamada: quien
+ * quiera guardar un NAS, que lo copie. */
 #ifndef NB_RRC_H
 #define NB_RRC_H
 #include <stdint.h>
@@ -43,10 +43,8 @@ typedef struct {                  /* UL-DCCH-NB ya descodificado */
   nb_rrc_mme_t mme;
 } nb_rrc_ul_t;
 
-typedef struct { uint8_t longitud, dir[20]; } nb_rrc_direccion_t;   /* tal como va en S1AP */
-typedef struct {
+typedef struct {                  /* para el MME; en la radio no hay ninguno, los datos van por NAS */
   uint8_t id;                     /* E-RAB = portador EPS */
-  uint32_t teid; nb_rrc_direccion_t dir;
   nb_rrc_nas_t nas;               /* NAS que lo acompaña, si lo hay */
 } nb_rrc_portador_t;
 
@@ -61,7 +59,6 @@ typedef struct {                  /* Initial UE Message */
 
 typedef struct {
   /* Radio. tx es el identificador de transacción RRC. enviar_nas devuelve 0 si pudo encolarlo */
-  void (*abrir_srb)(uint16_t rnti);
   int  (*enviar_nas)(uint16_t rnti, uint8_t tx, nb_rrc_nas_t nas);
   void (*enviar_liberacion)(uint16_t rnti, uint8_t tx);
   /* S1AP. s1 es el eNB-UE-S1AP-ID */
@@ -72,9 +69,6 @@ typedef struct {
   void (*s1_liberado)(uint32_t s1);
   void (*s1_perdido)(uint32_t s1);    /* la conexión ha acabado sin que la liberara el MME: que se entere */
   void (*s1_inactivo)(uint32_t s1);   /* sigue, pero sin datos: que la libere el MME si quiere */
-  /* GTP-U. crear cambia el extremo de cada portador (el del MME) por el propio; devuelve cuántos ha creado, por orden */
-  int  (*crear_tuneles)(uint16_t rnti, nb_rrc_portador_t *p, int n);
-  void (*borrar_tuneles)(uint16_t rnti, const uint8_t *ids, int n);
   void (*aviso)(uint16_t rnti, const char *texto, int dato);
 } nb_rrc_salida_t;
 
@@ -84,7 +78,7 @@ int nb_rrc_iniciar(const nb_rrc_salida_t *salida, uint32_t semilla /* del primer
 /* Msg3 (RRCConnectionRequest-NB). Una petición con un RNTI o una identidad que ya tienen conexión acaba con la anterior.
  * El Msg4 lo manda el MAC por su cuenta: es el mismo para todos. -1 si no cabe */
 int nb_rrc_peticion(uint16_t rnti, const nb_rrc_identidad_t *id, uint8_t causa);
-/* Mensaje del módem por SRB1bis o SRB1. -1 si no toca en el estado de la conexión: se descarta */
+/* Mensaje del módem por SRB1bis. -1 si no toca en el estado de la conexión: se descarta */
 int nb_rrc_subida(uint16_t rnti, const nb_rrc_ul_t *m);
 /* El módem ya no contesta: se cierra la conexión y se avisa al MME. -1 si no hay */
 int nb_rrc_perdido(uint16_t rnti);

@@ -82,6 +82,7 @@ struct opciones_ue {
   int ping = 0;                      // bytes del ping que manda cada vez que entra por su cuenta, dentro del primer mensaje; 0: ninguno
   bool rai = false;                  // con cada paquete dice si espera más, para que la red lo suelte en cuanto acabe
   int calla = 0;                     // tras tantas subtramas sin nada que hacer pierde la cobertura: a reposo sin despedirse
+  int corte = 0;                     // con canal: al empezar la bajada se queda sin señal estas subtramas, en los dos sentidos
   bool ndi_rar0 = false;             // otra lectura de TS 36.321 5.4.2.1: el Msg3 con la concesión del RAR cuenta como NDI 0
 };
 
@@ -157,6 +158,7 @@ class ue {
   // Lo mismo con canal: suma a y (n muestras complejas) la señal del UE tal como llega a la antena del eNB, sin ruido
   void subida_con_canal(int64_t desde, cf *y, int n) {
     // Es/N0 por tono de 15 kHz: A^2 N / (2 s^2), con N muestras por símbolo y s el ruido por componente
+    if (abs_ < corte_hasta_) return;
     const double A = std::sqrt(2 * RUIDO_LSB * RUIDO_LSB * std::pow(10, (cerca_ ? *o_.snr_registro : o_.canal.snr_ul) / 10) / FFT);
     const double vueltas = o_.canal.cfo / (spt_ * 1000.0);
     const int64_t paso = spt_ / 8;                                   // el desvanecimiento se actualiza 8 veces por ms
@@ -290,6 +292,11 @@ class ue {
 
   // ---- Con canal ----
   void bajada_con_canal(long abs, const int16_t *iq) {
+    if (corte_hasta_ && abs >= corte_hasta_) {
+      escribir("vuelve la señal");
+      corte_hasta_ = 0;
+      cerca(cerca_);
+    }
     std::erase_if(subidas_, [=](const auto &s) { return s.second < abs - 1; });
     if (nas_ && !ciclo_)
       if (const auto si = ruidoso_.leer_si(abs, iq, o_.si_tbs, o_.si_nsf)) leer_sib2(*si);
@@ -468,6 +475,12 @@ class ue {
     const rlc_am::recibido r = am_.recibir(d, abs_);
     escribir("RLC %s: %s%s", r.estado ? "estado" : "datos", hex(d).c_str(), r.repetida ? " (repetida)" : "");
     if (r.mal) error("PDU RLC mal formada");
+    if (o_.corte && !r.estado && cortado_ != acceso_) {
+      escribir("CORTE: %d subtramas sin señal", o_.corte);
+      cortado_ = acceso_;
+      corte_hasta_ = abs_ + o_.corte;
+      ruidoso_.senal(-60);
+    }
     for (int e : r.confirmados) {
       if (e == 0) hito("RLC_ACK_MSG5");
       if (nas_) {                                                    // hecho: el registro entero, o la vuelta de reposo
@@ -1379,6 +1392,8 @@ class ue {
   bool ra_conectado_ = false, hay_nas3_ = false, ack_nas2_ = false, ack_nas3_ = false;
   long reposo_desde_ = -1, sr_vence_ = -1, ultimo_turno_ = 0, plazo_cr_ = 0;
   int nas3_sn_ = -1, intentos_cr_ = 0;
+  long corte_hasta_ = 0;
+  int cortado_ = 0;                 // el último acceso en que hubo corte
   std::vector<std::pair<long, long>> subidas_;   // primera y última subtrama de cada NPUSCH
   std::vector<uint8_t> ul_tb_, parcial_;
   std::deque<pendiente> cola_;

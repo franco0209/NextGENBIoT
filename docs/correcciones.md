@@ -385,7 +385,7 @@ Con un NAS de 4000 bytes del MME en un Initial Context Setup pasaba lo mismo que
 
 **Comprobado.** El UE simulado manda seis PDU mal formadas antes de su primer estado RLC y el intercambio NAS termina en la misma conexión; con la imagen anterior, tres de ellas paraban el eNB, cada una por su cuenta. `tests/fuzz_rlc.py`: 3 000 000 de PDU de datos y otras tantas de estado, en búferes de su tamaño exacto, bajo AddressSanitizer y UBSan, sin salirse; contra el analizador original falla enseguida.
 
-**Sin revisar:** las comprobaciones con `assert` que quedan en la reordenación y la retransmisión de RLC AM, RLC UM y TM, y lo que hace RRC con mensajes que un módem conforme no envía sin que se los pidan. De un mensaje de más de 9000 bytes que desborda a la mitad, el resto se entrega como si fuera otro mensaje [Leído]; el módem podría mandar esos bytes igual.
+**Desde el 25-12-2026** ese RLC ya no está. El [propio](rlc.md) no tiene ningún `assert` y pasa la misma prueba al azar en cada construcción (`nb/pruebas/rlc.cpp`, que sustituye a `tests/fuzz_rlc.py`).
 
 ## O40 — Con portador, la segunda conexión tumbaba el eNB
 
@@ -461,11 +461,11 @@ Que el módem no atienda el Msg4 repetido es nuestra lectura de la norma; falta 
 
 ## O47 — El RLC de la conexión nueva se prepara después de mandar el Msg4
 
-**Estado: pendiente (23-12-2026).** Base: [Medido] con 24 eNB a la vez y el tiempo a cuatro veces el real. En dos tandas de 1344 accesos se atascaron 70 y 36; en la primera, mirada uno a uno, todos tenían el RLC preparado detrás del Msg5. En las demás tandas, unos 6900 accesos, ninguno. No se sabe por qué el equipo se retrasa solo en los primeros minutos de algunas tandas.
+**Estado: corregido (25-12-2026)** con el [RLC propio](rlc.md): el RLC de la conexión se crea antes de mandar el Msg4, en el mismo hilo.
 
-El MAC manda el Msg4 por su cuenta y el RLC lo prepara el hilo del RRC, sin que nadie lo espere. Si ese hilo se retrasa, el Msg5 lo atiende el RLC de la conexión anterior: lo toma por repetido, lo confirma y lo tira. El módem cree que llegó, el MME no se entera y el eNB sigue dando turnos vacíos.
+**Qué pasaba [Medido],** con 24 eNB a la vez y el tiempo a cuatro veces el real. En dos tandas de 1344 accesos se atascaron 70 y 36; en las demás, unos 6900 accesos, ninguno. El MAC mandaba el Msg4 por su cuenta y el RLC lo preparaba el hilo del RRC, sin que nadie lo esperara. Si ese hilo se retrasaba, el Msg5 lo atendía el RLC de la conexión anterior: lo tomaba por repetido, lo confirmaba y lo tiraba. El módem creía que había llegado, el MME no se enteraba y el eNB seguía dando turnos vacíos.
 
-A velocidad real hacen falta unos 300 ms de retraso con los valores de campo, y menos con el espacio común cada 64 ms, así que es raro. Se arregla al reescribir el RLC, o esperando a que esté listo antes de mandar el Msg4.
+A velocidad real hacían falta unos 300 ms de retraso con los valores de campo, así que era raro.
 
 ## O48 — Con varios módems, repetir un bloque de subida no servía
 
@@ -533,8 +533,16 @@ A velocidad real hacen falta unos 300 ms de retraso con los valores de campo, y 
 - `nb/pruebas/mac.cpp`, en cada construcción: 1, 8 y 20 módems a la vez contestan todos, sin una sola repetición de más. Sin el arreglo la prueba falla. `./mac avalancha 100` da la tabla entera hasta 48 módems; a partir de unos 30 lo que limita es el acceso, no esto.
 - La batería del módem simulado: 108 de 108 (54 casos, a 25 y 6 PRB). Con el eNB bajo AddressSanitizer, otras 54 a 6 PRB y 72 pings de Open5GS a doce módems, a 40 y a 0 dB: vuelven todos, sin un informe.
 
-## O51 — Un mensaje GTP-U desconocido para el eNB
+## O51 — Un mensaje GTP-U desconocido paraba el eNB
 
-**Estado: pendiente (25-12-2026).** Es de OAI (`NwGtpv1u.c`): al recibir por el puerto 2152 un tipo de mensaje que no conoce, el programa se detiene en un `assert` en vez de ignorarlo. Uno de ellos, End Marker, lo manda cualquier SGW al mover una sesión con portadores de radio.
+**Estado: corregido (25-12-2026):** el GTP-U de OAI ya no está y el puerto 2152 no se abre.
 
-Con los datos por NAS ([avisos](paging.md)) el eNB no usa GTP-U para nada, así que no se arregla: se quita entero cuando el fork de Open5GS con `mme.gtpu` esté en campo. Mientras tanto, ese puerto solo debe verlo el SGW.
+Al recibir por ese puerto un tipo de mensaje que no conocía, el programa se detenía en un `assert` en vez de ignorarlo (`NwGtpv1u.c`). Uno de ellos, End Marker, lo manda cualquier SGW al mover una sesión con portadores de radio. Con los datos por NAS ([avisos](paging.md)) el eNB no usa GTP-U para nada.
+
+## O52 — El eNB podía caerse al arrancar
+
+**Estado: corregido (25-12-2026).** La radio se enciende cuando el MME contesta al S1 Setup, y la celda la configuraba el hilo del RRC por su cuenta, sin que nadie comprobara que había terminado. Si se retrasaba, el hilo de radio usaba un planificador que aún no existía y el programa se caía con una violación de segmento.
+
+**Cómo apareció [Medido].** Una caída entre los cientos de arranques del 25-12-2026, con el equipo cargado. El volcado señala `nb_mac_abrir`. La carrera ya estaba en las versiones anteriores, `476b135` incluida: retrasando 1 s la configuración del RRC se caen siempre. Reservar al arrancar la memoria de las conexiones ([RLC](rlc.md)) alargó un poco ese paso.
+
+**Qué se cambió.** `rrc_nb_configurar` configura RRC, información de sistema y MAC desde `main`, antes de crear ningún hilo, y ya no hay mensaje de por medio. Con el mismo retraso, el eNB arranca y el recorrido se completa.

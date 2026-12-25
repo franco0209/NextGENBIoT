@@ -1,5 +1,5 @@
 /* nextGeNBIot (2026): tarea RRC del eNB NB-IoT. Pasa los mensajes de las colas (ITTI) al núcleo (nb/rrc) y hace lo que este
- * pide: RLC, PDCP, MAC, S1AP y GTP-U. Un solo eNB (instancia 0) y solo CP-CIoT.
+ * pide al MAC y al S1AP. Un solo eNB (instancia 0) y solo CP-CIoT.
  *
  * El Msg4 no pasa por el núcleo: el MAC lo necesita en el acto, en su hilo, y es igual para todos los módems. Se codifica una
  * vez al arrancar. */
@@ -10,36 +10,19 @@
 #include "codec_nb.h"
 #include "nb_rrc.h"
 #include "nb_ajustes.h"
+#include "nb_config_oai.h"
+#include "nb_mac.h"
 #include "assertions.h"
 #include "intertask_interface.h"
 #include "UTIL/LOG/log.h"
-#include "UTIL/OCG/OCG.h"
-#include "UTIL/OCG/OCG_extern.h"
-#include "RRC/LITE/defs.h"
-#include "RRC/L2_INTERFACE/openair_rrc_L2_interface.h"
 #include "MESSAGES/asn1_msg_NB_IoT.h"
-#include "LAYER2/RLC/rlc.h"
-#include "LAYER2/PDCP_v10.1.0/pdcp.h"
-#include "nb_config.h"
-#include "gtpv1u_eNB_task.h"
-#include "nb_mac.h"
 
-enum { INSTANCIA = 0, SRB1BIS = 3 };
-extern int nbiot_rlc_reset;      /* RLC: reiniciar las entidades que ya existan al configurarlas */
+enum { INSTANCIA = 0 };
 
 static uint8_t msg4[256];        /* RRCConnectionSetup-NB; ceros detrás */
+static uint32_t conexion[256];   /* el número que dio el MAC a la última de cada RNTI, que son consecutivos */
 
 /* ---------------------------------------------------------------- lo que pide el núcleo */
-static protocol_ctxt_t contexto(uint16_t rnti)
-{
-  protocol_ctxt_t c;
-  memset(&c, 0, sizeof(c));
-  c.module_id = c.instance = c.eNB_index = INSTANCIA;
-  c.enb_flag = ENB_FLAG_YES;
-  c.rnti = rnti;
-  return c;
-}
-
 static nas_pdu_t copia(nb_rrc_nas_t nas)
 {
   nas_pdu_t c = {.buffer = malloc(nas.n ? nas.n : 1), .length = nas.n};
@@ -48,63 +31,13 @@ static nas_pdu_t copia(nb_rrc_nas_t nas)
   return c;
 }
 
-/* SRB1 y SRB1bis (rlc_rrc.c crea los dos con los mismos valores) con los srb1_parameters del .conf */
-static void abrir_srb(uint16_t rnti)
-{
-  const nb_config_t *k = nb_config();
-  struct SRB_ToAddMod__rlc_Config rlc = {.present = SRB_ToAddMod__rlc_Config_PR_explicitValue};
-  rlc.choice.explicitValue.present = RLC_Config_PR_am;
-  struct RLC_Config__am *am = &rlc.choice.explicitValue.choice.am;
-  /* O26: sondeo de al menos 500 ms. Con los 80 ms de LTE la retransmisión salta antes de que el módem pueda mandar su
-     estado y la conexión muere */
-  am->ul_AM_RLC.t_PollRetransmit = k->srb1.t_poll_retransmit < T_PollRetransmit_ms500 ? T_PollRetransmit_ms500
-                                                                                    : k->srb1.t_poll_retransmit;
-  am->ul_AM_RLC.pollPDU = k->srb1.poll_pdu;
-  am->ul_AM_RLC.pollByte = k->srb1.poll_byte;
-  am->ul_AM_RLC.maxRetxThreshold = k->srb1.max_retx_threshold;
-  am->dl_AM_RLC.t_Reordering = k->srb1.t_reordering;
-  am->dl_AM_RLC.t_StatusProhibit = k->srb1.t_status_prohibit;
-
-  SRB_ToAddMod_t srb = {.srb_Identity = 1, .rlc_Config = &rlc};
-  SRB_ToAddMod_t *uno[1] = {&srb};
-  SRB_ToAddModList_t lista;
-  memset(&lista, 0, sizeof(lista));
-  lista.list.array = uno;
-  lista.list.count = lista.list.size = 1;
-
-  protocol_ctxt_t c = contexto(rnti);
-  nbiot_rlc_reset = 1;
-  rrc_rlc_config_asn1_req(&c, &lista, NULL, NULL, NULL);
-  nbiot_rlc_reset = 0;
-}
-
-/* Por SRB1bis, con PDCP transparente */
-static void a_pdcp(uint16_t rnti, const uint8_t *sdu, size_t n)
-{
-  static mui_t mui;
-  uint8_t *b = itti_malloc(TASK_RRC_ENB, TASK_PDCP_ENB, n);
-  memcpy(b, sdu, n);
-  MessageDef *m = itti_alloc_new_message(TASK_RRC_ENB, RRC_DCCH_DATA_REQ);
-  memset(&RRC_DCCH_DATA_REQ(m), 0, sizeof(RRC_DCCH_DATA_REQ(m)));
-  RRC_DCCH_DATA_REQ(m).enb_flag = ENB_FLAG_YES;
-  RRC_DCCH_DATA_REQ(m).rb_id = SRB1BIS;
-  RRC_DCCH_DATA_REQ(m).muip = mui++;
-  RRC_DCCH_DATA_REQ(m).confirmp = SDU_CONFIRM_NO;
-  RRC_DCCH_DATA_REQ(m).sdu_size = n;
-  RRC_DCCH_DATA_REQ(m).sdu_p = b;
-  RRC_DCCH_DATA_REQ(m).mode = PDCP_TRANSMISSION_MODE_TRANSPARENT;
-  RRC_DCCH_DATA_REQ(m).rnti = rnti;
-  itti_send_msg_to_task(TASK_PDCP_ENB, INSTANCIA, m);
-}
-
 static int enviar_nas(uint16_t rnti, uint8_t tx, nb_rrc_nas_t nas)
 {
   uint8_t sdu[NB_RRC_SDU_MAX];
   const size_t n = nb_codec_dl_nas(sdu, sizeof(sdu), tx, nas);
   if (!n) return -1;
   LOG_I(RRC, "UE %x: NAS de bajada (%u bytes) por SRB1bis\n", rnti, nas.n);
-  a_pdcp(rnti, sdu, n);
-  return 0;
+  return nb_mac_enviar(rnti, conexion[rnti & 0xFF], sdu, n);
 }
 
 static void enviar_liberacion(uint16_t rnti, uint8_t tx)
@@ -113,8 +46,8 @@ static void enviar_liberacion(uint16_t rnti, uint8_t tx)
   const size_t n = nb_codec_liberacion(sdu, sizeof(sdu), tx);
   AssertFatal(n > 0, "RRCConnectionRelease-NB sin codificar\n"); /* es fijo: nada de fuera lo cambia */
   LOG_I(RRC, "UE %x: RRCConnectionRelease-NB\n", rnti);
-  a_pdcp(rnti, sdu, n);
-  nb_mac_liberar(rnti); /* después de encolarlo (O29) */
+  if (nb_mac_enviar(rnti, conexion[rnti & 0xFF], sdu, n) != 0 || nb_mac_liberar(rnti, conexion[rnti & 0xFF]) != 0)
+    LOG_E(RRC, "UE %x: el MAC no atiende sus mensajes\n", rnti);
 }
 
 /* O41: S1AP numera las causas de otra forma (TS 36.413 9.2.1.3a). La gramática S1AP R10.5 no tiene mo-ExceptionData: va como
@@ -180,11 +113,11 @@ static void s1_contexto_hecho(uint32_t s1, const nb_rrc_portador_t *p, int n)
   memset(r, 0, sizeof(*r));
   r->eNB_ue_s1ap_id = s1;
   r->nb_of_e_rabs = n;
-  for (int k = 0; k < n; k++) {
+  for (int k = 0; k < n; k++) {         /* S1AP obliga a dar un extremo de túnel, pero los datos van por NAS: ahí no escucha nadie */
     r->e_rabs[k].e_rab_id = p[k].id;
-    r->e_rabs[k].gtp_teid = p[k].teid;
+    r->e_rabs[k].gtp_teid = s1 << 4 | (p[k].id & 15);
     r->e_rabs[k].eNB_addr.length = 4; /* bytes: así lo espera s1ap_eNB_initial_ctxt_resp */
-    memcpy(r->e_rabs[k].eNB_addr.buffer, p[k].dir.dir, sizeof(r->e_rabs[k].eNB_addr.buffer));
+    memcpy(r->e_rabs[k].eNB_addr.buffer, &nb_config()->ip_s1u, 4);
   }
   itti_send_msg_to_task(TASK_S1AP, INSTANCIA, m);
 }
@@ -206,61 +139,26 @@ static void pedir_liberacion(uint32_t s1, int inactivo)
 static void s1_perdido(uint32_t s1) { pedir_liberacion(s1, 0); }
 static void s1_inactivo(uint32_t s1) { pedir_liberacion(s1, 1); }
 
-_Static_assert(NB_RRC_MAX_PORTADORES <= GTPV1U_MAX_BEARERS_PER_UE && NB_RRC_MAX_PORTADORES <= S1AP_MAX_E_RAB,
-               "los portadores del nucleo caben en GTP-U y en S1AP");
-
-static int crear_tuneles(uint16_t rnti, nb_rrc_portador_t *p, int n)
-{
-  gtpv1u_enb_create_tunnel_req_t q;
-  gtpv1u_enb_create_tunnel_resp_t r;
-  memset(&q, 0, sizeof(q));
-  memset(&r, 0, sizeof(r));
-  q.rnti = rnti;
-  q.num_tunnels = n;
-  for (int k = 0; k < n; k++) {
-    q.eps_bearer_id[k] = p[k].id;
-    q.sgw_S1u_teid[k] = p[k].teid;
-    q.sgw_addr[k].length = p[k].dir.longitud;
-    memcpy(q.sgw_addr[k].buffer, p[k].dir.dir, sizeof(p[k].dir.dir));
-  }
-  gtpv1u_create_s1u_tunnel(INSTANCIA, &q, &r);
-  for (int k = 0; k < r.num_tunnels && k < n; k++) {
-    p[k].id = r.eps_bearer_id[k];
-    p[k].teid = r.enb_S1u_teid[k];
-    p[k].dir.longitud = r.enb_addr.length;
-    memcpy(p[k].dir.dir, r.enb_addr.buffer, sizeof(p[k].dir.dir));
-  }
-  return r.num_tunnels;
-}
-
-static void borrar_tuneles(uint16_t rnti, const uint8_t *ids, int n)
-{
-  MessageDef *m = itti_alloc_new_message(TASK_RRC_ENB, GTPV1U_ENB_DELETE_TUNNEL_REQ);
-  memset(&GTPV1U_ENB_DELETE_TUNNEL_REQ(m), 0, sizeof(GTPV1U_ENB_DELETE_TUNNEL_REQ(m)));
-  GTPV1U_ENB_DELETE_TUNNEL_REQ(m).rnti = rnti;
-  GTPV1U_ENB_DELETE_TUNNEL_REQ(m).num_erab = n;
-  for (int k = 0; k < n; k++) GTPV1U_ENB_DELETE_TUNNEL_REQ(m).eps_bearer_id[k] = ids[k];
-  itti_send_msg_to_task(TASK_GTPV1_U, INSTANCIA, m);
-}
+_Static_assert(NB_RRC_MAX_PORTADORES <= S1AP_MAX_E_RAB, "los portadores del nucleo caben en S1AP");
 
 static void aviso(uint16_t rnti, const char *texto, int dato) { LOG_W(RRC, "UE %x: %s (%d)\n", rnti, texto, dato); }
 
 /* ---------------------------------------------------------------- lo que llega */
-static void configurar(const RrcConfigurationReq *q)
+void rrc_nb_configurar(void)
 {
+  static RrcConfigurationReq q;
   static const nb_rrc_salida_t salida = {
-      .abrir_srb = abrir_srb, .enviar_nas = enviar_nas, .enviar_liberacion = enviar_liberacion,
+      .enviar_nas = enviar_nas, .enviar_liberacion = enviar_liberacion,
       .s1_inicial = s1_inicial, .s1_nas = s1_nas, .s1_nas_no_entregado = s1_nas_no_entregado,
       .s1_contexto_hecho = s1_contexto_hecho, .s1_liberado = s1_liberado, .s1_perdido = s1_perdido, .s1_inactivo = s1_inactivo,
-      .crear_tuneles = crear_tuneles, .borrar_tuneles = borrar_tuneles, .aviso = aviso};
+      .aviso = aviso};
   AssertFatal(nb_ajustes()->cp_ciot, "cp_ciot = false ya no existe: el eNB solo lleva los datos por NAS (CP-CIoT)\n");
   AssertFatal(nb_rrc_iniciar(&salida, (uint32_t)time(NULL)) == 0, "el nucleo RRC no arranca\n");
 
-  SRB_ToAddModList_NB_r13_t *srb = NULL;
-  struct PhysicalConfigDedicated_NB_r13 *fisica = NULL;
-  const unsigned n = do_RRCConnectionSetup_NB_IoT(NULL, 0, msg4, 0, &srb, &fisica);
+  const unsigned n = do_RRCConnectionSetup_NB_IoT(msg4, 0);
   AssertFatal(n > 0 && n <= sizeof(msg4), "RRCConnectionSetup-NB de %u bytes\n", n);
-  nb_si_iniciar(q); /* lo último: configura el MAC, que ya puede pedir el Msg4 */
+  nb_config_para_rrc(&q);
+  nb_si_iniciar(&q);                    /* y con ella, el MAC */
 }
 
 static void contexto_inicial(s1ap_initial_context_setup_req_t *q)
@@ -271,9 +169,6 @@ static void contexto_inicial(s1ap_initial_context_setup_req_t *q)
   for (int k = 0; k < n; k++) {
     const e_rab_t *e = &q->e_rab_param[k];
     p[k].id = e->e_rab_id;
-    p[k].teid = e->gtp_teid;
-    p[k].dir.longitud = e->sgw_addr.length;
-    memcpy(p[k].dir.dir, e->sgw_addr.buffer, sizeof(p[k].dir.dir));
     p[k].nas = (nb_rrc_nas_t){e->nas_pdu.buffer, e->nas_pdu.length};
     if (e->nas_pdu.length) LOG_N(RRC, "CP-CIoT: NAS del Initial Context Setup (%u bytes) por SRB1bis\n", e->nas_pdu.length);
   }
@@ -304,18 +199,10 @@ static void atender(MessageDef *m)
     itti_exit_task();
     break;
 
-  case RRC_CONFIGURATION_REQ:
-    configurar(&RRC_CONFIGURATION_REQ(m));
-    break;
-
-  case RRC_MAC_CCCH_DATA_IND: {
-    const RrcMacCcchDataInd *q = &RRC_MAC_CCCH_DATA_IND(m);
-    nb_rrc_identidad_t id;
-    uint8_t causa;
-    if (q->sdu_size > sizeof(q->sdu) || nb_codec_msg3(q->sdu, q->sdu_size, &id, &causa) != 0)
-      LOG_W(RRC, "UE %x: Msg3 de %u bytes que no vale\n", q->rnti, (unsigned)q->sdu_size);
-    else
-      nb_rrc_peticion(q->rnti, &id, causa);
+  case RRC_MAC_MSG3: {
+    const RrcMacMsg3 *q = &RRC_MAC_MSG3(m);
+    conexion[q->rnti & 0xFF] = q->conexion;
+    if (nb_rrc_peticion(q->rnti, &q->identidad, q->causa) != 0) nb_mac_liberar(q->rnti, q->conexion);   /* no cabe */
     break;
   }
 
@@ -329,16 +216,16 @@ static void atender(MessageDef *m)
     nb_rrc_inactivo(RRC_MAC_UE_INACTIVO(m).rnti);
     break;
 
-  case RRC_DCCH_DATA_IND: {
+  case RRC_MAC_SUBIDA: {
+    const RrcMacSubida *q = &RRC_MAC_SUBIDA(m);
     nb_rrc_ul_t ul;
     void *asn;
-    if (nb_codec_ul_dcch(RRC_DCCH_DATA_IND(m).sdu_p, RRC_DCCH_DATA_IND(m).sdu_size, &ul, &asn) != 0)
-      LOG_W(RRC, "UE %x: UL-DCCH-NB de %u bytes que no se descodifica\n", RRC_DCCH_DATA_IND(m).rnti,
-            (unsigned)RRC_DCCH_DATA_IND(m).sdu_size);
+    if (nb_codec_ul_dcch(q->sdu, q->n, &ul, &asn) != 0)
+      LOG_W(RRC, "UE %x: UL-DCCH-NB de %d bytes que no se descodifica\n", q->rnti, q->n);
     else
-      nb_rrc_subida(RRC_DCCH_DATA_IND(m).rnti, &ul);
+      nb_rrc_subida(q->rnti, &ul);
     nb_codec_soltar(asn);
-    itti_free(ITTI_MSG_ORIGIN_ID(m), RRC_DCCH_DATA_IND(m).sdu_p);
+    itti_free(ITTI_MSG_ORIGIN_ID(m), q->sdu);
     break;
   }
 
@@ -360,9 +247,6 @@ static void atender(MessageDef *m)
     nb_rrc_liberar(S1AP_UE_CONTEXT_RELEASE_COMMAND(m).eNB_ue_s1ap_id);
     break;
 
-  case GTPV1U_ENB_DELETE_TUNNEL_RESP: /* no se espera */
-    break;
-
   default:
     LOG_W(RRC, "mensaje sin atender: %s\n", ITTI_MSG_NAME(m));
   }
@@ -380,55 +264,41 @@ void *rrc_enb_task(void *args)
   }
 }
 
-/* ---------------------------------------------------------------- desde MAC, RLC y PDCP, en sus hilos */
+/* ---------------------------------------------------------------- lo que manda el MAC, en el hilo de radio */
+static void a_la_tarea(MessageDef *m) { itti_send_msg_to_task(TASK_RRC_ENB, INSTANCIA, m); }
 
-/* Msg3: a la tarea RRC, que abre la conexión */
-int8_t mac_rrc_data_ind(const module_id_t mod, const int cc, const frame_t trama, const sub_frame_t sf, const rnti_t rnti,
-                        const rb_id_t srb, const uint8_t *sdu, const sdu_size_t n, const eNB_flag_t enb, const mac_enb_index_t indice,
-                        const uint8_t mbsfn)
-{
-  (void)mod; (void)srb; (void)enb; (void)indice; (void)mbsfn;
-  MessageDef *m = itti_alloc_new_message(TASK_MAC_ENB, RRC_MAC_CCCH_DATA_IND);
-  memset(&RRC_MAC_CCCH_DATA_IND(m), 0, sizeof(RRC_MAC_CCCH_DATA_IND(m)));
-  const size_t cabe = sizeof(RRC_MAC_CCCH_DATA_IND(m).sdu), k = n < 0 ? 0 : (size_t)n < cabe ? (size_t)n : cabe;
-  RRC_MAC_CCCH_DATA_IND(m).frame = trama;
-  RRC_MAC_CCCH_DATA_IND(m).sub_frame = sf;
-  RRC_MAC_CCCH_DATA_IND(m).rnti = rnti;
-  RRC_MAC_CCCH_DATA_IND(m).CC_id = cc;
-  RRC_MAC_CCCH_DATA_IND(m).sdu_size = k;
-  memcpy(RRC_MAC_CCCH_DATA_IND(m).sdu, sdu, k);
-  itti_send_msg_to_task(TASK_RRC_ENB, INSTANCIA, m);
-  return 0;
-}
-
-/* Msg3: el Msg4 que le corresponde, o NULL si no vale */
-uint8_t *mac_rrc_msg3_ind_NB_IoT(uint8_t *sdu, uint16_t rnti, uint32_t n)
+const uint8_t *rrc_nb_msg3(uint16_t rnti, uint32_t numero, const uint8_t *ccch, int n)
 {
   nb_rrc_identidad_t id;
   uint8_t causa;
-  if (nb_codec_msg3(sdu, n, &id, &causa) == 0) return msg4;
-  LOG_W(RRC, "UE %x: Msg3 de %u bytes que no vale\n", rnti, n);
-  return NULL;
+  if (nb_codec_msg3(ccch, n, &id, &causa) != 0) {
+    LOG_W(RRC, "UE %x: Msg3 de %d bytes que no vale\n", rnti, n);
+    return NULL;
+  }
+  MessageDef *m = itti_alloc_new_message(TASK_MAC_ENB, RRC_MAC_MSG3);
+  RRC_MAC_MSG3(m) = (RrcMacMsg3){.rnti = rnti, .causa = causa, .conexion = numero, .identidad = id};
+  a_la_tarea(m);
+  return msg4;
 }
 
-/* SDU de RLC recibido por SRB1 o SRB1bis */
-void rrc_data_ind(const protocol_ctxt_t *const c, const rb_id_t srb, const sdu_size_t n, const uint8_t *const sdu)
+void rrc_nb_sube(uint16_t rnti, const uint8_t *sdu, int n)
 {
-  uint8_t *b = itti_malloc(TASK_PDCP_ENB, TASK_RRC_ENB, n);
-  memcpy(b, sdu, n);
-  MessageDef *m = itti_alloc_new_message(TASK_PDCP_ENB, RRC_DCCH_DATA_IND);
-  RRC_DCCH_DATA_IND(m).frame = c->frame;
-  RRC_DCCH_DATA_IND(m).dcch_index = srb;
-  RRC_DCCH_DATA_IND(m).sdu_size = n;
-  RRC_DCCH_DATA_IND(m).sdu_p = b;
-  RRC_DCCH_DATA_IND(m).rnti = c->rnti;
-  RRC_DCCH_DATA_IND(m).module_id = c->module_id;
-  RRC_DCCH_DATA_IND(m).eNB_index = c->eNB_index;
-  itti_send_msg_to_task(TASK_RRC_ENB, INSTANCIA, m);
+  MessageDef *m = itti_alloc_new_message(TASK_MAC_ENB, RRC_MAC_SUBIDA);
+  RRC_MAC_SUBIDA(m) = (RrcMacSubida){.rnti = rnti, .n = n, .sdu = itti_malloc(TASK_MAC_ENB, TASK_RRC_ENB, n)};
+  memcpy(RRC_MAC_SUBIDA(m).sdu, sdu, n); /* lo libera la tarea */
+  a_la_tarea(m);
 }
 
-int mac_eNB_get_rrc_status(const module_id_t mod, const rnti_t rnti)
+void rrc_nb_perdido(uint16_t rnti)
 {
-  (void)mod;
-  return nb_rrc_conectado(rnti) ? RRC_CONNECTED : RRC_INACTIVE;
+  MessageDef *m = itti_alloc_new_message(TASK_MAC_ENB, RRC_MAC_UE_PERDIDO);
+  RRC_MAC_UE_PERDIDO(m).rnti = rnti;
+  a_la_tarea(m);
+}
+
+void rrc_nb_inactivo(uint16_t rnti)
+{
+  MessageDef *m = itti_alloc_new_message(TASK_MAC_ENB, RRC_MAC_UE_INACTIVO);
+  RRC_MAC_UE_INACTIVO(m).rnti = rnti;
+  a_la_tarea(m);
 }

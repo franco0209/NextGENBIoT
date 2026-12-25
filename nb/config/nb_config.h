@@ -38,12 +38,11 @@ typedef struct {
   char mme_ipv4[16], mme_ipv6[46];
   int mme_usa_ipv4, mme_usa_ipv6;
   uint16_t sctp_entrada, sctp_salida;
-  uint32_t ip_s1_mme, ip_s1u;           /* en el orden de la red */
-  uint16_t puerto_s1u;
+  uint32_t ip_s1_mme, ip_s1u;           /* en el orden de la red; la segunda solo se le dice al MME, no llega nada por ella */
   int drx_s1;                           /* ciclo de paging que anuncia el S1 Setup: índice de rf32, rf64, rf128, rf256 */
-  /* SRB1 (índices) */
+  /* RLC de bajada: PDU y bytes (0, sin límite) y veces */
   struct {
-    int t_poll_retransmit, t_reordering, t_status_prohibit, poll_pdu, poll_byte, max_retx_threshold;
+    int poll_pdu, poll_byte, max_retx_threshold;
   } srb1;
   /* SIB1 y SIB2: índices, salvo donde se dice */
   struct {

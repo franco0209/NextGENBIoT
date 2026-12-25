@@ -1,12 +1,14 @@
 // nextGeNBIot: el planificador. Acceso aleatorio, datos de cada módem, difusión y avisos a los que duermen. Sin OAI ni estado
-// global: lo que necesita de RLC y RRC entra por nb_mac_entorno_t y lo que decide sale, subtrama a subtrama, en nb_mac_orden_t.
+// global: lo que necesita del RRC entra por nb_mac_entorno_t y lo que decide sale, subtrama a subtrama, en nb_mac_orden_t.
 #pragma once
 #include <array>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <list>
+#include <memory>
 #include <string>
+#include "../rlc/rlc.hpp"
 #include "cabecera.hpp"
 #include "recursos.hpp"
 #include "subida.hpp"
@@ -56,7 +58,10 @@ inline int campo_rep_datos(int r) { int i = 0; while (1 << i < r) i++; return i;
 
 class Mac {
  public:
-  Mac(const nb_mac_config_t &c, const nb_mac_entorno_t &e) : c_(c), e_(e), dl_(c_), ul_(c_) {}
+  Mac(const nb_mac_config_t &c, const nb_mac_entorno_t &e)
+      : c_(c), e_(e), rlc_{c.rlc.sondeo, c.rlc.cada_pdus, c.rlc.cada_bytes, c.rlc.reenvios}, dl_(c_), ul_(c_) {
+    for (int i = 0; i < MAX_RNTI; i++) libres_.emplace_back(0, 0, rlc_);
+  }
   Mac(const Mac &) = delete;
 
   void abrir(Sf t) {
@@ -83,18 +88,24 @@ class Mac {
       u->hace = NADA;
       if (si) {
         u->intentos = 0;
+        u->sordo = false;
         u->oido = ahora_;
         u->avisado = false;
         u->ul_ultima.reset();
         if (u->pide_acuse) u->debe_acuse = true;
+        u->rlc.bloque(true, ahora_);
         if (u->liberacion == ENVIADA) {
-          u->liberacion = e_.rlc_pendiente(rnti, 0) == 0 ? ENTREGADA : EN_COLA;
+          u->liberacion = u->rlc.datos() || u->rlc.debe_estado() ? EN_COLA : ENTREGADA;
           u->liberacion_desde = ahora_;
         }
       } else {
         di("Datos de bajada: NACK, intento %d", u->intentos + 1);
         if (++u->intentos <= 6) u->repite = u->hay_datos = true;
-        else u->intentos = 0;
+        else {
+          u->intentos = 0;
+          u->sordo = true;
+          u->rlc.bloque(false, ahora_);
+        }
       }
       return;
     }
@@ -123,6 +134,16 @@ class Mac {
     if (Ue *u = buscar(rnti); u && u->liberacion == ENTREGADA) soltar(*u, "confirmada por el modem");
   }
 
+  // Del RRC ---------------------------------------------------------------------------------------------------------
+  void enviar(std::uint16_t rnti, std::uint32_t conexion, std::span<const std::uint8_t> sdu) {
+    Ue *u = buscar(rnti);
+    if (!u || u->conexion != conexion) return di("mensaje para una conexion que ya no esta (%x)", rnti);
+    if (!u->rlc.enviar(sdu)) return di("RNTI %x: tiene demasiado por recibir, se tira un mensaje de %zu bytes", rnti, sdu.size());
+    u->hay_datos = true;
+  }
+  void liberar(std::uint16_t rnti, std::uint32_t conexion) {
+    if (Ue *u = buscar(rnti); u && u->conexion == conexion) u->liberacion = PEDIDA;
+  }
   // El MME llama a un módem dormido. Lo repite mientras no contesta: si el aviso anterior no ha salido, con ese basta
   void avisar(const nb_mac_aviso_t &a) {
     if (std::ranges::any_of(avisos_, [&](const Aviso &x) { return x.quien.mmec == a.mmec && x.quien.m_tmsi == a.m_tmsi; })) return;
@@ -132,16 +153,10 @@ class Mac {
   }
 
   // Al final de la subtrama: qué se hace con cada módem y qué sale ------------------------------------------------
-  // hay_datos y liberar, un bit por RNTI desde RNTI0
-  const nb_mac_orden_t &cerrar(std::uint64_t hay_datos, std::uint64_t liberar) {
-    for (Ue &u : ues_) {
-      const std::uint64_t yo = std::uint64_t(1) << (u.rnti - RNTI0);
-      if (hay_datos & yo) u.hay_datos = true;
-      if (liberar & yo) u.liberacion = PEDIDA;
-      decidir(u);
-    }
+  const nb_mac_orden_t &cerrar() {
+    for (Ue &u : ues_) decidir(u);
     accesos_.remove_if([&](const Acceso &a) { return ahora_ > a.hasta + (a.fase == ACK_MSG4 ? 64 : 0); });
-    ues_.remove_if([&](const Ue &u) { return !u.conectado && !u.duda && !en_acceso(u.rnti); });
+    quitar([&](const Ue &u) { return !u.conectado && !u.duda && !en_acceso(u.rnti); });
     dl_.olvidar(ahora_);
     ul_.olvidar(ahora_);
     colocar_avisos();
@@ -194,7 +209,9 @@ class Mac {
   enum Hace { NADA, SUBIR, BAJAR, ESPERA_ACK };
   enum Liberacion { NO, PEDIDA, EN_COLA, ENVIADA, ENTREGADA };        // la orden al módem
   struct Ue {
+    Ue(std::uint16_t r, std::uint32_t c, const rlc::Ajustes &a) : rnti(r), conexion(c), rlc(a) {}
     std::uint16_t rnti;
+    std::uint32_t conexion;                                          // para no confundirla con otra anterior del mismo RNTI
     bool conectado = false;
     std::optional<Sf> duda;                                          // no se oyó el ACK de su Msg4, desde cuándo: quizá esté conectado
     Hace hace = NADA;
@@ -203,6 +220,7 @@ class Mac {
     std::vector<std::uint8_t> bloque;
     bool repite = false, ndi_dl = false, hay_datos = false;
     bool pide_acuse = false, debe_acuse = false;                     // el bloque pide un estado al RLC del módem; ya le ha llegado
+    bool sordo = false;                                              // no ha oído un bloque en siete envíos: no se le manda más hasta que hable
     int intentos = 0;
     // Subida
     bool ndi_ul = false, ndi_dci = false, escuchando = false;        // del último bloque recibido y de la última DCI
@@ -215,11 +233,12 @@ class Mac {
     std::optional<Sf> estado_desde;                                  // estado RLC suelto por enviar, desde cuándo
     Liberacion liberacion = NO;
     Sf liberacion_desde = 0;
-    Sf vacio_hasta = 0;                                              // no volver a pedirle datos al RLC hasta entonces
     Sf oido = 0;                                                     // último bloque o ACK recibido
     Sf activo = 0;                                                   // últimos datos, suyos o para él, o que dijo que los tenía
     Sf vacio = 0;                                                    // último turno en que no tenía nada que mandar
     Senal senal;
+    bool rota = false;                                               // el RLC se ha rendido, y ya se ha dicho
+    rlc::Am rlc;
   };
   enum Fase { RAR, MSG3, MSG4, ACK_MSG4 };
   struct Acceso {
@@ -249,6 +268,10 @@ class Mac {
     const auto i = std::ranges::find(ues_, rnti, &Ue::rnti);
     return i == ues_.end() ? nullptr : &*i;
   }
+  void quitar(auto &&cual) {
+    for (auto i = ues_.begin(); i != ues_.end();)
+      if (const auto u = i++; cual(*u)) libres_.splice(libres_.begin(), ues_, u);
+  }
   bool en_acceso(std::uint16_t rnti) const {
     return std::ranges::any_of(accesos_, [=](const Acceso &a) { return a.fase != RAR && a.rnti == rnti; });
   }
@@ -264,7 +287,7 @@ class Mac {
     if (peor == ues_.end()) return 0;
     const std::uint16_t r = peor->rnti;
     di("RNTI %x: no contesta y hace falta su sitio", r);
-    ues_.erase(peor);
+    libres_.splice(libres_.begin(), ues_, peor);
     return r;
   }
 
@@ -290,7 +313,7 @@ class Mac {
     if (u) {
       if (partes.lleva(CCCH)) u->ndi_dci = false;
       u->ndi_ul = !msg3 && !u->ndi_ul;
-      u->escuchando = u->debe_acuse = false;
+      u->escuchando = u->debe_acuse = u->sordo = false;
       u->perdidas = u->por_subir = 0;
       u->avisado = false;
       u->ul_ultima = ahora_ - 1;
@@ -301,10 +324,11 @@ class Mac {
       if (lcid == C_RNTI && u) otro_acceso(*u);
       else if (lcid == BSR_CORTO && u) u->por_subir = BSR[d[0] & 0x3F];
       else if (lcid == CCCH && d.size() >= 2) { msg3_nuevo(rnti, d); u = buscar(rnti); }
-      else if ((lcid == SRB1 || lcid == SRB1BIS) && d.size() >= 2 && u) {
-        algo = algo || son_datos(d[0]);
-        e_.rlc_llega(rnti, lcid, d.data(), int(d.size()));
-      }
+      else if (lcid == SRB1BIS && u) {
+        algo = algo || (d.size() > 1 && son_datos(d[0]));
+        if (const char *mal = u->rlc.llega(d, [&](rlc::Bytes m) { e_.sube(rnti, m.data(), int(m.size())); }))
+          di("RNTI %x: PDU RLC descartada (%s)", rnti, mal);
+      } else if (u && lcid > CCCH && lcid < PHR) di("RNTI %x: %zu bytes por el canal %d, que no se usa", rnti, d.size(), lcid);
     }
     if (u) (algo || u->por_subir > 0 ? u->activo : u->vacio) = ahora_;
   }
@@ -314,21 +338,21 @@ class Mac {
 
   void msg3_nuevo(std::uint16_t rnti, std::span<const std::uint8_t> d) {
     const std::span ccch = d.subspan(1);                             // el primer byte lleva el margen de potencia y lo que queda por subir
-    const std::uint8_t *msg4 = e_.msg3(rnti, ccch.data(), int(ccch.size()));
-    if (!msg4) return di("Msg3 que no vale (RNTI %x)", rnti);
     const auto a = std::ranges::find_if(accesos_, [=](const Acceso &x) { return x.fase == MSG3 && x.rnti == rnti; });
     if (a == accesos_.end()) return di("Msg3 sin acceso en curso (RNTI %x)", rnti);
+    const std::uint8_t *msg4 = e_.msg3(rnti, ++conexiones_, ccch.data(), int(ccch.size()));
+    if (!msg4) return di("Msg3 que no vale (RNTI %x)", rnti);
     di("Receive MSG3: RNTI %x, preambulo %d, CE %d", rnti, a->preambulo, a->ce);
     accesos_.remove_if([&](const Acceso &x) { return x.fase >= MSG4 && x.rnti == rnti; });
 
-    Ue *u = buscar(rnti);
-    if (!u) {
-      u = &ues_.emplace_back(Ue{.rnti = rnti});
-      u->ul_ultima = ahora_ - 1;
-    }
-    u->conectado = false;
-    u->duda.reset();
-    u->hace = NADA;
+    // Conexión nueva, módem nuevo: su RLC empieza de cero antes de que salga el Msg4 (O47)
+    quitar([=](const Ue &x) { return x.rnti == rnti; });
+    ues_.splice(ues_.end(), libres_, libres_.begin());
+    Ue *u = &ues_.back();
+    std::destroy_at(u);
+    std::construct_at(u, rnti, conexiones_, rlc_);
+    u->ul_ultima = ahora_ - 1;
+    u->oido = ahora_;
     u->senal = a->senal;
     u->phr = d[0] >> 4 & 3;
     u->por_subir = DV[d[0] & 15];
@@ -396,10 +420,9 @@ class Mac {
   void decidir(Ue &u) {
     if (!u.conectado) {
       u.sondeos = u.intentos = 0;
-      u.hay_datos = u.repite = u.avisado = u.debe_acuse = false;
+      u.hay_datos = u.repite = u.avisado = u.debe_acuse = u.sordo = false;
       u.estado_desde.reset();
       u.contencion.reset();
-      u.liberacion = NO;
       if (u.duda) en_duda(u);
       return;
     }
@@ -416,6 +439,11 @@ class Mac {
       di("RNTI %x: %d s sin datos", u.rnti, c_.inactividad / 1000);
       u.activo = ahora_;
       e_.inactivo(u.rnti);
+    }
+    if (u.liberacion == NO && u.rlc.agotado() && !u.rota) {
+      di("RNTI %x: no confirma lo que se le manda, conexion rota", u.rnti);
+      u.rota = true;
+      e_.perdido(u.rnti);
     }
     if (u.contencion) {
       if (ahora_ - *u.contencion > 1024) u.contencion.reset();
@@ -442,18 +470,18 @@ class Mac {
       return;
     }
     if (u.hace != NADA || (ahora_ < pausa_ && ahora_ > u.oido + CALLADO) || (!u.hay_datos && ahora_ % 8)) return;
-    const int pendiente = !u.hay_datos && ahora_ < u.vacio_hasta ? 0 : e_.rlc_pendiente(u.rnti, 0);
-    // Si hay cola, a quien debe un acuse le toca antes hablar: el RLC da por perdido lo que aún no le han podido confirmar, y sus
-    // repeticiones llenaban la celda (O50)
-    if (u.hay_datos || (pendiente > 4 && (!u.debe_acuse || nadie_espera()))) {
+    if (!u.repite && !u.debe_acuse) u.rlc.plazos(ahora_);            // hasta que lo oiga y pueda contestar, no cuenta
+    // Si hay cola, a quien debe un acuse le toca antes hablar (O50)
+    const bool datos = u.rlc.datos() || (u.rlc.debe_estado() && u.rlc.falta_algo());
+    if (u.hay_datos || (datos && !u.sordo && (!u.debe_acuse || nadie_espera()))) {
       u.hay_datos = false;
       u.sondeos = 0;
       u.estado_desde.reset();
       u.hace = BAJAR;
       return;
     }
-    // Un estado RLC suelto (4 bytes) espera un poco por si puede ir con datos
-    if (pendiente <= 0) u.estado_desde.reset();
+    // Un estado RLC suelto, y sin prisa, espera un poco por si puede ir con datos
+    if (!u.rlc.debe_estado()) u.estado_desde.reset();
     else if (!u.estado_desde) u.estado_desde = ahora_;
     else if (ahora_ - *u.estado_desde >= 64) {
       u.estado_desde.reset();
@@ -463,8 +491,8 @@ class Mac {
     if (u.por_subir > 0) {
       u.hace = SUBIR;
       u.sondeos = 0;
-    } else if (!u.avisado && (u.debe_acuse || nadie_espera()) && (!u.ul_ultima || ahora_ > *u.ul_ultima + cada(u))) {
-      u.sondeos++;                                                   // el acuse, o por si tiene algo y no lo ha dicho
+    } else if (!u.avisado && (u.debe_acuse || u.sordo || nadie_espera()) && (!u.ul_ultima || ahora_ > *u.ul_ultima + cada(u))) {
+      u.sondeos++;                                                   // el acuse, a ver si está, o por si tiene algo y no lo ha dicho
       u.ul_ultima = ahora_;
       u.por_subir = 60;
       u.hace = SUBIR;
@@ -600,9 +628,8 @@ class Mac {
   // Datos de un módem ------------------------------------------------------------------------------------------------
   bool bajar(Ue &u, Sf k0) {
     const auto enviada = [&] { if (u.liberacion == EN_COLA) u.liberacion = ENVIADA, u.liberacion_desde = ahora_; };
-    if (!u.repite && !juntar(u)) {                                   // el RLC se ha rendido: dice que tiene, y no da nada
+    if (!u.repite && !juntar(u)) {                                   // entre tanto lo ha confirmado: ya no hay nada que mandar
       u.hace = NADA;
-      u.vacio_hasta = ahora_ + 256;
       enviada();
       return false;
     }
@@ -631,12 +658,9 @@ class Mac {
   // El bloque siguiente: el estado RLC y, si cabe algo más, datos
   bool juntar(Ue &u) {
     const int cabe = TBS_DL[MCS_DATOS][7] / 8;
-    std::array<std::uint8_t, 320> a, b;
-    e_.rlc_pendiente(u.rnti, cabe - 3);
-    const int na = e_.rlc_saca(u.rnti, cabe, a.data());
-    const bool otra = cabe - 5 > na + 10;
-    e_.rlc_pendiente(u.rnti, otra ? cabe - 5 - na : 0);
-    const int nb = otra ? e_.rlc_saca(u.rnti, cabe, b.data()) : 0;
+    std::array<std::uint8_t, TBS_DL[MCS_DATOS][7] / 8> a, b;
+    const int na = u.rlc.saca(std::span(a).first(cabe - 3), ahora_);
+    const int nb = cabe - 5 > na + 10 ? u.rlc.saca(std::span(b).first(cabe - 5 - na), ahora_) : 0;
     if (na + nb == 0) return false;
     if ((na && son_datos(a[0])) || (nb && son_datos(b[0]))) u.activo = ahora_;
     u.pide_acuse = (na && pide_acuse(a[0])) || (nb && pide_acuse(b[0]));
@@ -801,13 +825,15 @@ class Mac {
 
   const nb_mac_config_t c_;
   const nb_mac_entorno_t e_;
+  const rlc::Ajustes rlc_;
   Sf ahora_ = 0, pausa_ = 0;
   bool empezado_ = false;
   Bajada dl_;
   Subida ul_;
   std::list<Acceso> accesos_;
   unsigned n_accesos_ = 0;
-  std::list<Ue> ues_;
+  std::list<Ue> ues_, libres_;                                       // 65 KB cada uno: se reservan todos al arrancar
+  std::uint32_t conexiones_ = 0;                                     // las que ha habido
   std::vector<Emision> emisiones_;
   std::vector<Escucha> escuchas_;
   std::vector<Aviso> avisos_;

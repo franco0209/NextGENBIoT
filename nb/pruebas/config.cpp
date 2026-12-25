@@ -96,9 +96,8 @@ static void el_conf_de_campo() {
   IGUAL(1, c.nb_antennas_tx); IGUAL(1, c.nb_antennas_rx); IGUAL(1, c.nb_antenna_ports); IGUAL(0, c.reloj_de_otro);
   IGUAL(1, c.mmes); IGUAL(0, strcmp(c.mme_ipv4, "127.0.0.2")); IGUAL(1, c.mme_usa_ipv4); IGUAL(0, c.mme_usa_ipv6);
   IGUAL(2, c.sctp_entrada); IGUAL(2, c.sctp_salida); IGUAL(inet_addr("127.0.0.1"), c.ip_s1_mme);
-  IGUAL(inet_addr("127.0.0.1"), c.ip_s1u); IGUAL(2152, c.puerto_s1u); IGUAL(2, c.drx_s1);
-  IGUAL(54, c.srb1.t_poll_retransmit); IGUAL(7, c.srb1.t_reordering); IGUAL(0, c.srb1.t_status_prohibit);
-  IGUAL(0, c.srb1.poll_pdu); IGUAL(14, c.srb1.poll_byte); IGUAL(3, c.srb1.max_retx_threshold);
+  IGUAL(inet_addr("127.0.0.1"), c.ip_s1u); IGUAL(2, c.drx_s1);
+  IGUAL(4, c.srb1.poll_pdu); IGUAL(0, c.srb1.poll_byte); IGUAL(4, c.srb1.max_retx_threshold);
   const auto &s = c.sib;
   IGUAL(0, s.rach_raResponseWindowSize); IGUAL(3, s.rach_macContentionResolutionTimer); IGUAL(1, s.rach_powerRampingStep);
   IGUAL(10, s.rach_preambleInitialReceivedTargetPower); IGUAL(6, s.rach_preambleTransMax_CE); IGUAL(0, s.bcch_modificationPeriodCoeff);
@@ -144,18 +143,10 @@ static void las_listas() {
   LISTA("ue_TimersAndConstants_t311_NB", sib.t311, "1000", "3000", "5000", "10000", "15000", "20000", "30000");
   LISTA("ue_TimersAndConstants_n310_NB", sib.n310, "1", "2", "3", "4", "6", "8", "10", "20");
   LISTA("ue_TimersAndConstants_n311_NB", sib.n311, "1", "2", "3", "4", "5", "6", "8", "10");
-  LISTA("poll_pdu", srb1.poll_pdu, "4", "8", "16", "32", "64", "128", "256", "10000");
-  LISTA("poll_byte", srb1.poll_byte, "25", "50", "75", "100", "125", "250", "375", "500", "750", "1000", "1250", "1500", "2000",
-        "3000", "10000");
-  LISTA("max_retx_threshold", srb1.max_retx_threshold, "1", "2", "3", "4", "6", "8", "16", "32");
-  // Los tres tiempos de SRB1: 5, 10 ... 250, 300 ... 500
-  for (int ms = 0; ms <= 500; ms += ms < 250 ? 5 : 50) {
-    const string v = std::to_string(ms);
-    if (ms) IGUAL(ms <= 250 ? ms / 5 - 1 : 49 + (ms - 250) / 50, leer(pon(base, "timer_poll_retransmit", v)).c.srb1.t_poll_retransmit);
-    IGUAL(ms <= 250 ? ms / 5 : 50 + (ms - 250) / 50, leer(pon(base, "timer_status_prohibit", v)).c.srb1.t_status_prohibit);
-  }
-  for (int ms = 0; ms <= 200; ms += ms < 100 ? 5 : 10)
-    IGUAL(ms <= 100 ? ms / 5 : 20 + (ms - 100) / 10, leer(pon(base, "timer_reordering", std::to_string(ms))).c.srb1.t_reordering);
+  for (const char *v : {"4", "8", "16", "32", "64", "128", "256", "10000"}) IGUAL(atoi(v) % 10000, leer(pon(base, "poll_pdu", v)).c.srb1.poll_pdu);
+  for (const char *v : {"25", "50", "75", "100", "125", "250", "375", "500", "750", "1000", "1250", "1500", "2000", "3000", "10000"})
+    IGUAL(atoi(v) % 10000, leer(pon(base, "poll_byte", v)).c.srb1.poll_byte);
+  for (const char *v : {"1", "2", "3", "4", "6", "8", "16", "32"}) IGUAL(atoi(v), leer(pon(base, "max_retx_threshold", v)).c.srb1.max_retx_threshold);
 }
 
 static void sin_secciones_opcionales() {
@@ -164,7 +155,7 @@ static void sin_secciones_opcionales() {
   t = std::regex_replace(t, std::regex("log_config :[^}]*\\};"), "");
   const Leido l = leer(t);
   VALE(l);
-  IGUAL(54, l.c.srb1.t_poll_retransmit); IGUAL(5, l.c.srb1.max_retx_threshold); IGUAL(16, l.c.sctp_entrada);
+  IGUAL(4, l.c.srb1.poll_pdu); IGUAL(0, l.c.srb1.poll_byte); IGUAL(8, l.c.srb1.max_retx_threshold); IGUAL(16, l.c.sctp_entrada);
   IGUAL(6, l.c.nivel[NB_REG_PHY]); IGUAL(0x15, l.c.detalle[NB_REG_MAC]);
 }
 
@@ -187,8 +178,7 @@ static void errores() {
   RECHAZA(pon(base, "frame_type", "TDD"), "frame_type = \"TDD\" no existe: use FDD");
   RECHAZA(pon(base, "prefix_type", "EXTENDED"), "prefix_type = \"EXTENDED\" no existe");
   RECHAZA(pon(base, "node_function", "eNodeB_3GPP_BBU"), "node_function");
-  RECHAZA(pon(base, "timer_poll_retransmit", "270"), "timer_poll_retransmit = 270 no existe");
-  RECHAZA(pon(base, "timer_reordering", "105"), "timer_reordering = 105 no existe");
+  RECHAZA(pon(base, "poll_pdu", "5"), "poll_pdu");
   RECHAZA(pon(base, "poll_pdu", "5"), "poll_pdu = 5 no existe");
   RECHAZA(pon(base, "mobile_network_code", "7"), "eNBs.mobile_network_code = \"7\" no vale");
   RECHAZA(pon(base, "mobile_country_code", "99a"), "mobile_country_code = \"99a\" no vale");

@@ -291,27 +291,19 @@ void portadora(const Grupo &g, nb_config_t &c) {
 
 // --------------------------------------------------------------- SRB1
 void srb1(const Grupo &g, nb_config_t &c) {
-  g.admite({"timer_poll_retransmit", "timer_reordering", "timer_status_prohibit", "poll_pdu", "poll_byte", "max_retx_threshold"}, {}, nullptr);
-  // ms 0..250 de 5 en 5 y después de 50 en 50 hasta 500; el sondeo empieza en 5
-  const auto tiempo = [&g](const char *clave, int primero, int por_defecto) {
-    const long long v = g.entero(clave, por_defecto, primero, 500);
-    if (v <= 250 ? v % 5 : v % 50) mal("%s = %lld no existe: de 5 en 5 hasta 250 y de 50 en 50 hasta 500", g.nombre(clave).c_str(), v);
-    return (int)(v <= 250 ? (v - primero) / 5 : (250 - primero) / 5 + (v - 250) / 50);
-  };
-  c.srb1.t_poll_retransmit = tiempo("timer_poll_retransmit", 5, 500);
-  c.srb1.t_status_prohibit = tiempo("timer_status_prohibit", 0, 0);
-  const long long r = g.entero("timer_reordering", 35, 0, 200);
-  if (r <= 100 ? r % 5 : r % 10) mal("%s = %lld no existe: de 5 en 5 hasta 100 y de 10 en 10 hasta 200", g.nombre("timer_reordering").c_str(), r);
-  c.srb1.t_reordering = (int)(r <= 100 ? r / 5 : 20 + (r - 100) / 10);
-  // 10000 o más: sin límite
+  // Sin efecto: el eNB espera siempre 500 ms (O26), y en NB-IoT las PDU llegan en orden, así que no hay nada que reordenar
+  g.admite({"poll_pdu", "poll_byte", "max_retx_threshold"}, {"timer_poll_retransmit", "timer_reordering", "timer_status_prohibit"},
+           &c.claves_sin_efecto);
+  // 10000 o más: sin límite, que aquí es 0
   const auto tope = [&g](const char *clave, std::initializer_list<int> validos, int por_defecto) {
     long long v = por_defecto;
     g.entero_si(clave, v);
-    return v >= 10000 ? (int)validos.size() : g.lista(clave, validos, por_defecto);
+    return v >= 10000 ? 0 : validos.begin()[g.lista(clave, validos, por_defecto)];
   };
   c.srb1.poll_pdu = tope("poll_pdu", {4, 8, 16, 32, 64, 128, 256}, 4);
   c.srb1.poll_byte = tope("poll_byte", {25, 50, 75, 100, 125, 250, 375, 500, 750, 1000, 1250, 1500, 2000, 3000}, 99999);
-  c.srb1.max_retx_threshold = g.lista("max_retx_threshold", {1, 2, 3, 4, 6, 8, 16, 32}, 8);
+  const auto veces = {1, 2, 3, 4, 6, 8, 16, 32};
+  c.srb1.max_retx_threshold = veces.begin()[g.lista("max_retx_threshold", veces, 8)];
 }
 
 // --------------------------------------------------------------- MME, direcciones y registro
@@ -345,12 +337,11 @@ void red(const Grupo &e, nb_config_t &c) {
 
   const Grupo n = e.grupo("NETWORK_INTERFACES");
   if (!n) mal("falta %s", e.nombre("NETWORK_INTERFACES").c_str());
-  n.admite({"ENB_IPV4_ADDRESS_FOR_S1_MME", "ENB_IPV4_ADDRESS_FOR_S1U", "ENB_PORT_FOR_S1U"},
-           {"ENB_INTERFACE_NAME_FOR_S1_MME", "ENB_INTERFACE_NAME_FOR_S1U"}, &c.claves_sin_efecto);
+  n.admite({"ENB_IPV4_ADDRESS_FOR_S1_MME", "ENB_IPV4_ADDRESS_FOR_S1U"},
+           {"ENB_INTERFACE_NAME_FOR_S1_MME", "ENB_INTERFACE_NAME_FOR_S1U", "ENB_PORT_FOR_S1U"}, &c.claves_sin_efecto);
   const char *mme = n.texto_obligado("ENB_IPV4_ADDRESS_FOR_S1_MME"), *u = n.texto_si("ENB_IPV4_ADDRESS_FOR_S1U");
   c.ip_s1_mme = ipv4(mme, n.nombre("ENB_IPV4_ADDRESS_FOR_S1_MME"));
   c.ip_s1u = u ? ipv4(u, n.nombre("ENB_IPV4_ADDRESS_FOR_S1U")) : c.ip_s1_mme;
-  c.puerto_s1u = (uint16_t)n.entero("ENB_PORT_FOR_S1U", 2152, 1, 65535);
 }
 
 void registro(const Grupo &g, nb_config_t &c) {
