@@ -163,6 +163,39 @@ Es el mejor caso: en campo, lo que aporte `ul_adaptativa` depende de la señal.
 
 `turno_sin_ack` en el `.conf`, **apagado por defecto** (24-12-2026). Si el ACK del Msg4 no llega, el módem puede estar ya conectado: además de repetir el Msg4, se le da turno en su espacio de búsqueda y se le guarda el RNTI. Con `msg3_mcs = 0` y −3 dB conecta el 94 % de los accesos en vez del 66 ([qué pasaba y qué se hizo](correcciones.md), O46; [medidas](ue-simulado.md#el-turno-sin-ack-24-12-2026)).
 
+## Del preámbulo al primer dato
+
+Medido el 25-12-2026 con el módem simulado, a 25 PRB, tiempo real y buena señal. Medias, en ms desde el preámbulo: ocho accesos hasta el Msg5 y cuatro registros contra Open5GS, repartidos por todo el ciclo de radio. La espera al siguiente NPRACH (de 0 a 320 ms) va aparte.
+
+| Etapa | Valores de campo | Modo rápido |
+|---|---|---|
+| Msg2 (RAR) recibido | 223 | 64 |
+| Msg3 enviado | 244 | 85 |
+| Msg4 recibido | 544 | 160 |
+| Msg5 enviado | 700 | 254 |
+| Llega la autenticación | 776 | 330 |
+| Llega la orden de seguridad | 1052 | 515 |
+| Llega el Attach Accept | 1423 | 767 |
+| Attach complete en el eNB | 1636 | 837 |
+
+- **El modo rápido son las tres mejoras de arriba:** `ul_en_nprach`, `ul_adaptativa` y espacio común cada 64 ms. En el laboratorio, el perfil `7`. No está probado con el SIM7000G.
+- **Con los valores de campo no ha cambiado nada:** la versión del 22-12, que aún llevaba el MAC, el RRC, el RLC y el receptor de OAI, da los mismos tiempos.
+- **Cada Msg3 perdido cuesta unos 900 ms.** Con 2 dB en la subida se pierden dos de cada tres y la primera respuesta NAS tarda 2,7 s; con `msg3_mcs = 0`, ninguno de 24 y 1,1 s.
+- **De campo no hay tiempos por mensaje.** El 16-12 solo consta que el módem se dio por registrado entre 44 y 107 s después de encender su radio.
+
+## Cuánto espera un módem para pedir turno
+
+Un módem conectado que tiene algo que mandar y no recibe turno espera a que venza `logicalChannelSR-ProhibitTimer` y pide uno con un preámbulo. El Msg4 le anuncia 128 periodos de su espacio de búsqueda, 4,1 s. El comentario heredado de OAI decía 8 periodos (0,26 s), pero acortarlo es peor. Pings que se contestan cuando llega uno a la vez a N módems dormidos (`./mac avalancha 40`, valores de campo):
+
+| Módems | 4,1 s | 1 s | 0,26 s |
+|---|---|---|---|
+| 4 | 100 % | 100 % | 95 % |
+| 8 | 100 % | 100 % | 79 % |
+| 12 | 100 % | 86 % | 45 % |
+| 20 | 99,9 % | 32 % | 19 % |
+
+Con poca espera, los que aguardan su turno vuelven a entrar todos y llenan la celda ([O50](correcciones.md)). Los 4,1 s se notan poco: el eNB da turno sin que se lo pidan durante el primer medio minuto de silencio, así que solo espera un módem que siga conectado y lleve más tiempo callado. Con `inactividad` puesta, para entonces ya está dormido, y al despertar no espera.
+
 ## Lo que falta saber
 
 - Qué SNR llega del SIM7000G en la instalación real: de eso depende cuánto se gana con `ul_adaptativa`. En simulación no hay ruido (72 dB).

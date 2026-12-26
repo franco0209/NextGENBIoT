@@ -155,7 +155,7 @@ size_t nb_codec_msg4(uint8_t *sdu, size_t max)
   long bsr = 2 /* pp8 */;
   struct MAC_MainConfig_NB_r13__ul_SCH_Config_r13 subida = {.periodicBSR_Timer_r13 = &bsr, .retxBSR_Timer_r13 = 6 /* infinity */};
   struct MAC_MainConfig_NB_r13__logicalChannelSR_Config_r13 sr = {.present = MAC_MainConfig_NB_r13__logicalChannelSR_Config_r13_PR_setup};
-  sr.choice.setup.logicalChannelSR_ProhibitTimer_r13 = 3 /* pp8 */;
+  sr.choice.setup.logicalChannelSR_ProhibitTimer_r13 = 3 /* pp128, 4,1 s: con menos, muchos a la vez llenan la celda (docs/mac.md) */;
   struct RadioResourceConfigDedicated_NB_r13__mac_MainConfig_r13 mac = {
     .present = RadioResourceConfigDedicated_NB_r13__mac_MainConfig_r13_PR_explicitValue_r13};
   mac.choice.explicitValue_r13.ul_SCH_Config_r13 = &subida;

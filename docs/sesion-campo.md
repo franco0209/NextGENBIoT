@@ -39,6 +39,7 @@ campo/nextgen.sh emitir         # otro barrido, módem, eNB, 120 s, apagado e in
 | **B** | `1`, con `NB_UDP=1 campo/nextgen.sh emitir` | Que un dato del módulo llega a la red: `UDP recibido en PGW-U` | Seguir con C: no depende de esto |
 | **C** | `2` | Lo mismo que A a 1,92 MS/s. Comparar los `RX OVERFLOW` | Seguir a 7,68 |
 | **D** | `4`, o `6` si C fue mejor que A. Con `NB_UDP=1` | Que la red despierta al módulo dormido y el ping vuelve | Perfil `5` |
+| **E** | `7`, solo si A sale bien. Con `NB_UDP=1` | Que el módulo acepta el [modo rápido](mac.md#del-preámbulo-al-primer-dato) | Volver al `1`. Si el Msg4 se confirma y luego se pierden bloques de subida, sospechar de `ul_en_nprach` ([por qué](mac.md#lo-que-falta-saber)) |
 
 - **Repetir A al menos tres veces** antes de cambiar nada: el 16-12 el módulo solo se registró en 6 de 23 sesiones, y una sola no dice nada. Cuando lo hizo, tardó entre 44 y 107 s ([referencia](referencia-campo.md)).
 - **Para D hace falta otra terminal** con `campo/nextgen.sh ping` abierto antes de emitir. A los 8 s sin datos el eNB duerme al módem y esa terminal le hace ping. En el informe tienen que salir `avisos emitidos` y `volvió con S-TMSI`. **Que el módem vuelva a entrar ya prueba el aviso**, aunque el ping no se conteste: no sabemos si el SIM7000G contesta pings. Con `NB_UDP=1` el módulo abre su conexión de datos, y así es más fácil que conteste.
@@ -83,6 +84,7 @@ El 25-12-2026 se pasaron en un PC sin radio los scripts de Narrowcast-NB que est
 | Núcleo del 16-12 con el MME nuevo, perfil 4 (avisos a 7,68 MS/s) | Registrado a los 2 s. Se durmió 8 veces y contestó 7 pings de 8, en 1,8 a 4 s; el octavo lo cortó el final de la sesión |
 | Núcleo del 16-12, perfil 1 | Registrado. El primer intento lo rechazó el módem simulado, porque el contador de la base de datos recién creada estaba a cero |
 | Núcleo del 16-12, perfil 2 (1,92 MS/s) | Registrado a los 3 s |
+| Nuestro núcleo, perfil 7 (modo rápido) | Registrado a los 3 s. Con la base de datos recién creada, a los 61 s: al módem simulado no le vale el contador a cero, y con el perfil 1 pasa lo mismo |
 
 El barrido se probó aparte, con la UHD 4.10 de la imagen y el [X300 simulado](radio.md): captura las dos frecuencias enteras. Las respuestas de `fpga` se probaron con un X300 de mentira.
 

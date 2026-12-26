@@ -12,6 +12,15 @@ if [[ -n $conf && -f $propios ]]; then
       { echo "[campo] no se pudo pasar a 6 PRB: la plantilla no es la esperada"; exit 1; }
     echo "[campo] 6 PRB, 1,92 MS/s"
   fi
+  if grep -qx '// campo: turnos cada 64 ms' "$propios"; then   # los plazos del módem se cuentan en turnos: por cuatro, para que duren igual (docs/mac.md)
+    for v in npdcch_StartSF_CSS_RA:16:4 rach_raResponseWindowSize_NB:2:8 rach_macContentionResolutionTimer_NB:4:16; do
+      IFS=: read -r clave antes ahora <<< "$v"
+      sed -i -E "s/^([[:space:]]*$clave[[:space:]]*=[[:space:]]*)$antes([[:space:]]*;)/\1$ahora\2/" "$conf"
+      [[ $(grep -cE "^[[:space:]]*$clave[[:space:]]*=[[:space:]]*$ahora[[:space:]]*;" "$conf") == 1 ]] ||
+        { echo "[campo] no se pudo poner $clave = $ahora: la plantilla no es la esperada"; exit 1; }
+    done
+    echo "[campo] turnos cada 64 ms"
+  fi
   printf '\n' >> "$conf"; cat "$propios" >> "$conf"
   echo "[campo] ajustes de $propios"
 else
