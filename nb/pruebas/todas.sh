@@ -2,7 +2,7 @@
 # Las pruebas que no necesitan módem simulado ni radio, varias a la vez. Es lo que pasa en cada construcción (docker/e3a).
 #   nb/pruebas/todas.sh [NOMBRE...]     sin nombres, todas. PROCESOS=6; SALIDA: carpeta donde queda todo (si no, se borra)
 # Las del eNB (sib1 run exactitud bajada planificador x300) se lanzan desde la carpeta donde está compilado. Las demás solo piden
-# g++ >= 10 y, config, libconfig: nb/pruebas/todas.sh rlc mac rrc s1ap nas config radio subida concesion
+# g++ >= 10 y, config, libconfig: nb/pruebas/todas.sh rlc mac rrc s1ap control nas config radio subida concesion
 set -uo pipefail
 NB=$(cd "$(dirname "$0")/.." && pwd)
 ENB=$NB/../enb; [[ -d $ENB ]] || ENB=$NB/../oai               # en la imagen de compilación, /opt/oai
@@ -18,6 +18,8 @@ una() {
     mac) g++ $VIGILADA -Wno-missing-field-initializers "$P/mac.cpp" -o "$x" && "$x" ;;
     rrc) g++ $VIGILADA "$P/rrc.cpp" "$NB/rrc/nb_rrc.cpp" -o "$x" && "$x" ;;
     s1ap) g++ $VIGILADA "$P/s1ap.cpp" "$NB/s1ap/nb_s1ap.cpp" -o "$x" && "$x" ;;
+    control) g++ $VIGILADA -Wno-missing-field-initializers $(printf -- "-I%s " "$NB"/{control,registro,config,mac,rrc,s1ap} "$ENB"/{common/utils,openair2/RRC/NB,openair3/S1AP}) \
+      "$P/control.cpp" "$NB"/{control/nb_control,registro/nb_registro,rrc/nb_rrc,s1ap/nb_s1ap}.cpp -pthread -o "$x" && "$x" ;;
     nas) g++ $VIGILADA -O2 -march=haswell "$P/nas.cpp" -o "$x" && "$x" ;;
     config) gcc $AVISOS -c "$ENB/common/utils/nb_ajustes.c" -o "$x.o" \
       && g++ $VIGILADA -I"$ENB/common/utils" "$P/config.cpp" "$NB/config/nb_config.cpp" "$x.o" -lconfig -o "$x" \
@@ -38,7 +40,7 @@ if [[ ${1:-} == --una ]]; then
   [[ $r == PASA ]] || { tail -n 60 "$SALIDA/$2.txt"; exit 1; }
   exit 0
 fi
-(( $# )) || set -- rlc mac rrc nas planificador bajada exactitud radio subida s1ap concesion config run x300 sib1   # las largas, antes
+(( $# )) || set -- rlc mac rrc nas planificador bajada exactitud radio subida s1ap control concesion config run x300 sib1   # las largas, antes
 export SALIDA=${SALIDA:-}
 if [[ -z $SALIDA ]]; then SALIDA=$(mktemp -d); trap 'rm -rf "$SALIDA"' EXIT; else mkdir -p "$SALIDA"; fi
 printf '%s\n' "$@" | xargs -P "${PROCESOS:-6}" -I{} bash "$0" --una {} || { echo "PRUEBAS CON FALLOS"; exit 1; }

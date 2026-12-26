@@ -5,7 +5,7 @@
 #
 # Uso, desde un directorio de compilación (el de referencia es cmake_targets/lte_build_oai/build):
 #   cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo <enb> && make lte-softmodem oai_usrpdevif
-# Requiere asn1c de Eurecom (224dc1f), castxml, python3 (o python), libconfig, libsctp y UHD.
+# Requiere asn1c de Eurecom (224dc1f), python3 (o python), libconfig, libsctp y UHD.
 cmake_minimum_required(VERSION 3.5)
 project(nextgenbiot_enb C CXX)
 
@@ -36,15 +36,12 @@ set(NB_DEFINICIONES
   "CMAKE_BUILD_TYPE=\"RelWithDebInfo\""
   "DRIVER2013"
   "ENABLE_FXP"
-  "ENABLE_ITTI"
   "ENABLE_USE_CPU_EXECUTION_TIME"
   "ENABLE_USE_MME"
-  "ENABLE_VCD"
   "ENB_MODE"
   "EXMIMO_IOT"
   "FIRMWARE_VERSION=\"No svn information\""
   "JUMBO_FRAME"
-  "LOG_NO_THREAD"
   "MAC_CONTEXT"
   "MAX_NUM_CCs=1"
   "NB_ANTENNAS_RX=2"
@@ -102,22 +99,13 @@ set(NB_CABECERAS
   ${OAI}/targets/ARCH/COMMON
   ${GEN}
   ${OAI}/openair2/COMMON
-  ${OAI}/openair2/UTIL
-  ${OAI}/openair2/UTIL/LOG
-  ${OAI}/openair3/UTILS
   ${OAI}/openair1
   ${OAI}/openair2
   ${OAI}/openair2/RRC/LITE/MESSAGES
   ${OAI}/openair2/RRC/LITE
   ${OAI}/common/utils
-  ${OAI}/common/utils/itti
-  ${OAI}/targets/COMMON
   ${OAI}/openair2/ENB_APP
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/inc
-  ${OAI}/openair2/UTIL/LFDS/liblfds7.0.0/liblfds700/inc
   /opt/oai
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src
-  ${OAI}/openair2/UTIL/LFDS/liblfds7.0.0/liblfds700/src
   ${OAI}/common/utils/T
   ${OAI}/../nb/phy/ul
   ${OAI}/../nb/phy/dl
@@ -126,6 +114,8 @@ set(NB_CABECERAS
   ${OAI}/../nb/s1ap
   ${OAI}/../nb/config
   ${OAI}/../nb/radio
+  ${OAI}/../nb/control
+  ${OAI}/../nb/registro
 )
 
 # ---------------------------------------------------------------- ASN.1 generado (mismos scripts que OAI)
@@ -148,27 +138,6 @@ nb_ejecutar(${GEN_ASN1} ${S1AP_DIR} ${S1AP_ASN}/S1AP-CommonDataTypes.asn ${S1AP_
 nb_ejecutar(${FIX_ASN1} ${S1AP_DIR} S1AP R10)
 file(GLOB RRC_GENERADO ${RRC_DIR}/*.c)
 file(GLOB S1AP_GENERADO ${S1AP_DIR}/*.c)
-
-# messages_xml.h: descripción de los mensajes ITTI para su volcado de depuración (castxml, como en OAI).
-set(ITTI_OPCIONES "-std=gnu89")
-foreach(d ${NB_DEFINICIONES})
-  list(APPEND ITTI_OPCIONES "-D${d}")
-endforeach()
-foreach(d ${NB_CABECERAS})
-  list(APPEND ITTI_OPCIONES "-I${d}")
-endforeach()
-find_program(GCCXML gccxml)
-if(GCCXML)
-  set(XML_ORDEN ${GCCXML} ${ITTI_OPCIONES} -fxml=${GEN}/messages.xml ${OAI}/common/utils/itti/intertask_interface_types.h)
-else()
-  set(XML_ORDEN castxml --castxml-gccxml ${ITTI_OPCIONES} ${OAI}/common/utils/itti/intertask_interface_types.h
-      -o ${GEN}/messages.xml)
-endif()
-add_custom_command(OUTPUT ${GEN}/messages.xml COMMAND ${XML_ORDEN}
-  DEPENDS ${S1AP_DIR}/S1AP-PDU.h ${RRC_DIR}/asn1_constants.h)
-add_custom_command(OUTPUT ${GEN}/messages_xml.h
-  COMMAND sed -e 's/ *//' -e 's/\"/\\\\\"/g' -e 's/^/\"/' -e 's/$$/\\\\n\"/' ${GEN}/messages.xml > ${GEN}/messages_xml.h
-  DEPENDS ${GEN}/messages.xml)
 
 # ---------------------------------------------------------------- núcleo propio en C++20 (nb/, junto a enb/)
 # Necesita gcc >= 10. La bajada ya no tiene versión heredada: la cadena de 16.04 (docker/e2, docker/referencia) solo
@@ -203,7 +172,13 @@ add_library(nb_radio STATIC ${OAI}/../nb/radio/nb_radio.cpp)
 target_include_directories(nb_radio PRIVATE ${OAI}/../nb/phy/ul ${OAI}/../nb/phy/dl ${OAI}/../nb/mac)
 set_target_properties(nb_radio PROPERTIES COMPILE_FLAGS
   "-std=c++20 -O2 -mavx2 -funroll-loops -ffp-contract=off -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
-set(NB_NUCLEO_LIBS nb_radio nb_phy nb_dl nb_rrc nb_mac nb_s1ap nb_config stdc++)
+# El registro, y el hilo que une RRC, S1AP y socket
+add_library(nb_registro STATIC ${OAI}/../nb/registro/nb_registro.cpp)
+add_library(nb_control STATIC ${OAI}/../nb/control/nb_control.cpp)
+target_include_directories(nb_control PRIVATE ${OAI}/../nb/config ${OAI}/../nb/mac ${OAI}/../nb/registro ${OAI}/../nb/rrc ${OAI}/../nb/s1ap
+  ${OAI}/common/utils ${OAI}/openair2/RRC/NB ${OAI}/openair3/S1AP)
+set_target_properties(nb_registro nb_control PROPERTIES COMPILE_FLAGS "-std=c++20 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror")
+set(NB_NUCLEO_LIBS nb_radio nb_phy nb_dl nb_control nb_rrc nb_mac nb_s1ap nb_config nb_registro stdc++)
 
 # ---------------------------------------------------------------- bibliotecas
 function(nb_biblioteca nombre)
@@ -223,14 +198,11 @@ nb_biblioteca(S1AP_LIB
 )
 nb_biblioteca(S1AP_ENB
   ${OAI}/openair3/S1AP/enlace_sctp.c
-  ${OAI}/openair3/S1AP/s1ap_nb.c
 )
-set_source_files_properties(${OAI}/openair3/S1AP/codec_s1ap.c ${OAI}/openair3/S1AP/enlace_sctp.c ${OAI}/openair3/S1AP/s1ap_nb.c
+set_source_files_properties(${OAI}/openair3/S1AP/codec_s1ap.c ${OAI}/openair3/S1AP/enlace_sctp.c
   PROPERTIES COMPILE_FLAGS "-Wall -Wextra")
 nb_biblioteca(UTIL
   ${OAI}/common/utils/nb_ajustes.c
-  ${OAI}/openair2/UTIL/LOG/log.c
-  ${OAI}/openair2/UTIL/LOG/vcd_signal_dumper.c
 )
 # De la capa física de OAI quedan la transformada (lte_dfts.c) y el receptor NPUSCH heredado, hasta la prueba de campo
 nb_biblioteca(PHY
@@ -249,45 +221,18 @@ nb_biblioteca(PHY
   ${OAI}/openair1/PHY/TOOLS/lte_dfts.c
   ${OAI}/openair1/PHY/TOOLS/time_meas.c
 )
-nb_biblioteca(LFDS
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_queue/lfds611_queue_queue.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_queue/lfds611_queue_delete.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_queue/lfds611_queue_new.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_ringbuffer/lfds611_ringbuffer_new.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_ringbuffer/lfds611_ringbuffer_delete.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_ringbuffer/lfds611_ringbuffer_get_and_put.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_freelist/lfds611_freelist_new.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_freelist/lfds611_freelist_get_and_set.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_freelist/lfds611_freelist_pop_push.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_freelist/lfds611_freelist_delete.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_liblfds/lfds611_liblfds_aligned_free.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_liblfds/lfds611_liblfds_aligned_malloc.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_abstraction/lfds611_abstraction_free.c
-  ${OAI}/openair2/UTIL/LFDS/liblfds6.1.1/liblfds611/src/lfds611_abstraction/lfds611_abstraction_malloc.c
-)
 nb_biblioteca(L2
-  ${OAI}/openair2/RRC/NB/rrc_nb.c
   ${OAI}/openair2/RRC/NB/si_nb.c
   ${OAI}/openair2/MAC_NB/config_nb.c
   ${OAI}/openair2/MAC_NB/mac_nb.c
-  ${OAI}/openair2/ENB_APP/enb_app.c
   ${OAI}/openair2/ENB_APP/nb_config_oai.c
-)
-nb_biblioteca(ITTI
-  ${OAI}/common/utils/itti/intertask_interface.c
-  ${OAI}/common/utils/itti/intertask_interface_dump.c
-  ${OAI}/common/utils/itti/backtrace.c
-  ${OAI}/common/utils/itti/signals.c
-  ${OAI}/common/utils/itti/timer.c
 )
 set_source_files_properties(${RRC_GENERADO} ${OAI}/openair2/RRC/LITE/MESSAGES/asn1_msg_NB_IoT.c PROPERTIES COMPILE_FLAGS -w)  # como OAI
 
 # ---------------------------------------------------------------- lte-softmodem
-add_executable(lte-softmodem ${GEN}/messages_xml.h
+add_executable(lte-softmodem
   ${OAI}/targets/RT/USER/radio_nb.c
   ${OAI}/targets/RT/USER/lte-softmodem.c
-  ${OAI}/targets/COMMON/create_tasks.c
-  ${OAI}/common/utils/system.c
 )
 target_compile_definitions(lte-softmodem PRIVATE ${NB_DEFINICIONES})
 target_include_directories(lte-softmodem PRIVATE ${NB_CABECERAS})
@@ -296,7 +241,7 @@ set_target_properties(lte-softmodem PROPERTIES LINK_FLAGS "-Wl,-rpath -Wl,${CMAK
 # BUILD_RPATH existe desde CMake 3.8; en la cadena de 16.04 (3.5) se ignora y queda la ruta de compilación.
 set_target_properties(lte-softmodem PROPERTIES BUILD_RPATH "$ORIGIN")
 target_link_libraries(lte-softmodem
-  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB UTIL PHY LFDS L2 ITTI ${NB_NUCLEO_LIBS} -Wl,--end-group
+  -Wl,--start-group RRC_LIB S1AP_LIB S1AP_ENB UTIL PHY L2 ${NB_NUCLEO_LIBS} -Wl,--end-group
   -lpthread -lm -lconfig -lrt -lsctp -ldl)
 
 # ---------------------------------------------------------------- controlador del USRP (dlopen liboai_device.so)
@@ -307,15 +252,12 @@ target_compile_definitions(oai_usrpdevif PRIVATE
   "CMAKE_BUILD_TYPE=\"RelWithDebInfo\""
   "DRIVER2013"
   "ENABLE_FXP"
-  "ENABLE_ITTI"
   "ENABLE_USE_CPU_EXECUTION_TIME"
   "ENABLE_USE_MME"
-  "ENABLE_VCD"
   "ENB_MODE"
   "EXMIMO_IOT"
   "FIRMWARE_VERSION=\"No svn information\""
   "JUMBO_FRAME"
-  "LOG_NO_THREAD"
   "MAC_CONTEXT"
   "MAX_NUM_CCs=1"
   "NB_ANTENNAS_RX=2"

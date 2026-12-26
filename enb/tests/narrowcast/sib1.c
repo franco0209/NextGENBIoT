@@ -1,14 +1,13 @@
 // Narrowcast-NB: decode the actual BCCH bytes without starting the eNB.
 #include <assert.h>
 #include <stdarg.h>
-#include "UTIL/LOG/log.h"
+#include "nb_registro.h"
 #include "RRC/LITE/MESSAGES/asn1_msg_NB_IoT.h"
 #include "SystemInformation-NB.h"
 #include <per_decoder.h>
 
-// The standalone test has no ITTI logging thread.
-void logRecord_mt(const char *file, const char *func, int line, int comp,
-                  int level, const char *format, ...)
+// La prueba no lleva el registro del eNB
+void nb_registrar(nb_log_capa_t capa, int nivel, const char *archivo, int linea, const char *funcion, const char *format, ...)
 {
   va_list args;
   va_start(args, format);

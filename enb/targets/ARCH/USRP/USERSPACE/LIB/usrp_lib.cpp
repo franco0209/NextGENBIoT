@@ -42,7 +42,7 @@
 #include <fstream>
 #include <cmath>
 #include <time.h>
-#include "UTIL/LOG/log_extern.h"
+#include "nb_registro.h"
 #include "common_lib.h"
 #include "assertions.h"
 

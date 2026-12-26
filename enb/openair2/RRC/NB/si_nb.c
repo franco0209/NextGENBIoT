@@ -22,9 +22,10 @@
  */
 #include <string.h>
 #include "si_nb.h"
+#include "nb_config_oai.h"
 #include "openair2/MAC_NB/mac_nb.h"
 #include "MESSAGES/asn1_msg_NB_IoT.h"
-#include "UTIL/LOG/log.h"
+#include "nb_registro.h"
 #include "assertions.h"
 
 static nb_si_t si;
@@ -50,10 +51,10 @@ const uint8_t *nb_si_sib1(uint32_t hipertrama, uint8_t *n)
   return si.pdu_sib1;
 }
 
-void nb_si_iniciar(const RrcConfigurationReq *configuracion)
+void nb_si_iniciar(void)
 {
   uint8_t n;
-  si.conf = *configuracion;
+  nb_config_para_rrc(&si.conf);
   nb_si_mib(0, 0, &n);
   si.hipertrama_sib1 = 0xFF;                         /* que lo codifique */
   nb_si_sib1(0, &n);

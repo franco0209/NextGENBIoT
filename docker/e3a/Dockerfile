@@ -12,7 +12,7 @@ ARG JOBS=4
 ARG ASN1C_COMMIT=224dc1f991b7e7ad705ce92e171b942f87b7b7e7
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-       build-essential cmake git ca-certificates python3 autoconf automake libtool bison flex castxml \
+       build-essential cmake git ca-certificates python3 autoconf automake libtool bison flex \
        libconfig-dev libsctp-dev \
     && rm -rf /var/lib/apt/lists/*
 RUN git clone https://gitlab.eurecom.fr/oai/asn1c.git /tmp/asn1c \

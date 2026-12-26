@@ -3,6 +3,9 @@
 #define ENLACE_SCTP_H
 #include <stddef.h>
 #include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef struct { int fd; } enlace_sctp_t;   /* fd = -1: cerrado */
 
@@ -16,4 +19,7 @@ sctp_suceso_t sctp_leer(enlace_sctp_t *e, uint8_t *b, size_t cabe, size_t *n, ui
 int sctp_enviar(enlace_sctp_t *e, uint16_t flujo, const uint8_t *b, size_t n);
 const char *sctp_por_que(void);
 
+#ifdef __cplusplus
+}
+#endif
 #endif

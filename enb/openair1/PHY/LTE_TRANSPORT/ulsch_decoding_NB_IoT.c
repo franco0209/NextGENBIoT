@@ -62,7 +62,6 @@
 #include "UTIL/OCG/OCG_extern.h"
 #endif
 */
-#include "UTIL/LOG/vcd_signal_dumper.h"
 //#define DEBUG_ULSCH_DECODING
 
 

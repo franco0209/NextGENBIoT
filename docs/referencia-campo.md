@@ -15,8 +15,8 @@ Fuentes: `docs/fix21.md`, `docs/bitacoras/2026-12-16.md` y `docs/bitacoras/sesio
 | Resultado | Sesiones | Dónde falla |
 |---|---:|---|
 | Registro completo (CEREG 1 y Attach complete) | **6** | — (primer CEREG a los 44–107 s) |
-| `RX OVERFLOW`: el eNB se cae | **9** | Enlace X300 / tiempo real (de 12 a 115 s en el aire) |
-| `MSG3 SIN CONFIRMAR` | **5** | Decodificación de subida (NPUSCH del Msg3) |
+| `RX OVERFLOW`: el eNB se cae | **8** | Enlace X300 / tiempo real (de 12 a 115 s en el aire) |
+| `MSG3 SIN CONFIRMAR` | **4** | Decodificación de subida (NPUSCH del Msg3) |
 | `MSG4 SIN CIERRE RRC` / `NAS SIN CIERRE` | 3 | RRC y NAS (fixes anteriores a la versión final) |
 | Barrido bloqueado (no se emitió) | 2 | Procedimiento de seguridad RF |
 
@@ -80,7 +80,7 @@ Documentadas en `docs/fork-oai/` de Narrowcast-NB. Todas forman parte de `8bb4c9
 
 | Problema | Base |
 |---|---|
-| Caídas por RX OVERFLOW con el X300 por 1 GbE (tarjeta Realtek RTL8168h, anillos de 256) | [Medido] 9 de 23 sesiones. Causa sin demostrar |
+| Caídas por RX OVERFLOW con el X300 por 1 GbE (tarjeta Realtek RTL8168h, anillos de 256) | [Medido] 8 de 23 sesiones. Causa sin demostrar |
 | Decodificación débil del NPUSCH (385 fallidos / 84 correctos en la sesión 121242) | [Medido] |
 | RNTI temporal fijo `0x0101`: un solo UE por arranque | [Leído] |
 | Sin estimación de avance temporal en NPRACH | [Leído] |

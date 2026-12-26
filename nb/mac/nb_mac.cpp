@@ -14,8 +14,8 @@ struct Mensaje {                                        // del RRC para un móde
   int n;
   std::array<std::uint8_t, nb::rlc::SDU_MAX> sdu;
 };
-nb::mac::Cola<Mensaje, 128> mensajes;                    // de la tarea RRC al hilo de radio, y en su orden
-nb::mac::Cola<nb_mac_aviso_t, 64> avisos;                // de la tarea S1AP
+nb::mac::Cola<Mensaje, 128> mensajes;                    // del control al hilo de radio, y en su orden
+nb::mac::Cola<nb_mac_aviso_t, 64> avisos;                // también del control
 
 std::unique_ptr<nb::mac::Mac> mac;                      // una celda
 std::int64_t ahora = -1;

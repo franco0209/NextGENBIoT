@@ -85,7 +85,7 @@ En el registro del eNB, `AVISO a 4 5: DCI 25621-25621…` va a los módems con `
 |---|---|
 | `nb/mac/mac.hpp` | Cuándo sale cada aviso y a quién se duerme |
 | `enb/openair2/RRC/NB/codec_nb.c` | El Paging-NB |
-| `enb/openair3/S1AP/s1ap_nb.c` | Recibe la llamada y pide dormir a un módem (`user-inactivity`) |
+| `nb/control/nb_control.cpp` | Recibe la llamada y pide dormir a un módem (`user-inactivity`) |
 
 ## Cómo se comprobó
 

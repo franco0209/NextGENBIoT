@@ -1,6 +1,6 @@
 /* Símbolos de lte-softmodem que usan los módulos que abre con dlopen. Lo demás ni se exporta ni se conserva si nadie
-   lo alcanza (--gc-sections). logRecord_mt: controlador del USRP. El resto: banco de subida (nb/sim/banco_subida.cpp). */
+   lo alcanza (--gc-sections). nb_registrar: controlador del USRP. El resto: banco de subida (nb/sim/banco_subida.cpp). */
 {
-  logRecord_mt;
+  nb_registrar;
   heredado_listo; heredado_empezar; heredado_subtrama; heredado_resultado;
 };

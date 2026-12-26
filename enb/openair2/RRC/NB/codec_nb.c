@@ -2,6 +2,14 @@
 #include <string.h>
 #include "codec_nb.h"
 #include "ccch_nb.h"
+#include "nb_ajustes.h"
+#include "DL-CCCH-Message-NB.h"
+#include "SRB-ToAddMod-NB-r13.h"
+#include "SRB-ToAddModList-NB-r13.h"
+#include "PhysicalConfigDedicated-NB-r13.h"
+#include "NPDCCH-ConfigDedicated-NB-r13.h"
+#include "NPUSCH-ConfigDedicated-NB-r13.h"
+#include "UplinkPowerControlDedicated-NB-r13.h"
 #include "UL-DCCH-Message-NB.h"
 #include "DL-DCCH-Message-NB.h"
 #include "PCCH-Message-NB.h"
@@ -118,6 +126,54 @@ static size_t codificar(asn_TYPE_descriptor_t *tipo, void *m, uint8_t *sdu, size
   memset(sdu, 0, max);
   const asn_enc_rval_t r = uper_encode_to_buffer(tipo, m, sdu, max);
   return r.encoded > 0 ? (size_t)(r.encoded + 7) / 8 : 0;
+}
+
+/* La búsqueda de la DCI y el RLC de aquí son los que usa el MAC (nb/mac, config_nb.c) */
+size_t nb_codec_msg4(uint8_t *sdu, size_t max)
+{
+  struct SRB_ToAddMod_NB_r13__rlc_Config_r13 rlc = {.present = SRB_ToAddMod_NB_r13__rlc_Config_r13_PR_explicitValue};
+  rlc.choice.explicitValue.present = RLC_Config_NB_r13_PR_am;
+  rlc.choice.explicitValue.choice.am.ul_AM_RLC_r13.t_PollRetransmit_r13 = T_PollRetransmit_NB_r13_ms250;
+  rlc.choice.explicitValue.choice.am.ul_AM_RLC_r13.maxRetxThreshold_r13 = UL_AM_RLC_NB_r13__maxRetxThreshold_r13_t8;
+  struct SRB_ToAddMod_NB_r13__logicalChannelConfig_r13 canal = {.present = SRB_ToAddMod_NB_r13__logicalChannelConfig_r13_PR_defaultValue};
+  SRB_ToAddMod_NB_r13_t srb1 = {.rlc_Config_r13 = &rlc, .logicalChannelConfig_r13 = &canal}, *uno[] = {&srb1};
+  SRB_ToAddModList_NB_r13_t srbs = {.list = {.array = uno, .count = 1}};
+
+  NPDCCH_ConfigDedicated_NB_r13_t npdcch = {
+    .npdcch_NumRepetitions_r13 = NPDCCH_ConfigDedicated_NB_r13__npdcch_NumRepetitions_r13_r4,
+    .npdcch_StartSF_USS_r13 = nb_ajustes()->uss_g8 ? NPDCCH_ConfigDedicated_NB_r13__npdcch_StartSF_USS_r13_v8
+                                                   : NPDCCH_ConfigDedicated_NB_r13__npdcch_StartSF_USS_r13_v2,
+    .npdcch_Offset_USS_r13 = NPDCCH_ConfigDedicated_NB_r13__npdcch_Offset_USS_r13_oneFourth};
+  long repeticiones = ACK_NACK_NumRepetitions_NB_r13_r1, sin_saltos = NPUSCH_ConfigDedicated_NB_r13__groupHoppingDisabled_r13_true;
+  BOOLEAN_t todos_los_simbolos = 1;
+  NPUSCH_ConfigDedicated_NB_r13_t npusch = {.ack_NACK_NumRepetitions_r13 = &repeticiones, .npusch_AllSymbols_r13 = &todos_los_simbolos,
+                                           .groupHoppingDisabled_r13 = &sin_saltos};
+  UplinkPowerControlDedicated_NB_r13_t potencia = {.p0_UE_NPUSCH_r13 = 0};
+  PhysicalConfigDedicated_NB_r13_t fisica = {.npdcch_ConfigDedicated_r13 = &npdcch, .npusch_ConfigDedicated_r13 = &npusch,
+                                             .uplinkPowerControlDedicated_r13 = &potencia};
+
+  long bsr = 2 /* pp8 */;
+  struct MAC_MainConfig_NB_r13__ul_SCH_Config_r13 subida = {.periodicBSR_Timer_r13 = &bsr, .retxBSR_Timer_r13 = 6 /* infinity */};
+  struct MAC_MainConfig_NB_r13__logicalChannelSR_Config_r13 sr = {.present = MAC_MainConfig_NB_r13__logicalChannelSR_Config_r13_PR_setup};
+  sr.choice.setup.logicalChannelSR_ProhibitTimer_r13 = 3 /* pp8 */;
+  struct RadioResourceConfigDedicated_NB_r13__mac_MainConfig_r13 mac = {
+    .present = RadioResourceConfigDedicated_NB_r13__mac_MainConfig_r13_PR_explicitValue_r13};
+  mac.choice.explicitValue_r13.ul_SCH_Config_r13 = &subida;
+  mac.choice.explicitValue_r13.logicalChannelSR_Config_r13 = &sr;
+  mac.choice.explicitValue_r13.timeAlignmentTimerDedicated_r13 = TimeAlignmentTimer_infinity;
+
+  DL_CCCH_Message_NB_t m;
+  memset(&m, 0, sizeof(m));
+  m.message.present = DL_CCCH_MessageType_NB_PR_c1;
+  m.message.choice.c1.present = DL_CCCH_MessageType_NB__c1_PR_rrcConnectionSetup_r13;
+  RRCConnectionSetup_NB_t *s = &m.message.choice.c1.choice.rrcConnectionSetup_r13;
+  s->criticalExtensions.present = RRCConnectionSetup_NB__criticalExtensions_PR_c1;
+  s->criticalExtensions.choice.c1.present = RRCConnectionSetup_NB__criticalExtensions__c1_PR_rrcConnectionSetup_r13;
+  RadioResourceConfigDedicated_NB_r13_t *r = &s->criticalExtensions.choice.c1.choice.rrcConnectionSetup_r13.radioResourceConfigDedicated_r13;
+  r->srb_ToAddModList_r13 = &srbs;
+  r->mac_MainConfig_r13 = &mac;
+  r->physicalConfigDedicated_r13 = &fisica;
+  return codificar(&asn_DEF_DL_CCCH_Message_NB, &m, sdu, max);
 }
 
 size_t nb_codec_dl_nas(uint8_t *sdu, size_t max, uint8_t tx, nb_rrc_nas_t nas)

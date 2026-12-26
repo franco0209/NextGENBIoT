@@ -6,7 +6,7 @@ Sustituye entero al RRC de OAI (22-12-2026). Solo hace lo que usa un eNB NB-IoT 
 |---|---|
 | `nb/rrc/` | Núcleo en C++20: la tabla de conexiones y qué se hace con cada evento. Sin memoria dinámica, colas, ASN.1 ni cabeceras de OAI |
 | `enb/openair2/RRC/NB/codec_nb.c` | Entre los mensajes ASN.1 (asn1c) y las estructuras del núcleo. Lo que viene del módem se comprueba aquí |
-| `enb/openair2/RRC/NB/rrc_nb.c` | La tarea RRC: pasa los mensajes de las colas al núcleo y hace lo que este pide al MAC y a S1AP |
+| `nb/control/` | El hilo que le da los mensajes de la radio y del MME, y hace lo que pide ([control](control.md)) |
 | `enb/openair2/RRC/NB/si_nb.c` | MIB, SIB1 y SIB2/3; los codifica el código del fork |
 | `nb/pruebas/rrc.cpp` | Pruebas del núcleo, con un caso por cada error del RRC heredado (O28, O30, O37, O39, O40, O42 y O43) |
 
@@ -22,7 +22,7 @@ Libre --Msg3--> EsperaMsg5 --Msg5--> Conectada --orden del MME--> Libre
 - Un módem sin datos (`inactividad`): se pide al MME que lo duerma. La conexión sigue abierta hasta que llega su orden; si el MME no contestó a su primer mensaje, la suelta S1AP ([avisos](paging.md)).
 - Con la tabla llena (32) sale quien más lleva sin mandar el Msg5.
 - El Msg4 es el mismo para todos los módems: se codifica al arrancar y el MAC lo recibe en su propio hilo.
-- El NAS de subida se copia para S1AP, que lo libera al codificarlo. Antes se perdía el mensaje entero en cada subida.
+- El NAS de subida pasa a S1AP sin copias. Con el RRC de OAI se perdía la memoria de cada mensaje de subida.
 
 ## Comprobado (22-12-2026)
 

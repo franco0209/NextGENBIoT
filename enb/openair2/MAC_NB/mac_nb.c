@@ -1,11 +1,11 @@
 /* nextGeNBIot: une el MAC propio (nb/mac, con el RLC de cada módem) con la radio (nb/radio), que le da el turno en cada
- * subtrama, y con la tarea RRC. Solo lo usa el hilo de radio. */
+ * subtrama, y con el control (nb/control). Solo lo usa el hilo de radio. */
 #include "nb_mac.h"
 #include "nb_ajustes.h"
 #include "mac_nb.h"
 #include "RRC/NB/codec_nb.h"
-#include "RRC/NB/rrc_nb.h"
-#include "UTIL/LOG/log.h"
+#include "nb_control.h"
+#include "nb_registro.h"
 
 #define VUELTA (1024 * 1024 * 10)   /* subtramas en las 1024 hipertramas */
 
@@ -14,7 +14,7 @@ static void registro(const char *linea) { LOG_I(MAC, "%s\n", linea); }
 
 void mac_nb_iniciar(const nb_mac_config_t *c)
 {
-  static const nb_mac_entorno_t entorno = {rrc_nb_msg3, rrc_nb_sube, rrc_nb_perdido, rrc_nb_inactivo, aviso, registro};
+  static const nb_mac_entorno_t entorno = {nb_control_msg3, nb_control_sube, nb_control_perdido, nb_control_inactivo, aviso, registro};
   nb_mac_iniciar(c, &entorno);
 }
 

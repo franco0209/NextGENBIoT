@@ -30,7 +30,7 @@ def destino(o,n):
     if n.startswith('.'): return (o,n)
     return define.get((o,n)) or define.get(n)
 G={k:[d for d in (destino(k[0],n) for n in v) if d and d!=k] for k,v in ref.items()}
-raiz=define['main']; extra=[define[x] for x in ('logRecord_mt','rx_ulsch_Gen_NB_IoT') if x in define]
+raiz=define['main']; extra=[define[x] for x in ('nb_registrar','rx_ulsch_Gen_NB_IoT') if x in define]
 G[('R','R')]=[raiz]+extra; R=('R','R')
 # orden y dominadores (Cooper-Harvey-Kennedy)
 orden=[]; visto={R}; pila=[(R,iter(G[R]))]

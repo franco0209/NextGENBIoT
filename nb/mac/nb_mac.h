@@ -87,11 +87,11 @@ void nb_mac_ack(uint16_t rnti, int ack);
 void nb_mac_bloque(uint16_t rnti, const uint8_t *mac, int n);
 const nb_mac_orden_t *nb_mac_cerrar(void);
 
-/* Desde un solo hilo (RRC), y se cumplen en su orden: un mensaje para el módem, y soltarlo cuando lo tenga todo. Lleva el
+/* Desde un solo hilo (el de control), y se cumplen en su orden: un mensaje para el módem, y soltarlo cuando lo tenga todo. Lleva el
  * número de conexión que dio msg3: lo de una que ya no existe se ignora. -1 si la cola está llena */
 int nb_mac_enviar(uint16_t rnti, uint32_t conexion, const uint8_t *sdu, int n);
 int nb_mac_liberar(uint16_t rnti, uint32_t conexion);
-/* Desde un solo hilo (S1AP): avisar a un módem dormido en su próxima ocasión. -1 si hay demasiados a la espera */
+/* Desde el mismo: avisar a un módem dormido en su próxima ocasión. -1 si hay demasiados a la espera */
 int nb_mac_avisar(const nb_mac_aviso_t *a);
 
 /* Ganchos de prueba sin radio: ¿empieza aquí el espacio común?, ¿se espera un Msg3? */

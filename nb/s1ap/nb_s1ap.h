@@ -4,7 +4,7 @@
  *   Parado -> Conectando -> EsperaSetup -> Servicio
  *                ^---------- al caerse, 2 s ---------'
  *
- * Un solo MME y todo desde la tarea S1AP. El tiempo entra como argumento, en ms y sin saltos atrás. */
+ * Un solo MME y todo desde el hilo de control (nb/control). El tiempo entra como argumento, en ms y sin saltos atrás. */
 #ifndef NB_S1AP_H
 #define NB_S1AP_H
 #include <stdint.h>

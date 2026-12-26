@@ -105,7 +105,8 @@ def main():
         with open(fuente, "w", encoding="utf-8") as f:
             f.write(PRUEBA)
         subprocess.run(["gcc", "-std=gnu99", "-O1", "-g", "-w", "-fsanitize=address", "-DASN1_MINIMUM_VERSION=924",
-                        "-I/opt/oai/openair2/RRC/NB", "-I/opt/nb/rrc", "-I/opt/nb/mac", "-I%s/CMakeFiles/Rel14" % OBRA, fuente,
+                        "-I/opt/oai/openair2/RRC/NB", "-I/opt/nb/rrc", "-I/opt/nb/mac", "-I/opt/oai/common/utils", "-I%s/CMakeFiles/Rel14" % OBRA, fuente,
+                        "/opt/oai/common/utils/nb_ajustes.c",
                         "%s/libRRC_LIB.a" % OBRA, "-lm", "-o", binario], check=True)
         entorno = dict(os.environ, ASAN_OPTIONS="detect_leaks=1:allocator_may_return_null=1")
         hijos = [subprocess.Popen([binario, total, str(s)], env=entorno) for s in range(1, procesos + 1)]

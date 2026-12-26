@@ -545,4 +545,12 @@ Al recibir por ese puerto un tipo de mensaje que no conocía, el programa se det
 
 **Cómo apareció [Medido].** Una caída entre los cientos de arranques del 25-12-2026, con el equipo cargado. El volcado señala `nb_mac_abrir`. La carrera ya estaba en las versiones anteriores, `476b135` incluida: retrasando 1 s la configuración del RRC se caen siempre. Reservar al arrancar la memoria de las conexiones ([RLC](rlc.md)) alargó un poco ese paso.
 
-**Qué se cambió.** `rrc_nb_configurar` configura RRC, información de sistema y MAC desde `main`, antes de crear ningún hilo, y ya no hay mensaje de por medio. Con el mismo retraso, el eNB arranca y el recorrido se completa.
+**Qué se cambió.** RRC, información de sistema y MAC se configuran desde `main`, antes de crear el hilo de radio, y ya no hay mensaje de por medio. Con el mismo retraso, el eNB arranca y el recorrido se completa.
+
+## O53 — `docker stop` no paraba el eNB
+
+**Estado: corregido (25-12-2026)** con el [control propio](control.md).
+
+El programa ignoraba SIGTERM, que es lo que manda `docker stop`. A los 10 s Docker lo mataba, sin que el eNB llegara a decirle al equipo de radio que dejara de emitir [Medido: seguía en marcha a los 11 s]. Con Ctrl-C sí se cerraba bien. Ahora las dos señales hacen lo mismo y termina en medio segundo, también si aún no hay MME.
+
+Solo afecta a quien arranca `lte-softmodem` como proceso principal del contenedor. Si lo lanza un guion, depende de que el guion pase la señal.

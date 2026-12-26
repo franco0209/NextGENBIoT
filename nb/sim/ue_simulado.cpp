@@ -127,7 +127,7 @@ int escribir(openair0_device *d, openair0_timestamp ts, void **buff, int n, int,
 
 int leer(openair0_device *d, openair0_timestamp *pts, void **buff, int n, int cc) {
   auto *r = static_cast<radio *>(d->priv);
-  if (r->ritmo_ns) {   // al ritmo del reloj de muestreo, para que las tareas asíncronas (RRC, S1AP) respondan a tiempo
+  if (r->ritmo_ns) {   // al ritmo del reloj de muestreo, para que el hilo de control (RRC, S1AP) responda a tiempo
     if (!r->arrancada) {
       clock_gettime(CLOCK_MONOTONIC, &r->proxima);
       r->arrancada = true;

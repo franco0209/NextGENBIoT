@@ -36,7 +36,7 @@ RADIO=x300 SIN_RITMO=1 HERRAMIENTAS=nextgenbiot/compilacion:22.04 \
 
 ## Seguir tras un RX OVERFLOW (E6c)
 
-En campo, **9 de las 23 sesiones acabaron porque el eNB se apagó** al recibir un RX OVERFLOW. El X300 no se para: UHD avisa y reanuda la recepción solo. Era el controlador el que trataba el aviso como un error sin remedio.
+En campo, **8 de las 23 sesiones acabaron porque el eNB se apagó** al recibir un RX OVERFLOW. El X300 no se para: UHD avisa y reanuda la recepción solo. Era el controlador el que trataba el aviso como un error sin remedio.
 
 Ahora `x300_rx.hpp` lleva su propia cuenta del tiempo. Si faltan muestras, entrega ceros en su lugar, al ritmo al que habrían llegado, y sigue en cuanto vuelven. Para el eNB es una subida sin señal durante el hueco; la bajada no se corta y los módems no pierden la celda. Con UHD 4.10 el hueco es de **unos 50 ms**, lo que tarda la biblioteca en reanudar (`OVERRUN_RESTART_DELAY`) [Leído]. Vale también para paquetes perdidos en la red.
 

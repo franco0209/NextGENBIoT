@@ -43,7 +43,7 @@
 
 //#include <complex.h>
 #include "assertions.h"
-#   include "log.h"
+#   include "nb_registro.h"
 #   define msg(aRGS...) LOG_D(PHY, ##aRGS)
 //use msg in the real-time thread context
 #define msg_nrt printf

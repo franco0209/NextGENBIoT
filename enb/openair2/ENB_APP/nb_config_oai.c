@@ -1,5 +1,4 @@
-/* nextGeNBIot (2026): la configuración del eNB (nb/config) puesta en los mensajes de OAI. */
-#include <arpa/inet.h>
+/* nextGeNBIot (2026): la configuración del eNB (nb/config) puesta como la espera el codificador de los SIB, que es de OAI. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -113,31 +112,4 @@ void nb_config_para_rrc(RrcConfigurationReq *r)
     r->ue_TimersAndConstants_n310_NB[cc] = c->sib.n310;
     r->ue_TimersAndConstants_n311_NB[cc] = c->sib.n311;
   }
-}
-
-void nb_config_para_s1ap(s1ap_register_enb_req_t *r)
-{
-  const nb_config_t *c = nb_config();
-  memset(r, 0, sizeof(*r));
-  r->eNB_id = c->eNB_ID;
-  r->cell_type = c->celda_domestica ? CELL_HOME_ENB : CELL_MACRO_ENB;
-  r->eNB_name = nb_config_vigente.eNB_name;
-  r->tac = c->tac;
-  r->mcc = c->mcc;
-  r->mnc = c->mnc;
-  r->mnc_digit_length = c->mnc_cifras;
-  r->default_drx = (paging_drx_t)c->drx_s1;
-
-  r->nb_mme = c->mmes; /* S1AP usa solo el primero, y avisa si hay más */
-  r->mme_ip_address[0].ipv4 = c->mme_usa_ipv4;
-  r->mme_ip_address[0].ipv6 = c->mme_usa_ipv6;
-  _Static_assert(sizeof(r->mme_ip_address[0].ipv4_address) == sizeof(c->mme_ipv4), "dirección IPv4 del MME");
-  _Static_assert(sizeof(r->mme_ip_address[0].ipv6_address) == sizeof(c->mme_ipv6), "dirección IPv6 del MME");
-  memcpy(r->mme_ip_address[0].ipv4_address, c->mme_ipv4, sizeof(c->mme_ipv4));
-  memcpy(r->mme_ip_address[0].ipv6_address, c->mme_ipv6, sizeof(c->mme_ipv6));
-  r->sctp_in_streams = c->sctp_entrada;
-  r->sctp_out_streams = c->sctp_salida;
-
-  r->enb_ip_address.ipv4 = 1;
-  inet_ntop(AF_INET, &c->ip_s1_mme, r->enb_ip_address.ipv4_address, sizeof(r->enb_ip_address.ipv4_address));
 }

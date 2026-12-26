@@ -4,7 +4,7 @@
 #include "nb_ajustes.h"
 #include "nb_config.h"
 #include "mac_nb.h"
-#include "UTIL/LOG/log.h"
+#include "nb_registro.h"
 #include "assertions.h"
 
 static int min_int(int a, int b) { return a < b ? a : b; }

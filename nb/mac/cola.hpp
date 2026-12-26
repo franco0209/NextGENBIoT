@@ -10,10 +10,10 @@ template <class T, unsigned N> class Cola {
   static_assert(N && !(N & (N - 1)), "los contadores dan la vuelta: potencia de dos");
 
  public:
-  // Rellena el sitio siguiente. false si no hay
-  template <class F> bool mete(F &&rellena) {
+  // Rellena el sitio siguiente. false si no lo hay sin tocar los que se quieren libres para otros
+  template <class F> bool mete(F &&rellena, unsigned libres = 0) {
     const unsigned i = metidos_.load(std::memory_order_relaxed);
-    if (i - sacados_.load(std::memory_order_acquire) == N) return false;
+    if (i - sacados_.load(std::memory_order_acquire) >= N - libres) return false;
     rellena(sitios_[i % N]);
     metidos_.store(i + 1, std::memory_order_release);
     return true;

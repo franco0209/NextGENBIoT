@@ -4,6 +4,9 @@
 #define CODEC_S1AP_H
 #include <stddef.h>
 #include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 enum { S1_MAX_PORTADORES = 11, S1_MAX_REINICIO = 256, S1_MAX_ZONAS = 256, S1_PDU_MAX = 9100 /* un NAS de 8188 bytes y lo suyo */ };
 
@@ -79,4 +82,7 @@ typedef struct {
 int s1_descodificar(const uint8_t *b, size_t n, s1_mensaje_t *m);
 void s1_soltar(s1_mensaje_t *m);
 
+#ifdef __cplusplus
+}
+#endif
 #endif

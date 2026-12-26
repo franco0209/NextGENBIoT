@@ -5,6 +5,7 @@
 #include <dlfcn.h>
 #include <pthread.h>
 #include <sched.h>
+#include <semaphore.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,9 +17,10 @@
 #include "MAC_NB/mac_nb.h"
 #include "nb_ajustes.h"
 #include "nb_config.h"
+#include "nb_control.h"
 #include "nb_radio.h"
 #include "PHY/heredado_nb.h"
-#include "UTIL/LOG/log.h"
+#include "nb_registro.h"
 #include "radio_nb.h"
 
 void idft128(int16_t *x, int16_t *y, int escala);   /* PHY/TOOLS/lte_dfts.c */
@@ -27,8 +29,9 @@ void idft512(int16_t *x, int16_t *y, int escala);
 static openair0_config_t equipo_cfg[MAX_CARDS];
 static openair0_device equipo;
 static nb_radio_equipo_t radio;
-static volatile int empezar;
+static sem_t salida;                    /* hay MME, o hay que irse sin emitir */
 static pthread_t hilo;
+static const char *fallo;               /* por qué ha acabado el hilo, si no se le ha pedido */
 
 static int leer(void *quien, int64_t *marca, int32_t *iq, int n)
 {
@@ -114,48 +117,50 @@ void radio_nb_abrir(int reloj_externo)
 }
 
 /* Prioridad máxima: una subtrama que llega tarde se pierde */
-static void tiempo_real(void)
+static int tiempo_real(void)
 {
   struct sched_param p = {.sched_priority = sched_get_priority_max(SCHED_FIFO)};
   const int error = pthread_setschedparam(pthread_self(), SCHED_FIFO, &p);
   if (error) {
     fprintf(stderr, "pthread_setschedparam: %s\n", strerror(error));
-    exit_fun("Error setting thread priority");
+    return -1;
   }
   LOG_I(HW, "Hilo de radio: SCHED_FIFO, prioridad %d\n", p.sched_priority);
-  mlockall(MCL_CURRENT | MCL_FUTURE);
+  return 0;
 }
 
 static void *bucle(void *nada)
 {
   (void)nada;
-  tiempo_real();
-  LOG_N(EMU, "Waiting for eNB application to be ready\n");
-  while (!empezar && !oai_exit) usleep(50000);
+  const char *motivo = "sin prioridad de tiempo real";
+  if (tiempo_real() != 0) goto fin;
+  LOG_N(HW, "La radio espera al MME\n");
+  while (sem_wait(&salida) != 0) { /* una señal */ }
   if (oai_exit) return NULL;
-  if (equipo.trx_start_func(&equipo) != 0) LOG_E(HW, "Could not start the RF device\n");
-  const char *motivo = nb_radio_correr(&radio, &oai_exit);
-  if (motivo) exit_fun(motivo);
+  motivo = equipo.trx_start_func(&equipo) == 0 ? nb_radio_correr(&radio, &oai_exit) : "el equipo de radio no arranca";
+fin:
+  if (motivo) {
+    fallo = motivo;
+    nb_control_parar();
+  }
   return NULL;
 }
 
 void radio_nb_lanzar(void)
 {
+  sem_init(&salida, 0, 0);
   AssertFatal(pthread_create(&hilo, NULL, bucle, NULL) == 0, "no se puede crear el hilo de radio\n");
   pthread_setname_np(hilo, "radio");
 }
-void radio_nb_empezar(void) { empezar = 1; }
+void radio_nb_empezar(void) { sem_post(&salida); }
 
-void radio_nb_cerrar(void)
-{
-  static int cerrado;
-  if (!__atomic_exchange_n(&cerrado, 1, __ATOMIC_ACQ_REL) && equipo.trx_end_func) equipo.trx_end_func(&equipo);
-}
-
-void radio_nb_esperar(void)
+const char *radio_nb_cerrar(void)
 {
   struct timespec t;
+  sem_post(&salida);
   clock_gettime(CLOCK_REALTIME, &t);
   t.tv_sec += 3;
-  if (pthread_timedjoin_np(hilo, NULL, &t) != 0) LOG_E(HW, "El hilo de radio no termina\n");
+  if (pthread_timedjoin_np(hilo, NULL, &t) != 0) fallo = "el hilo de radio no termina";   /* y aun así, que el equipo calle */
+  if (equipo.trx_end_func) equipo.trx_end_func(&equipo);
+  return fallo;
 }

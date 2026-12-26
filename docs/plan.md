@@ -37,7 +37,7 @@
 | **E5** | UHD 4.x (la misma versión que Lain5G). **Decidido (20-12-2026): la misma versión que Lain5G (4.10)**. Si el X300 ya trabaja con Lain5G, tiene la FPGA que hace falta; si no, hay que cargarla una vez | Campo | Desbloquea E3b |
 | **E6a** | Tiempo real y memoria: medir el hilo de radio y quitar lo que lo bloquea, sin cambiar ni un bit de lo que calcula | DL bit a bit y, para la subida, `tests/narrowcast/exactitud.py` (mismas salidas que la versión de campo) | **Hecho** (20-12-2026): a frecuencia alta, la CPU por subtrama no pasa de 0,5 ms (antes, 1,4–1,8 ms en cada ventana NPRACH) y la media baja de 134 a 74 µs ([rendimiento](rendimiento.md)). Corregida una **fuga de 14 GB por hora** y varias lecturas sin inicializar ([O9–O11](correcciones.md)). **Falta el campo** |
 | **E6b** | Receptor NPUSCH nuevo en C++20 y módem simulado para medirlo | Menos bloques perdidos que el heredado en todos los canales simulados | **Hecho** (20-12-2026): entre 4 y 12 dB mejor, combina retransmisiones ([subida](subida.md)). Opción `ul_receptor` para volver al anterior. **Falta el campo** |
-| **E6c** | Que el eNB siga tras un RX OVERFLOW, causa de 9 de las 23 caídas del 16-12 | X300 simulado con desbordamientos; bajada idéntica | **Hecho** (20-12-2026): hueco de 50 ms en la subida y la bajada no se corta ([radio](radio.md)). **Falta el campo** |
+| **E6c** | Que el eNB siga tras un RX OVERFLOW, causa del final de 8 de las 23 sesiones del 16-12 | X300 simulado con desbordamientos; bajada idéntica | **Hecho** (20-12-2026): hueco de 50 ms en la subida y la bajada no se corta ([radio](radio.md)). **Falta el campo** |
 | **E6** | Mejoras de radio. Primero, muestreo a **1,92 MS/s** en standalone: 4 veces menos tráfico con el X300, contra la causa número 1 de fallos (RX OVERFLOW). Después, robustez del NPUSCH (con el oráculo UL), avance temporal y RNTI dinámico | UL, pila y **campo** | **1,92 MS/s hecho en simulación** (21-12-2026), con 7,68 por defecto ([detalle](muestreo-1920.md)). **Falta el campo.** Lo demás, pendiente |
 | **E7** | Perfil `4g-nbiot-x310` para Lain5G con las imágenes del eNB y del fork de Open5GS (misma base v2.7.5 `7dfd9a3`) | Pila y campo | Pendiente |
 | **E8** | Reescritura por capas en C++ moderno. **Es la prioridad desde el 22-12-2026** ([regla](#regla-de-trabajo-desde-el-22-12-2026)) | El oráculo de la capa: bajada bit a bit o batería del UE simulado, y los mismos bytes por radio y hacia el MME | **Bajada hecha** (20-12-2026): `nb/phy/dl`, idéntica bit a bit a OAI en todas las celdas salvo O15 ([abajo](#bajada-propia-nbphydl-hecha)). **Receptor NPUSCH hecho** (E6b). **RRC hecho** (22-12-2026): `nb/rrc` ([detalle](rrc.md)). **MAC hecho** (22-12-2026): `nb/mac`, con las mismas decisiones que el de OAI ([detalle y lo que sigue](mac.md)). **S1AP hecho** (22-12-2026): `nb/s1ap`; el eNB sobrevive a las caídas del MME ([detalle](s1ap.md)). **Lector de configuración hecho** (23-12-2026): `nb/config` ([detalle](configuracion.md)). **Capa de radio hecha** (23-12-2026): `nb/radio` ([detalle](capa-radio.md)). **Avisos a módems dormidos hechos** (24-12-2026), apagados por defecto ([detalle](paging.md)). Quedan de OAI la transformada, el receptor heredado (hasta el campo) y el controlador del USRP. **RLC hecho** (25-12-2026): `nb/rlc`; con él se van también el PDCP, el GTP-U y el UDP de OAI ([detalle](rlc.md)) |
@@ -94,6 +94,12 @@ Para seguir:
    - En la captura de acceso inyectado la memoria residente sube unos 84 kB por segundo durante los primeros 18 s de turnos y después se queda plana aunque los turnos siguen [Medido]: es calentamiento, no una fuga por turno.
 
 Lo del 20-12, a continuación.
+
+### Control y registro propios: hecho (25-12-2026)
+
+RRC, S1AP y el socket del MME van en un solo hilo (`nb/control`), y las líneas del registro las escribe `nb/registro` ([detalle](control.md)). Se quitaron las colas entre tareas de OAI (ITTI), su librería `liblfds`, el registro, el VCD y los mensajes de `openair2/COMMON`. No mejora velocidad ni conexión. De paso salió que `docker stop` no paraba el eNB ([O53](correcciones.md)).
+
+De OAI quedan el controlador del USRP, el receptor heredado con sus cabeceras (hasta el campo), las transformadas y el codificador de la información de sistema.
 
 ### Un ping a un módem dormido llega y vuelve (25-12-2026)
 

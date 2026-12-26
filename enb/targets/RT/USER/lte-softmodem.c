@@ -1,64 +1,21 @@
-/* nextGeNBIot (2026): programa principal del eNB. Lee la configuración, crea las tareas y el hilo de radio y espera a que se
- * le pida terminar (Ctrl-C, SIGTERM o un error). */
+/* nextGeNBIot (2026): programa principal del eNB. Lee la configuración, prepara la celda, crea el hilo de radio y se queda con el
+ * control (nb/control) hasta que se le pide parar: Ctrl-C, SIGTERM o un fallo de la radio. */
+#include <fcntl.h>
 #include <getopt.h>
-#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/mman.h>
 #include <unistd.h>
-#include <fcntl.h>
-#include "PHY/defs.h"
-#include "UTIL/LOG/log.h"
 #include "assertions.h"
-#include "create_tasks.h"
-#include "intertask_interface.h"
-#include "intertask_interface_init.h"
-#include "RRC/NB/rrc_nb.h"
 #include "nb_config_oai.h"
+#include "nb_control.h"
+#include "nb_registro.h"
 #include "radio_nb.h"
-#include "system.h"
 
 volatile int oai_exit = 0;
-static int ha_fallado;
 
-double cpuf;                             /* la frecuencia de la CPU, para el registro de OAI */
-
-void exit_fun(const char *motivo)
-{
-  if (motivo) {
-    __atomic_store_n(&ha_fallado, 1, __ATOMIC_RELAXED);
-    printf("%s %s() Exiting OAI softmodem: %s\n", __FILE__, __func__, motivo);
-  }
-  oai_exit = 1;
-  radio_nb_cerrar();
-  sleep(1);                              /* que los demás hilos vean oai_exit */
-  itti_terminate_tasks(TASK_UNKNOWN);    /* no vuelve */
-}
-
-/* Recibe el aviso de que el S1 Setup ha acabado */
-void *l2l1_task(void *nada)
-{
-  itti_set_task_real_time(TASK_L2L1);
-  itti_mark_task_ready(TASK_L2L1);
-  while (!oai_exit) {
-    MessageDef *m = NULL;
-    itti_receive_msg(TASK_L2L1, &m);
-    switch (ITTI_MSG_ID(m)) {
-    case INITIALIZE_MESSAGE:
-      radio_nb_empezar();
-      break;
-    case TERMINATE_MESSAGE:
-      oai_exit = 1;
-      itti_exit_task();
-      break;
-    default:
-      LOG_E(EMU, "Received unexpected message %s\n", ITTI_MSG_NAME(m));
-      break;
-    }
-    AssertFatal(itti_free(ITTI_MSG_ORIGIN_ID(m), m) == EXIT_SUCCESS, "Failed to free memory\n");
-  }
-  return nada;
-}
+/* De la capa física de OAI, si se queda sin memoria al arrancar */
+void exit_fun(const char *motivo) { AssertFatal(0, "%s\n", motivo); }
 
 /* Que la CPU no entre en estados de bajo consumo, de los que tarda en salir: vale mientras el archivo siga abierto */
 static void sin_ahorro(void)
@@ -79,18 +36,10 @@ static void uso(void)
 static void registro(void)
 {
   const nb_config_t *c = nb_config();
-  static const struct { int componente, cual; } deconf[] = {
-    {HW, NB_REG_HW}, {PHY, NB_REG_PHY}, {MAC, NB_REG_MAC}, {RLC, NB_REG_RLC}, {PDCP, NB_REG_PDCP}, {RRC, NB_REG_RRC},
-    {UDP_, NB_REG_UDP}, {GTPU, NB_REG_GTPU}, {OSA, NB_REG_OSA},
-  };
-  set_glog(c->nivel[NB_REG_GLOBAL], c->detalle[NB_REG_GLOBAL]);
+  static const struct { nb_log_capa_t capa; int cual; } deconf[] = {{HW, NB_REG_HW}, {PHY, NB_REG_PHY}, {MAC, NB_REG_MAC}, {RRC, NB_REG_RRC}};
+  nb_log_tope(c->nivel[NB_REG_GLOBAL], c->detalle[NB_REG_GLOBAL]);
   for (size_t i = 0; i < sizeof deconf / sizeof *deconf; i++)
-    set_comp_log(deconf[i].componente, c->nivel[deconf[i].cual], c->detalle[deconf[i].cual], 1);
-  set_comp_log(EMU, LOG_INFO, LOG_MED, 1);
-  set_comp_log(S1AP, LOG_DEBUG, LOG_HIGH, 1);
-  set_comp_log(SCTP, LOG_INFO, LOG_HIGH, 1);
-  set_comp_log(ENB_APP, LOG_INFO, LOG_HIGH, 1);
-  log_set_instance_type(LOG_INSTANCE_ENB);
+    nb_log_de_capa(deconf[i].capa, c->nivel[deconf[i].cual], c->detalle[deconf[i].cual]);
 }
 
 int main(int argc, char **argv)
@@ -99,9 +48,7 @@ int main(int argc, char **argv)
   const char *conf = NULL;
   int reloj_externo = 0;
 
-  start_background_system();             /* antes de crear hilos: el proceso con el que se lanzan órdenes al sistema */
   sin_ahorro();
-  logInit();
   for (int o; (o = getopt_long(argc, argv, "O:Sh", largas, NULL)) != -1;) {
     if (o == 'O') conf = optarg;
     else if (o == 'e') reloj_externo = 1;
@@ -113,23 +60,17 @@ int main(int argc, char **argv)
   AssertFatal(conf, "Please provide a configuration file\n");
   nb_config_arrancar(conf);              /* si tiene un error, el programa termina aquí diciendo cuál */
   registro();
-  cpuf = get_cpu_freq_GHz();
 
-  itti_init(TASK_MAX, THREAD_MAX, MESSAGES_ID_MAX, tasks_info, messages_info, messages_definition_xml, NULL);
+  nb_control_abrir(radio_nb_empezar);    /* lo primero: el controlador de la radio crea hilos */
   radio_nb_abrir(reloj_externo);
-  rrc_nb_configurar();                   /* con la radio abierta, porque le da la configuración del acceso */
-  if (create_tasks() < 0) {
-    printf("cannot create ITTI tasks\n");
-    return EXIT_FAILURE;
-  }
+  nb_si_iniciar();                       /* con la radio abierta, porque le da la configuración del acceso */
   mlockall(MCL_CURRENT | MCL_FUTURE);
   radio_nb_lanzar();
 
   printf("TYPE <CTRL-C> TO TERMINATE\n");
-  itti_wait_tasks_end();
+  nb_control_correr();
   oai_exit = 1;
-  radio_nb_esperar();
-  radio_nb_cerrar();
-  logClean();
-  return __atomic_load_n(&ha_fallado, __ATOMIC_RELAXED) ? EXIT_FAILURE : EXIT_SUCCESS;
+  const char *fallo = radio_nb_cerrar();
+  if (fallo) fprintf(stderr, "\nLa radio ha fallado: %s\nExiting execution\n", fallo);
+  return fallo ? EXIT_FAILURE : EXIT_SUCCESS;
 }

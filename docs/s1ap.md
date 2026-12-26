@@ -26,7 +26,7 @@ Un corte largo tira ahora las conexiones abiertas, que antes sobrevivían. A cam
 | `nb/s1ap/` | Núcleo en C++20: estado del enlace, reintentos y tabla de conexiones (128). Sin sockets, reloj ni ASN.1 |
 | `enb/openair3/S1AP/codec_s1ap.c` | Entre los mensajes ASN.1 (asn1c) y las estructuras. Lo que viene del MME se comprueba aquí |
 | `enb/openair3/S1AP/enlace_sctp.c` | El socket con el MME, sin bloquear |
-| `enb/openair3/S1AP/s1ap_nb.c` | La tarea: colas, socket y reloj en un solo hilo |
+| `nb/control/` | El hilo que atiende el socket y el reloj y lo une con el RRC ([control](control.md)) |
 
 ```
 Parado --cada 2 s--> Conectando --> EsperaSetup --respuesta--> Servicio --caída--> Parado

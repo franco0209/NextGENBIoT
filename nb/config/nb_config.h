@@ -60,7 +60,7 @@ typedef struct {
     int npusch_p0_Nominal, npusch_alpha, deltaPreambleMsg3; /* p0 y deltaPreambleMsg3, valor */
     int t300, t301, t310, t311, n310, n311;
   } sib;
-  /* Registro: nivel 0 (emerg) a 9 (trace), y detalle en los bits de log.h */
+  /* Registro: nivel 0 (emerg) a 9 (trace), y detalle en los bits de nb/registro */
   int nivel[NB_REGISTROS], detalle[NB_REGISTROS];
   int claves_sin_efecto;                /* de LTE o de funciones quitadas: se aceptan y no hacen nada */
 } nb_config_t;

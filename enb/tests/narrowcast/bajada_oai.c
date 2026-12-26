@@ -10,7 +10,7 @@
 #include "PHY/LTE_TRANSPORT/proto_NB_IoT.h"
 #include "PHY/LTE_REFSIG/defs_NB_IoT.h"
 #include "PHY/CODING/defs_NB_IoT.h"
-#include "UTIL/LOG/log.h"
+#include "nb_registro.h"
 
 /* Funciones estáticas de phy_procedures_lte_eNb_NB_IoT.c (bajada.py las copia de la fuente) */
 #include "estaticas_tx.inc"

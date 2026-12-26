@@ -5,7 +5,7 @@
  * descodificados y salen acciones por nb_rrc_salida_t. No sabe de ASN.1, de colas ni de OAI (eso es
  * enb/openair2/RRC/NB), y por eso se prueba sola (nb/pruebas/rrc.cpp).
  *
- * Todo se llama desde la tarea RRC. Los punteros de los eventos y de las acciones solo valen durante la llamada: quien
+ * Todo se llama desde el hilo de control (nb/control). Los punteros de los eventos y de las acciones solo valen durante la llamada: quien
  * quiera guardar un NAS, que lo copie. */
 #ifndef NB_RRC_H
 #define NB_RRC_H

@@ -20,7 +20,7 @@
  *      contact@openairinterface.org
  */
 
-/* nextGeNBIot: los mensajes de bajada que codifica el código del fork; los demás, en RRC/NB/codec_nb.c. Devuelven los bytes */
+/* nextGeNBIot: la información de sistema, que codifica el código del fork; los demás mensajes, en RRC/NB/codec_nb.c. Devuelven los bytes */
 #ifndef ASN1_MSG_NB_IOT_H
 #define ASN1_MSG_NB_IOT_H
 #include "RRC/NB/si_nb.h"
@@ -28,5 +28,4 @@
 uint8_t do_MIB_NB_IoT(nb_si_t *si, uint16_t N_RB_DL, uint32_t frame, uint32_t hyper_frame);
 uint8_t do_SIB1_NB_IoT(nb_si_t *si, RrcConfigurationReq *configuration, uint32_t hyper_frame);
 uint8_t do_SIB23_NB_IoT(nb_si_t *si, RrcConfigurationReq *configuration);
-uint8_t do_RRCConnectionSetup_NB_IoT(uint8_t *buffer, uint8_t transaccion);   /* Msg4; buffer, de 255 bytes o más */
 #endif
