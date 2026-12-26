@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Las pruebas que no necesitan módem simulado ni radio, varias a la vez. Es lo que pasa en cada construcción (docker/e3a).
 #   nb/pruebas/todas.sh [NOMBRE...]     sin nombres, todas. PROCESOS=6; SALIDA: carpeta donde queda todo (si no, se borra)
-# Las del eNB (sib1 run exactitud bajada planificador x300) se lanzan desde la carpeta donde está compilado. Las demás solo piden
+# Las del eNB (sib1 lector exactitud bajada planificador x300) se lanzan desde la carpeta donde está compilado. Las demás solo piden
 # g++ >= 10 y, config, libconfig: nb/pruebas/todas.sh rlc mac rrc s1ap control nas config radio subida concesion
 set -uo pipefail
 NB=$(cd "$(dirname "$0")/.." && pwd)
@@ -29,7 +29,8 @@ una() {
     subida | concesion) g++ $RAPIDA "$P/$1.cpp" "$NB/phy/ul/nb_ul.cpp" -o "$x" && "$x" ;;
     x300) g++ -std=c++17 -O2 -Wall -Werror "$N/x300_start.cpp" -luhd -o "$x" && "$x" ;;
     sib1) ./narrowcast_sib1 ;;
-    run | exactitud | bajada | planificador) python3 "$N/$1.py" ;;
+    lector) g++ -std=c++11 $AVISOS "$N/x300.cpp" -o "$x" && "$x" ;;
+    exactitud | bajada | planificador) python3 "$N/$1.py" ;;
     *) echo "no hay prueba «$1»"; return 1 ;;
   esac
 }
@@ -40,7 +41,7 @@ if [[ ${1:-} == --una ]]; then
   [[ $r == PASA ]] || { tail -n 60 "$SALIDA/$2.txt"; exit 1; }
   exit 0
 fi
-(( $# )) || set -- rlc mac rrc nas planificador bajada exactitud radio subida s1ap control concesion config run x300 sib1   # las largas, antes
+(( $# )) || set -- rlc mac rrc nas planificador bajada exactitud radio subida s1ap control concesion config lector x300 sib1   # las largas, antes
 export SALIDA=${SALIDA:-}
 if [[ -z $SALIDA ]]; then SALIDA=$(mktemp -d); trap 'rm -rf "$SALIDA"' EXIT; else mkdir -p "$SALIDA"; fi
 printf '%s\n' "$@" | xargs -P "${PROCESOS:-6}" -I{} bash "$0" --una {} || { echo "PRUEBAS CON FALLOS"; exit 1; }

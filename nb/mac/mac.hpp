@@ -195,7 +195,7 @@ class Mac {
     return emitir();
   }
 
-  bool toca_comun() const { return (ahora_ + 1) % (c_.css_rmax[0] * c_.css_g) == 0; }
+  bool toca_comun() const { return (ahora_ + 1) % c_.css_periodo == 0; }
   bool espera_msg3() const { return std::ranges::any_of(accesos_, [](const Acceso &a) { return a.fase == MSG3; }); }
   // SNR de un bloque de datos o de un Msg3, antes de que llegue por bloque()
   void medida(std::uint16_t rnti, double snr, bool recibido) {
@@ -385,7 +385,7 @@ class Mac {
   // por suya
   bool cabe_la_duda(const Ue &u, Sf k0) const {
     const auto a = std::ranges::find_if(accesos_, [&](const Acceso &x) { return x.fase >= MSG4 && x.rnti == u.rnti; });
-    return a == accesos_.end() || (a->fase == MSG4 && k0 % (c_.css_rmax[0] * c_.css_g) >= 2 * c_.css_rmax[0]);
+    return a == accesos_.end() || (a->fase == MSG4 && k0 % c_.css_periodo >= 2 * c_.css_rmax[0]);
   }
   void estaba_conectado(Ue &u) {
     di("RNTI %x: estaba conectado, se perdio el ACK del Msg4", u.rnti);
@@ -512,7 +512,7 @@ class Mac {
 
   // El que está entrando tiene plazo: hasta dónde pueden llegar los datos de los demás para no quitarle su próximo turno
   Sf limite(Sf k0, bool bajada) const {
-    const Sf t = c_.css_rmax[0] * c_.css_g;
+    const Sf t = c_.css_periodo;
     const bool espera = std::ranges::any_of(accesos_, [=](const Acceso &a) { return a.fase == MSG4 || (a.fase == RAR && !bajada); });
     return !espera ? INT64_MAX : (k0 + t - 1) / t * t + (bajada ? -1 : 15);
   }
@@ -526,9 +526,9 @@ class Mac {
       if (const auto r = dl_.tras(fin_dci + RETARDO_DATOS, k0_datos(i, rmax), n)) return std::pair{i, *r};
     return {};
   }
-  std::optional<std::pair<int, Subida::Turno>> hueco_ack(Sf fin_datos, int rep) const {
+  std::optional<std::pair<int, Subida::Turno>> hueco_ack(Sf fin_datos) const {
     for (int i = 0; i < 4; i++)
-      if (const auto r = ul_.junto_al_nprach(fin_datos + RETARDO_ACK[i], 2 * rep)) return std::pair{r->tono + 4 * i, *r};
+      if (const auto r = ul_.junto_al_nprach(fin_datos + RETARDO_ACK[i], 2)) return std::pair{r->tono + 4 * i, *r};
     return {};
   }
 
@@ -590,7 +590,7 @@ class Mac {
       ul_.reservar(turno);
       escuchas_.push_back({turno.ini + ESPERA_RX, {.ack = 0, .rnti = a.rnti, .bytes = 11,
           .dci = {.retardo = std::uint8_t(retardo), .mcs = std::uint8_t(c_.msg3_mcs), .ndi = 1, .dci_rep = 1, .tono = std::uint8_t(turno.tono)}}});
-      a.hasta = turno.fin + c_.css_rmax[0] * c_.css_g + 16;
+      a.hasta = turno.fin + c_.css_periodo + 16;
     }
     const nb_mac_dci_t d{.retardo = std::uint8_t(rar.first), .recurso = std::uint8_t(i_sf), .mcs = std::uint8_t(mcs), .rep = std::uint8_t(ce)};
     emitir_datos(*dci, k0, rar.second, quienes[0]->ra_rnti, 1, d, std::move(p));
@@ -604,7 +604,7 @@ class Mac {
     if (!dci) return;
     const auto datos = hueco_datos(dci->fin, N_SF[i_sf] * REP_DL[a.ce], rmax, 8);
     if (!datos) return;
-    const auto ack = hueco_ack(datos->second.fin, c_.ack_rep);
+    const auto ack = hueco_ack(datos->second.fin);
     if (!ack) return;
     di("MSG4: UE %x, DCI %lld-%lld, NPDSCH %lld-%lld, ACK %lld-%lld", a.rnti, (long long)dci->ini, (long long)dci->fin,
        (long long)datos->second.ini, (long long)datos->second.fin, (long long)ack->second.ini, (long long)ack->second.fin);
@@ -641,7 +641,7 @@ class Mac {
     if (!dci) return false;
     const auto datos = hueco_datos(dci->fin, N_SF[i_sf] * r, r, 1);
     if (!datos || datos->second.fin > limite(k0, true)) return false;
-    const auto ack = hueco_ack(datos->second.fin, 1);
+    const auto ack = hueco_ack(datos->second.fin);
     if (!ack) return false;
     if (!u.intentos) u.ndi_dl = !u.ndi_dl;
     di("DATOS: UE %x, DCI %lld-%lld, NPDSCH %lld-%lld, ACK %lld-%lld, %zu bytes", u.rnti, (long long)dci->ini, (long long)dci->fin,

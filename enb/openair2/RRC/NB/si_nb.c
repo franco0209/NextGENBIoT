@@ -1,66 +1,47 @@
-/* nextGeNBIot (2026): información de sistema NB-IoT (MIB-NB, SIB1-NB, SIB2/3-NB) y configuración inicial del MAC. Código del
-   fork, sacado de RRC/LITE/rrc_eNB.c al retirar el RRC de OAI. */
-/*
- * Licensed to the OpenAirInterface (OAI) Software Alliance under one or more
- * contributor license agreements.  See the NOTICE file distributed with
- * this work for additional information regarding copyright ownership.
- * The OpenAirInterface Software Alliance licenses this file to You under
- * the OAI Public License, Version 1.0  (the "License"); you may not use this file
- * except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.openairinterface.org/?page_id=698
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- *-------------------------------------------------------------------------------
- * For more information about the OpenAirInterface (OAI) Software Alliance:
- *      contact@openairinterface.org
- */
-#include <string.h>
+/* nextGeNBIot (2026): ver si_nb.h */
+#include <stdio.h>
 #include "si_nb.h"
-#include "nb_config_oai.h"
-#include "openair2/MAC_NB/mac_nb.h"
-#include "MESSAGES/asn1_msg_NB_IoT.h"
+#include "codec_si_nb.h"
 #include "nb_registro.h"
 #include "assertions.h"
 
-static nb_si_t si;
+/* mib_de, sib1_de: lo que cambia con el tiempo en cada uno, como quedó en su última codificación */
+static struct {
+  uint8_t mib[NB_SI_MIB_BYTES], sib1[NB_SI_BYTES], sib23[NB_SI_BYTES];
+  uint32_t mib_de, sib1_de;
+} si;
 
-const uint8_t *nb_si_mib(uint32_t trama, uint32_t hipertrama, uint8_t *n)
+const uint8_t *nb_si_mib(uint32_t trama, uint32_t hipertrama)
 {
-  if (trama % 64 == 0) si.n_mib = do_MIB_NB_IoT(&si, si.conf.N_RB_DL[0], trama, hipertrama);
-  AssertFatal(si.n_mib && si.n_mib <= NBIOT_BCCH_BYTES, "Invalid MIB-NB size %u\n", si.n_mib);
-  *n = si.n_mib;
-  return si.pdu_mib;
+  const uint32_t de = hipertrama % 4 << 4 | trama / 64;
+  if (de != si.mib_de) AssertFatal(nb_codec_mib(si.mib, sizeof si.mib, nb_ajustes(), trama, hipertrama), "MIB-NB sin codificar\n");
+  si.mib_de = de;
+  return si.mib;
 }
 
-const uint8_t *nb_si_sib1(uint32_t hipertrama, uint8_t *n)
+const uint8_t *nb_si_sib1(uint32_t hipertrama)
 {
-  const uint8_t alta = (uint8_t)(hipertrama >> 2);   /* es lo único del SIB1 que cambia con el tiempo */
-  if (alta != si.hipertrama_sib1) {
-    memset(si.pdu_sib1, 0, sizeof si.pdu_sib1);
-    si.n_sib1 = do_SIB1_NB_IoT(&si, &si.conf, hipertrama);
-    si.hipertrama_sib1 = alta;
-  }
-  AssertFatal(si.n_sib1 && si.n_sib1 <= NBIOT_BCCH_BYTES, "Invalid SIB1-NB size %u\n", si.n_sib1);
-  *n = si.n_sib1;
-  return si.pdu_sib1;
+  const uint32_t de = hipertrama / 4;
+  if (de != si.sib1_de) AssertFatal(nb_codec_sib1(si.sib1, sizeof si.sib1, nb_config(), nb_ajustes(), hipertrama), "SIB1-NB sin codificar\n");
+  si.sib1_de = de;
+  return si.sib1;
+}
+
+const uint8_t *nb_si_sib23(void) { return si.sib23; }
+
+static void ver(const char *cual, const uint8_t *pdu, int n)
+{
+  char hex[2 * NB_SI_BYTES + 1];
+  while (n > 1 && !pdu[n - 1]) n--;          /* el relleno */
+  for (int i = 0; i < n; i++) sprintf(hex + 2 * i, "%02x", pdu[i]);
+  LOG_I(RRC, "%s: %s\n", cual, hex);
 }
 
 void nb_si_iniciar(void)
 {
-  uint8_t n;
-  nb_config_para_rrc(&si.conf);
-  nb_si_mib(0, 0, &n);
-  si.hipertrama_sib1 = 0xFF;                         /* que lo codifique */
-  nb_si_sib1(0, &n);
-  LOG_I(RRC, "Dump SIB1 NB-IoT content\n");
-  for (int i = 0; i < 32; i++) printf("%02X ", si.pdu_sib1[i]);
-  printf("\n");
-  do_SIB23_NB_IoT(&si, &si.conf);
-  mac_nb_configurar(&si);
+  si.mib_de = si.sib1_de = UINT32_MAX;       /* que se codifiquen */
+  ver("MIB-NB", nb_si_mib(0, 0), sizeof si.mib);
+  ver("SIB1-NB", nb_si_sib1(0), sizeof si.sib1);
+  AssertFatal(nb_codec_sib23(si.sib23, sizeof si.sib23, nb_config(), nb_ajustes()), "SIB2/3-NB sin codificar\n");
+  ver("SIB2/3-NB", si.sib23, sizeof si.sib23);
 }

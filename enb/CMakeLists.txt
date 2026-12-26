@@ -101,10 +101,7 @@ set(NB_CABECERAS
   ${OAI}/openair2/COMMON
   ${OAI}/openair1
   ${OAI}/openair2
-  ${OAI}/openair2/RRC/LITE/MESSAGES
-  ${OAI}/openair2/RRC/LITE
   ${OAI}/common/utils
-  ${OAI}/openair2/ENB_APP
   /opt/oai
   ${OAI}/common/utils/T
   ${OAI}/../nb/phy/ul
@@ -189,8 +186,8 @@ endfunction()
 
 nb_biblioteca(RRC_LIB
   ${RRC_GENERADO}
-  ${OAI}/openair2/RRC/LITE/MESSAGES/asn1_msg_NB_IoT.c
   ${OAI}/openair2/RRC/NB/codec_nb.c
+  ${OAI}/openair2/RRC/NB/codec_si_nb.c
 )
 nb_biblioteca(S1AP_LIB
   ${S1AP_GENERADO}
@@ -204,7 +201,7 @@ set_source_files_properties(${OAI}/openair3/S1AP/codec_s1ap.c ${OAI}/openair3/S1
 nb_biblioteca(UTIL
   ${OAI}/common/utils/nb_ajustes.c
 )
-# De la capa física de OAI quedan la transformada (lte_dfts.c) y el receptor NPUSCH heredado, hasta la prueba de campo
+# De la capa física de OAI queda el receptor NPUSCH heredado, hasta la prueba de campo
 nb_biblioteca(PHY
   ${OAI}/openair1/PHY/heredado_nb.c
   ${OAI}/openair1/PHY/LTE_TRANSPORT/ulsch_demodulation_NB_IoT.c
@@ -218,16 +215,14 @@ nb_biblioteca(PHY
   ${OAI}/openair1/PHY/CODING/crc_byte.c
   ${OAI}/openair1/PHY/CODING/3gpplte_turbo_decoder_sse_16bit.c
   ${OAI}/openair1/PHY/CODING/lte_rate_matching.c
-  ${OAI}/openair1/PHY/TOOLS/lte_dfts.c
   ${OAI}/openair1/PHY/TOOLS/time_meas.c
 )
 nb_biblioteca(L2
   ${OAI}/openair2/RRC/NB/si_nb.c
   ${OAI}/openair2/MAC_NB/config_nb.c
   ${OAI}/openair2/MAC_NB/mac_nb.c
-  ${OAI}/openair2/ENB_APP/nb_config_oai.c
 )
-set_source_files_properties(${RRC_GENERADO} ${OAI}/openair2/RRC/LITE/MESSAGES/asn1_msg_NB_IoT.c PROPERTIES COMPILE_FLAGS -w)  # como OAI
+set_source_files_properties(${RRC_GENERADO} PROPERTIES COMPILE_FLAGS -w)
 
 # ---------------------------------------------------------------- lte-softmodem
 add_executable(lte-softmodem
@@ -293,7 +288,7 @@ set_target_properties(oai_usrpdevif PROPERTIES PREFIX lib)
 
 # ---------------------------------------------------------------- pruebas sin radio del fork
 add_executable(narrowcast_sib1 EXCLUDE_FROM_ALL ${OAI}/tests/narrowcast/sib1.c ${OAI}/common/utils/nb_ajustes.c
-  ${OAI}/openair2/RRC/LITE/MESSAGES/asn1_msg_NB_IoT.c)
+  ${OAI}/openair2/RRC/NB/si_nb.c)
 target_compile_definitions(narrowcast_sib1 PRIVATE ${NB_DEFINICIONES})
 target_include_directories(narrowcast_sib1 PRIVATE ${NB_CABECERAS})
 set_target_properties(narrowcast_sib1 PROPERTIES COMPILE_FLAGS "-UNDEBUG -ffunction-sections -fdata-sections"

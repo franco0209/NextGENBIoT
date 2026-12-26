@@ -9,6 +9,7 @@ El `.conf` lo lee `nb/config` (C++20) una sola vez, antes de que arranque ningú
 Detienen el arranque:
 
 - una clave desconocida, un tipo equivocado o un valor que no existe;
+- lo que este eNB no sabe hacer: `N_RB_DL` distinto de 6 o 25, `npusch_ack_nack_numRepetitions_NB` distinto de 1 ([O54](correcciones.md)) y un espacio de búsqueda del acceso de menos de 4 subtramas (`npdcch_NumRepetitions_RA` × `npdcch_StartSF_CSS_RA`), que la norma no admite;
 - que falte `eutra_band`, `downlink_frequency`, `uplink_frequency_offset`, `Nid_cell`, `N_RB_DL`, `tx_gain`, `rx_gain`, `eNB_ID`, el MCC, el MNC, el TAC, `mme_ip_address` o `ENB_IPV4_ADDRESS_FOR_S1_MME`.
 
 Los parámetros del SIB2 que falten toman el valor de la plantilla de campo (`config/enb.fix21.conf.tmpl`).
@@ -30,13 +31,13 @@ Y en estos casos no hacía lo que decía el archivo:
 | `npdcch_StartSF_CSS_RA` = 64 | anunciaba 48 | 64 |
 | `npdcch_StartSF_CSS_RA` = 128 (no existe) | anunciaba 64 | no arranca |
 
-El código está en `nb/config/` (lector, sin nada de OAI) y `enb/openair2/ENB_APP/nb_config_oai.c` (lo lleva a los mensajes de OAI). La prueba es `nb/pruebas/config.cpp`: la plantilla de campo, cada valor de cada lista y los errores; se ejecuta al construir las imágenes.
+El código está en `nb/config/` (sin nada de OAI). La información de sistema se codifica directamente desde ella (`enb/openair2/RRC/NB/codec_si_nb.c`). La prueba es `nb/pruebas/config.cpp`: la plantilla de campo, cada valor de cada lista y los errores; se ejecuta al construir las imágenes.
 
 ### Comprobado (23-12-2026)
 
 - Construcción desde cero: la bajada sale idéntica bit a bit, también con el X300 simulado (mismas frecuencias, ganancias y tasas que antes del cambio) y con dos RX OVERFLOW.
 - Los 51 casos de la batería a 25 y 6 PRB: con los valores de campo, con `G_CSS=4 UL_EN_NPRACH=1 UL_ADAPTATIVA=1` y con el eNB entero bajo AddressSanitizer.
-- `nb/pruebas/config.cpp`: 378 comprobaciones, en cada construcción.
+- `nb/pruebas/config.cpp`: 378 comprobaciones (376 desde el 25-12-2026), en cada construcción.
 
 Sin probar: al aire, y con un `.conf` que no salga de la plantilla. Uno que tenga alguna clave que el lector no conoce y el de OAI ignoraba ahora no arranca; el mensaje dice cuál quitar.
 

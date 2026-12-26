@@ -17,7 +17,7 @@ Continúan la numeración de las del fork de Narrowcast-NB (O1–O7, en `docs/fo
 **Qué se cambió.** `NBIOT_BCCH_TB_BYTES = 85` (TBS máximo). Los búferes del SIB1-NB y del SIB2/3-NB tienen ese tamaño y se ponen a cero al reservarse; el del SIB1 también antes de cada regeneración (al cambiar los 8 bits altos del H-SFN). El del MIB-NB se pone a cero por higiene. Archivos: `enb/openair2/RRC/LITE/defs_NB_IoT.h` y `rrc_eNB.c`.
 
 **Cómo se comprueba.**
-- `tests/narrowcast/run.py`: tras ensuciar el búfer y regenerar el SIB1, todo lo que va después del mensaje queda a cero.
+- `tests/narrowcast/run.py` (hoy en `sib1.c`): tras ensuciar el búfer y regenerar el SIB1, todo lo que va después del mensaje queda a cero.
 - **Oráculo DL [Medido]:**
   - 16.04 con O8 frente a la referencia: solo cambian subtramas del SIB1 (658 de 26 400 en reposo y 668 de 26 756 en acceso; ninguna fuera de la subtrama 4 de las tramas pares).
   - **22.04 con O8 frente a 16.04 con O8: idéntico bit a bit** en reposo (26 400) y en acceso (27 089).
@@ -554,3 +554,13 @@ Al recibir por ese puerto un tipo de mensaje que no conocía, el programa se det
 El programa ignoraba SIGTERM, que es lo que manda `docker stop`. A los 10 s Docker lo mataba, sin que el eNB llegara a decirle al equipo de radio que dejara de emitir [Medido: seguía en marcha a los 11 s]. Con Ctrl-C sí se cerraba bien. Ahora las dos señales hacen lo mismo y termina en medio segundo, también si aún no hay MME.
 
 Solo afecta a quien arranca `lte-softmodem` como proceso principal del contenedor. Si lo lanza un guion, depende de que el guion pase la señal.
+
+## O54 — El SIB2 podía pedir repeticiones del ACK que el eNB no escucha
+
+**Estado: corregido (25-12-2026).** Con la configuración de campo no se notaba: pide una sola.
+
+`npusch_ack_nack_numRepetitions_NB` le dice al módem cuántas veces repite el ACK del Msg4. El SIB2 anunciaba lo que dijera el `.conf`, pero el MAC reservaba el turno según otro dato, las repeticiones del preámbulo, y el receptor siempre escucha una. Con un 4, el módem seguiría transmitiendo mientras el eNB ya le está mandando lo siguiente [Deducido del código; no se probó al aire].
+
+**Qué se cambió.** Con un valor distinto de 1 el eNB no arranca y dice por qué. Escuchar varias repeticiones ayudaría a los módems con mala señal, a los que hoy a veces no se les oye ese ACK ([O46](#o46--si-no-se-oye-el-ack-del-msg4-el-enb-olvida-al-módem)), pero hay que hacerlo entero: receptor, planificador y módem simulado.
+
+En la misma revisión se corrigieron otros dos casos que la configuración de campo tampoco toca: con `npdcch_StartSF_CSS_RA = 1`, que en la norma vale 1,5, el planificador contaba 1; y se aceptaban anchos de banda que la radio rechazaba después.

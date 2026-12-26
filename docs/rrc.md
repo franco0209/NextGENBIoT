@@ -7,7 +7,7 @@ Sustituye entero al RRC de OAI (22-12-2026). Solo hace lo que usa un eNB NB-IoT 
 | `nb/rrc/` | Núcleo en C++20: la tabla de conexiones y qué se hace con cada evento. Sin memoria dinámica, colas, ASN.1 ni cabeceras de OAI |
 | `enb/openair2/RRC/NB/codec_nb.c` | Entre los mensajes ASN.1 (asn1c) y las estructuras del núcleo. Lo que viene del módem se comprueba aquí |
 | `nb/control/` | El hilo que le da los mensajes de la radio y del MME, y hace lo que pide ([control](control.md)) |
-| `enb/openair2/RRC/NB/si_nb.c` | MIB, SIB1 y SIB2/3; los codifica el código del fork |
+| `enb/openair2/RRC/NB/codec_si_nb.c`, `si_nb.c` | MIB, SIB1 y SIB2/3: cómo se codifican desde la configuración, y cuáles toca emitir. Hasta el 25-12-2026 los codificaba el código del fork |
 | `nb/pruebas/rrc.cpp` | Pruebas del núcleo, con un caso por cada error del RRC heredado (O28, O30, O37, O39, O40, O42 y O43) |
 
 ## Cómo funciona

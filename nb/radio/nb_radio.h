@@ -32,7 +32,6 @@ typedef struct {
    * hasta el turno siguiente; los del MIB y el SIB1, hasta que se cambien */
   const nb_mac_orden_t *(*turno)(uint32_t t, const nb_radio_recibido_t *r);
   void (*registro)(int nivel, const char *linea);
-  void (*idft)(int16_t *entrada, int16_t *salida, int escala);   /* de 512 (25 PRB) o 128 puntos (6 PRB) */
 } nb_radio_entorno_t;
 
 /* El receptor NPUSCH heredado de OAI, solo para compararlo con el nuevo en el campo (docs/subida.md) */

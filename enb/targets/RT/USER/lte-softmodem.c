@@ -7,10 +7,12 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include "assertions.h"
-#include "nb_config_oai.h"
+#include "MAC_NB/mac_nb.h"
+#include "nb_config.h"
 #include "nb_control.h"
 #include "nb_registro.h"
 #include "radio_nb.h"
+#include "RRC/NB/si_nb.h"
 
 volatile int oai_exit = 0;
 
@@ -31,6 +33,18 @@ static void uso(void)
          "  -O ARCHIVO         configuración (docs/configuracion.md)\n"
          "  --external-clock   el equipo de radio usa una referencia de reloj externa\n"
          "  -S                 se acepta y no hace nada\n");
+}
+
+static void configurar(const char *archivo)
+{
+  char error[600];
+  if (nb_config_leer(archivo, &nb_config_vigente, &nb_ajustes_vigentes, error, sizeof error)) {
+    fprintf(stderr, "[CONFIG] %s\n", error);
+    exit(EXIT_FAILURE);
+  }
+  if (nb_config()->claves_sin_efecto)
+    printf("[CONFIG] %d claves del .conf no hacen nada en este eNB (de LTE o de funciones quitadas)\n", nb_config()->claves_sin_efecto);
+  nb_ajustes_registrar();
 }
 
 static void registro(void)
@@ -58,12 +72,13 @@ int main(int argc, char **argv)
     }
   }
   AssertFatal(conf, "Please provide a configuration file\n");
-  nb_config_arrancar(conf);              /* si tiene un error, el programa termina aquí diciendo cuál */
+  configurar(conf);                      /* si tiene un error, el programa termina aquí diciendo cuál */
   registro();
 
   nb_control_abrir(radio_nb_empezar);    /* lo primero: el controlador de la radio crea hilos */
   radio_nb_abrir(reloj_externo);
-  nb_si_iniciar();                       /* con la radio abierta, porque le da la configuración del acceso */
+  nb_si_iniciar();
+  mac_nb_configurar();                   /* con la radio abierta, porque le da la configuración del acceso */
   mlockall(MCL_CURRENT | MCL_FUTURE);
   radio_nb_lanzar();
 

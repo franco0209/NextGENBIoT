@@ -23,9 +23,6 @@
 #include "nb_registro.h"
 #include "radio_nb.h"
 
-void idft128(int16_t *x, int16_t *y, int escala);   /* PHY/TOOLS/lte_dfts.c */
-void idft512(int16_t *x, int16_t *y, int escala);
-
 static openair0_config_t equipo_cfg[MAX_CARDS];
 static openair0_device equipo;
 static nb_radio_equipo_t radio;
@@ -107,7 +104,7 @@ void radio_nb_abrir(int reloj_externo)
     .nuevo = a->ul_receptor != 0, .heredado = a->ul_receptor != 1 ? &heredado : NULL,
     .volcado = a->ul_dump, .volcado_max = a->ul_dump_max,
   };
-  const nb_radio_entorno_t e = {mac_nb_turno, registro, c->N_RB_DL == 6 ? idft128 : idft512};
+  const nb_radio_entorno_t e = {mac_nb_turno, registro};
   if (r.heredado) heredado_iniciar(c->Nid_cell);
   AssertFatal(nb_radio_configurar(&r, &e) == 0, "nextGeNBIot: celda NB-IoT no válida (PCI %d, %d PRB, modo %d)\n", r.pci, r.n_rb,
               r.modo);

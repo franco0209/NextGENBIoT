@@ -1,9 +1,11 @@
 /* nextGeNBIot: une el MAC propio (nb/mac, con el RLC de cada módem) con la radio (nb/radio), que le da el turno en cada
  * subtrama, y con el control (nb/control). Solo lo usa el hilo de radio. */
+#include <stdio.h>
 #include "nb_mac.h"
 #include "nb_ajustes.h"
 #include "mac_nb.h"
 #include "RRC/NB/codec_nb.h"
+#include "RRC/NB/si_nb.h"
 #include "nb_control.h"
 #include "nb_registro.h"
 
@@ -56,9 +58,8 @@ const nb_mac_orden_t *mac_nb_turno(uint32_t t, const nb_radio_recibido_t *r)
   ganchos(sf, r->trama_preambulo);
 
   static nb_mac_orden_t o;
-  uint8_t n;
   o = *nb_mac_cerrar();
-  if (o.bajada.que == NB_MAC_MIB) o.bajada.pdu = nb_si_mib(sf / 10 % 1024, sf / 10240, &n);
-  if (o.bajada.que == NB_MAC_SIB1) o.bajada.pdu = nb_si_sib1(sf / 10240, &n);
+  if (o.bajada.que == NB_MAC_MIB) o.bajada.pdu = nb_si_mib(sf / 10 % 1024, sf / 10240);
+  if (o.bajada.que == NB_MAC_SIB1) o.bajada.pdu = nb_si_sib1(sf / 10240);
   return &o;
 }

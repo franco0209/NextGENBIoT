@@ -80,7 +80,7 @@ int nb_radio_configurar(const nb_radio_config_t *c, const nb_radio_entorno_t *e)
   if (!c->nuevo && !c->heredado) return -1;
   if (c->n_rb == 6 && c->heredado) return -1;
   const int q = c->n_rb == 25 ? 4 : 1;
-  ofdm = {128 * q, 10 * q, 9 * q, e->idft};
+  ofdm = {128 * q, 10 * q, 9 * q};
   muestras = ofdm.subtrama();
   escucha.configurar(cfg, muestras);
 

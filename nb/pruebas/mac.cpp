@@ -29,8 +29,8 @@ static const std::uint8_t MSG4[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, SI[85] = {
 
 static nb_mac_config_t config(bool mejoras, bool sin_ack) {
   return {.sib1_periodo = 16, .sib1_inicio = 0, .si_ventana = 160, .si_cada = 4, .si_desfase = 10, .si_repeticion = 40,
-          .si_bits = 680, .si = SI, .css_rmax = {8, 8, 8}, .css_g = mejoras ? 4 : 32, .rar_ventana = 512, .contencion = 1024,
-          .uss_rmax = 4, .uss_g = 8, .ack_rep = 1,
+          .si_bits = 680, .si = SI, .css_rmax = {8, 8, 8}, .css_periodo = mejoras ? 32 : 256, .rar_ventana = 512, .contencion = 1024,
+          .uss_rmax = 4, .uss_g = 8,
           .nprach_periodo = 320, .nprach_ocupa = 20, .msg3_mcs = 2, .tono_apartado = mejoras ? 11 : -1,
           .ul_adaptativa = mejoras, .turno_sin_ack = sin_ack, .aviso_ciclo = 256, .aviso_rmax = mejoras ? 4 : 1,
           .rlc = {.sondeo = 500, .cada_pdus = 4, .cada_bytes = 0, .reenvios = 4}};
@@ -158,7 +158,7 @@ struct Banco {
       if (b.que == NB_MAC_DCI_N1 || b.que == NB_MAC_DCI_N0) {
         dci++;
         const Sf k0 = t - b.desde_k0;
-        EXIGE(k0 % (uss ? 32 : 8 * c.css_g) == (uss ? 8 : 0), "k0 %lld", (long long)k0);
+        EXIGE(k0 % (uss ? 32 : c.css_periodo) == (uss ? 8 : 0), "k0 %lld", (long long)k0);
         bajada_hasta = avanza(t, r);
         int n = 0;
         for (Sf x = k0; x < t; x++) n += util(x);
@@ -722,7 +722,7 @@ static std::pair<double, double> varios(bool mejoras, int n, int por_nprach, boo
         ms[m].desde = t;
         de[r] = m;
       }
-      EXIGE(rars.emplace(x.rnti, t).second || t > rars[x.rnti] + b.c.css_rmax[0] * b.c.css_g / 2, "dos RAR seguidos con el mismo RA-RNTI");
+      EXIGE(rars.emplace(x.rnti, t).second || t > rars[x.rnti] + b.c.css_periodo / 2, "dos RAR seguidos con el mismo RA-RNTI");
       rars[x.rnti] = t;
     }
     for (auto s = b.subidas.begin(); s != b.subidas.end() && s->first <= t; s = b.subidas.erase(s)) {

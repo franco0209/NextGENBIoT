@@ -95,11 +95,15 @@ Para seguir:
 
 Lo del 20-12, a continuación.
 
+### Información de sistema y transformada propias: hecho (25-12-2026)
+
+El MIB, el SIB1 y el SIB2/3 los codifica `codec_si_nb.c` desde la configuración, y la transformada del modulador es `nb/radio/idft.hpp` ([detalle](capa-radio.md#información-de-sistema-y-transformada-25-12-2026)). Emiten lo mismo que las de OAI. No mejoran velocidad ni conexión. De paso salió que el SIB2 podía pedir repeticiones del ACK que el eNB no escucha ([O54](correcciones.md)).
+
+**De OAI quedan** el controlador del USRP, que se reescribe con un X300 delante, y el receptor heredado con sus cabeceras, que se borra cuando el nuevo pase la prueba de campo.
+
 ### Control y registro propios: hecho (25-12-2026)
 
 RRC, S1AP y el socket del MME van en un solo hilo (`nb/control`), y las líneas del registro las escribe `nb/registro` ([detalle](control.md)). Se quitaron las colas entre tareas de OAI (ITTI), su librería `liblfds`, el registro, el VCD y los mensajes de `openair2/COMMON`. No mejora velocidad ni conexión. De paso salió que `docker stop` no paraba el eNB ([O53](correcciones.md)).
-
-De OAI quedan el controlador del USRP, el receptor heredado con sus cabeceras (hasta el campo), las transformadas y el codificador de la información de sistema.
 
 ### Un ping a un módem dormido llega y vuelve (25-12-2026)
 

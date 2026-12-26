@@ -1,9 +1,12 @@
 // nextGeNBIot: la capa de radio (nb/radio) con un equipo y un MAC simulados.
 //   g++ -std=c++20 -O2 -mavx2 -ffp-contract=off -Wall -Wextra -Werror nb/pruebas/radio.cpp nb/radio/nb_radio.cpp
 //       nb/phy/dl/nb_dl.cpp nb/phy/ul/nb_ul.cpp -Inb/radio -Inb/mac -Inb/phy/dl -Inb/phy/ul -o /tmp/radio && /tmp/radio
+#include <algorithm>
+#include <complex>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <numbers>
 #include <string>
 #include <vector>
 #include "nb_radio.h"
@@ -12,40 +15,72 @@
 
 #define EXIGE(x) do { if (!(x)) { std::printf("FALLA %s:%d: %s\n", __FILE__, __LINE__, #x); std::exit(1); } } while (0)
 
-static int puntos;
-// En lugar de la transformada: la rejilla tal cual, para seguir cada muestra hasta su sitio
-static void copia(std::int16_t *e, std::int16_t *s, int) { std::memcpy(s, e, std::size_t(puntos) * 4); }
+static std::uint32_t semilla = 1;
+static std::uint32_t azar() { semilla = semilla * 1664525u + 1013904223u; return semilla >> 8; }
+
+// N subportadoras al azar, de amplitudes entre 1 y el fondo de escala; una de cada cuatro, solo las 12 de NB-IoT
+template <int N> static void subportadoras(std::int32_t *x, int v) {
+  const std::uint32_t mascara = 0xFFFFu >> azar() % 16;
+  const int ini = v % 4 ? 0 : int(azar() % (N - 12)), fin = v % 4 ? N : ini + 12;
+  const auto valor = [&] { return (int(azar() & mascara) - int(mascara / 2)) & 0xFFFF; };
+  for (int i = 0; i < N; i++) x[i] = i < ini || i >= fin ? 0 : std::int32_t(std::uint32_t(valor()) << 16 | std::uint32_t(valor()));
+}
+
+// Las huellas son las de idft128 e idft512 de OAI con las mismas entradas
+template <int N> static std::uint64_t huella() {
+  alignas(32) std::int32_t x[N], y[N];
+  std::uint64_t h = 0xCBF29CE484222325;
+  semilla = N;
+  for (int v = 0; v < 10000; v++) {
+    subportadoras<N>(x, v);
+    nb::radio::transformada::idft<N>(x, y, 0);
+    for (const auto s : y) h = (h ^ std::uint32_t(s)) * 0x100000001B3;
+  }
+  return h;
+}
+
+// Frente a la definición, en coma flotante: la suma de X[k] e^(j2πkn/N), entre 8√2 con 128 puntos y entre 16√2 con 512
+template <int N> static double error_maximo() {
+  std::int32_t x[N], y[N];
+  double peor = 0;
+  for (int v = 0; v < 5; v++) {
+    for (auto &s : x) s = std::int32_t((azar() % 1024 << 16 | azar() % 1024) - (512 << 16 | 512));
+    nb::radio::transformada::idft<N>(x, y, 0);
+    for (int n = 0; n < N; n++) {
+      std::complex<double> s = 0;
+      for (int k = 0; k < N; k++) s += std::polar(1.0, 2 * std::numbers::pi * (k * n % N) / N) * std::complex<double>(std::int16_t(x[k]), x[k] >> 16);
+      s /= (N == 128 ? 8 : 16) * std::numbers::sqrt2;
+      peor = std::max({peor, std::abs(s.real() - std::int16_t(y[n])), std::abs(s.imag() - (y[n] >> 16))});
+    }
+  }
+  return peor;
+}
 
 static void modulador() {
-  for (int q : {1, 4}) {
-    puntos = 128 * q;
-    const nb::radio::Ofdm o{128 * q, 10 * q, 9 * q, copia};
-    EXIGE(o.subtrama() == 1920 * q);
-    alignas(32) static std::int32_t rejilla[14 * 512], iq[7680 + 1];
-    for (int i = 0; i < 14 * puntos; i++) rejilla[i] = i + 1;
-    iq[o.subtrama()] = -7;
-    o.modular(rejilla, iq, 0);
-    const std::int32_t *p = iq;
-    for (int l = 0; l < 14; l++) {
-      const int cp = l == 0 || l == 7 ? 10 * q : 9 * q;
-      for (int i = -cp; i < puntos; i++) EXIGE(*p++ == l * puntos + (i + puntos) % puntos + 1);
-    }
-    EXIGE(p == iq + o.subtrama() && *p == -7);
-  }
-  // La escala, frente a «short << bits» en I y en Q
-  std::uint32_t x = 1;
-  for (int bits = 0; bits < 16; bits++)
-    for (int n = 7671; n <= 7680; n++) {
-      static std::int32_t a[7680], b[7680];
-      for (int i = 0; i < 7680; i++) a[i] = b[i] = std::int32_t(x = x * 1664525u + 1013904223u);
-      for (int i = 0; i < n; i++) {
-        std::int16_t c[2];
-        std::memcpy(c, a + i, 4);
-        for (auto &v : c) v = std::int16_t(std::uint16_t(v) << bits);
-        std::memcpy(a + i, c, 4);
+  EXIGE(huella<128>() == 0x41097BC81CD4D11B && huella<512>() == 0xEE2B20D416E97989);
+  EXIGE(error_maximo<128>() < 12 && error_maximo<512>() < 12);   // redondea siempre hacia abajo, en cada paso
+
+  // Cada símbolo en su sitio, con su prefijo y su escala, que es «short << bits» en I y en Q
+  for (int q : {1, 4})
+    for (int bits = 0; bits < 8; bits++) {
+      const int puntos = 128 * q;
+      const nb::radio::Ofdm o{puntos, 10 * q, 9 * q};
+      EXIGE(o.subtrama() == 1920 * q);
+      static std::int32_t rejilla[14 * 512], iq[7680 + 1], s[512];
+      for (auto &x : rejilla) x = std::int32_t(azar() & 0x07FF07FF);
+      iq[o.subtrama()] = -7;
+      o.modular(rejilla, iq, bits);
+      const std::int32_t *p = iq;
+      for (int l = 0; l < 14; l++) {
+        if (q == 4) nb::radio::transformada::idft<512>(rejilla + l * puntos, s, 0);
+        else nb::radio::transformada::idft<128>(rejilla + l * puntos, s, 0);
+        const int cp = l == 0 || l == 7 ? 10 * q : 9 * q;
+        for (int i = -cp; i < puntos; i++) {
+          const std::uint32_t x = std::uint32_t(s[(i + puntos) % puntos]);
+          EXIGE(std::uint32_t(*p++) == ((x >> 16 << bits) << 16 | (x << bits & 0xFFFF)));
+        }
       }
-      nb::radio::escalar(b, n, bits);
-      EXIGE(!std::memcmp(a, b, sizeof a));
+      EXIGE(p == iq + o.subtrama() && *p == -7);
     }
 }
 
@@ -114,10 +149,9 @@ static int emitir(void *q, std::int64_t marca, std::int32_t *iq, int n) {
 
 static void bucle(int n_rb, int adelanto) {
   const int n = n_rb == 25 ? 7680 : 1920, V = 1024 * 10240;
-  puntos = n_rb == 25 ? 512 : 128;
   nb_radio_config_t c{};
   c.n_rb = n_rb; c.pci = 1; c.modo = 3; c.rel13_5 = 1; c.tx_escala = 2; c.adelanto = adelanto; c.nuevo = 1; c.hsfn_inicial = 7;
-  const nb_radio_entorno_t e{turno, anotar, copia};
+  const nb_radio_entorno_t e{turno, anotar};
   const auto correr = [&](Equipo &q) {
     turnos.clear();
     registro.clear();
@@ -177,10 +211,9 @@ static void heredado(int ul_receptor_nuevo, bool ack) {
       [](const std::int16_t *, int, int) { subtramas_heredado++; },
       [](int, std::uint8_t *b, int n) { std::memset(b, 0x5A, std::size_t(n)); return subtramas_heredado == 3 ? (sigue = 0, dice) : 0; },
       [] { return sigue; }};
-  puntos = 512;
   nb_radio_config_t c{};
   c.n_rb = 25; c.pci = 1; c.modo = 3; c.adelanto = 4; c.nuevo = ul_receptor_nuevo; c.heredado = &h;
-  const nb_radio_entorno_t e{turno_subida, anotar, copia};
+  const nb_radio_entorno_t e{turno_subida, anotar};
   for (int respuesta : {1, 2}) {
     if (!ack && respuesta == 2) break;
     EXIGE(nb_radio_configurar(&c, &e) == 0);
@@ -229,10 +262,9 @@ static void envios() {
   concedidas = {datos(0x101, 1), datos(0x102, 0), ack, datos(0x101, 1), datos(0x102, 0), datos(0x101, 1),
                 datos(0x101, 0), datos(0x102, 0, 25), datos(0x101, 0, 11), datos(0x102, 0, 25), datos(0x101, 1), datos(0x101, 1)};
   const int toca[] = {1, 1, 1, 2, 2, 3, 1, 1, 1, 2, 1, 2};   // la de 11 bytes es un Msg3: ese RNTI empieza de nuevo
-  puntos = 512;
   nb_radio_config_t c{};
   c.n_rb = 25; c.pci = 1; c.modo = 3; c.adelanto = 4; c.nuevo = 1; c.ul_en_nprach = 1;
-  const nb_radio_entorno_t e{una_cada_15, anotar, copia};
+  const nb_radio_entorno_t e{una_cada_15, anotar};
   EXIGE(nb_radio_configurar(&c, &e) == 0);
   nb_radio_acceso(320, 300, 0, 12, 4, 10);
   registro.clear();
@@ -248,7 +280,7 @@ static void envios() {
 }
 
 static void rechazos() {
-  const nb_radio_entorno_t e{turno, anotar, copia};
+  const nb_radio_entorno_t e{turno, anotar};
   nb_radio_config_t bien{};
   bien.n_rb = 25; bien.modo = 3; bien.adelanto = 4; bien.nuevo = 1;
   EXIGE(nb_radio_configurar(&bien, &e) == 0);

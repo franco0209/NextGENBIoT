@@ -1,7 +1,8 @@
 /* nextGeNBIot (2026): ver codec_nb.h. Aquí se comprueba todo lo que viene del módem: el núcleo solo ve valores válidos. */
 #include <string.h>
 #include "codec_nb.h"
-#include "ccch_nb.h"
+#include "codec_asn.h"
+#include "UL-CCCH-Message-NB.h"
 #include "nb_ajustes.h"
 #include "DL-CCCH-Message-NB.h"
 #include "SRB-ToAddMod-NB-r13.h"
@@ -26,8 +27,16 @@ static uint64_t bits(const BIT_STRING_t *b, int n)
 
 int nb_codec_msg3(const uint8_t *sdu, size_t n, nb_rrc_identidad_t *id, uint8_t *causa)
 {
-  UL_CCCH_Message_NB_t *m = nb_decode_msg3(sdu, n);
-  if (!m) return -1;
+  UL_CCCH_Message_NB_t *m = NULL;
+  if (!sdu || !n) return -1;
+  const asn_dec_rval_t leido = uper_decode(NULL, &asn_DEF_UL_CCCH_Message_NB, (void **)&m, sdu, n, 0, 0);
+  if (leido.code != RC_OK || !m || m->message.present != UL_CCCH_MessageType_NB_PR_c1 ||
+      m->message.choice.c1.present != UL_CCCH_MessageType_NB__c1_PR_rrcConnectionRequest_r13 ||
+      m->message.choice.c1.choice.rrcConnectionRequest_r13.criticalExtensions.present !=
+          RRCConnectionRequest_NB__criticalExtensions_PR_rrcConnectionRequest_r13) {
+    if (m) ASN_STRUCT_FREE(asn_DEF_UL_CCCH_Message_NB, m);
+    return -1;
+  }
   const RRCConnectionRequest_NB_r13_IEs_t *q =
       &m->message.choice.c1.choice.rrcConnectionRequest_r13.criticalExtensions.choice.rrcConnectionRequest_r13;
   int mal = q->establishmentCause_r13 < 0 || q->establishmentCause_r13 > 7;
@@ -119,13 +128,6 @@ int nb_codec_ul_dcch(const uint8_t *sdu, size_t n, nb_rrc_ul_t *m, void **asn)
 void nb_codec_soltar(void *asn)
 {
   if (asn) ASN_STRUCT_FREE(asn_DEF_UL_DCCH_Message_NB, asn);
-}
-
-static size_t codificar(asn_TYPE_descriptor_t *tipo, void *m, uint8_t *sdu, size_t max)
-{
-  memset(sdu, 0, max);
-  const asn_enc_rval_t r = uper_encode_to_buffer(tipo, m, sdu, max);
-  return r.encoded > 0 ? (size_t)(r.encoded + 7) / 8 : 0;
 }
 
 /* La búsqueda de la DCI y el RLC de aquí son los que usa el MAC (nb/mac, config_nb.c) */

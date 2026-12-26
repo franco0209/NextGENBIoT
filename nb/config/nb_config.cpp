@@ -242,7 +242,7 @@ void portadora(const Grupo &g, nb_config_t &c) {
   c.uplink_frequency_offset = (int32_t)g.obligado("uplink_frequency_offset", -1000000000LL, 1000000000LL);
   c.Nid_cell = (int)g.obligado("Nid_cell", 0, 503);
   c.N_RB_DL = (int)g.obligado("N_RB_DL", 6, 100);
-  g.lista("N_RB_DL", {6, 15, 25, 50, 75, 100}, 25);
+  g.lista("N_RB_DL", {6, 25}, 25);
   c.tx_gain = (int)g.obligado("tx_gain", -200, 200);
   c.rx_gain = (int)g.obligado("rx_gain", -200, 200);
   c.nb_antenna_ports = (int)g.entero("nb_antenna_ports", 1, 1, 2);
@@ -270,9 +270,12 @@ void portadora(const Grupo &g, nb_config_t &c) {
   s.npdcch_NumRepetitions_RA = g.lista("npdcch_NumRepetitions_RA", {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048}, 16);
   // El primer valor es 1,5: en el .conf se escribe 1, como siempre
   s.npdcch_StartSF_CSS_RA = g.lista("npdcch_StartSF_CSS_RA", {1, 2, 4, 8, 16, 32, 48, 64}, 16);
+  if ((s.npdcch_StartSF_CSS_RA ? 2 << s.npdcch_StartSF_CSS_RA : 3) << s.npdcch_NumRepetitions_RA < 8)   // en medias subtramas
+    mal("%s x npdcch_NumRepetitions_RA debe ser 4 o más (TS 36.213, 16.6)", g.nombre("npdcch_StartSF_CSS_RA").c_str());
   s.npdcch_Offset_RA = g.nombres("npdcch_Offset_RA", {"zero", "oneEighth", "oneFourth", "threeEighth"}, 0);
   s.npdsch_nrs_Power = (int)g.entero("npdsch_nrs_Power", 0, -60, 50);
-  s.npusch_ack_nack_numRepetitions = g.lista("npusch_ack_nack_numRepetitions_NB", {1, 2, 4, 8, 16, 32, 64, 128}, 1);
+  if (g.lista("npusch_ack_nack_numRepetitions_NB", {1, 2, 4, 8, 16, 32, 64, 128}, 1))      // O54
+    mal("%s: este eNB solo escucha una repetición del ACK", g.nombre("npusch_ack_nack_numRepetitions_NB").c_str());
   s.npusch_threeTone_CyclicShift = (int)g.entero("npusch_threeTone_CyclicShift_r13", 0, 0, 2);
   s.npusch_sixTone_CyclicShift = (int)g.entero("npusch_sixTone_CyclicShift_r13", 0, 0, 3);
   s.npusch_groupHoppingEnabled = g.nombres("npusch_groupHoppingEnabled", {"DISABLE", "ENABLE"}, 0);

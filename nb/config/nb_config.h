@@ -53,7 +53,6 @@ typedef struct {
     int nprach_SubcarrierMSG3_RangeStart, maxNumPreambleAttemptCE;
     int npdcch_NumRepetitions_RA, npdcch_StartSF_CSS_RA, npdcch_Offset_RA;
     int npdsch_nrs_Power;               /* valor */
-    int npusch_ack_nack_numRepetitions;
     int npusch_threeTone_CyclicShift, npusch_sixTone_CyclicShift;
     int npusch_groupHoppingEnabled;     /* 0 o 1 */
     int npusch_groupAssignment;         /* valor */

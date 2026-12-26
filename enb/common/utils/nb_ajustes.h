@@ -44,7 +44,7 @@ typedef struct {
   int fake_msg3;       /* inyectar el Msg3 y dar por recibido el ACK del Msg4 */
 } nb_ajustes_t;
 
-/* Ajustes vigentes. Solo nb_config_arrancar() los modifica, antes de crear los hilos. */
+/* Ajustes vigentes. Solo el arranque (lte-softmodem.c) los modifica, antes de crear los hilos. */
 extern nb_ajustes_t nb_ajustes_vigentes;
 
 static inline const nb_ajustes_t *nb_ajustes(void) { return &nb_ajustes_vigentes; }

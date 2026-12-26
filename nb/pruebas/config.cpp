@@ -135,7 +135,6 @@ static void las_listas() {
         "2048");
   LISTA("npdcch_StartSF_CSS_RA", sib.npdcch_StartSF_CSS_RA, "1", "2", "4", "8", "16", "32", "48", "64");
   LISTA("npdcch_Offset_RA", sib.npdcch_Offset_RA, "zero", "oneEighth", "oneFourth", "threeEighth");
-  LISTA("npusch_ack_nack_numRepetitions_NB", sib.npusch_ack_nack_numRepetitions, "1", "2", "4", "8", "16", "32", "64", "128");
   LISTA("npusch_alpha", sib.npusch_alpha, "AL0", "AL04", "AL05", "AL06", "AL07", "AL08", "AL09", "AL1");
   LISTA("ue_TimersAndConstants_t300_NB", sib.t300, "2500", "4000", "6000", "10000", "15000", "25000", "40000", "60000");
   LISTA("ue_TimersAndConstants_t301_NB", sib.t301, "2500", "4000", "6000", "10000", "15000", "25000", "40000", "60000");
@@ -171,9 +170,15 @@ static void errores() {
   RECHAZA(std::regex_replace(base, std::regex("\n[ \t]*eNB_ID[^\n]*"), ""), "falta eNBs.eNB_ID");
   RECHAZA(pon(base, "eutra_band", "200"), "eutra_band = 200 fuera de rango");
   RECHAZA(pon(base, "Nid_cell", "504"), "Nid_cell = 504 fuera de rango");
-  RECHAZA(pon(base, "N_RB_DL", "30"), "N_RB_DL = 30 no existe: use 6, 15, 25, 50, 75, 100");
+  RECHAZA(pon(base, "N_RB_DL", "30"), "N_RB_DL = 30 no existe: use 6, 25");
+  RECHAZA(pon(base, "N_RB_DL", "50"), "N_RB_DL = 50 no existe: use 6, 25");
+  RECHAZA(pon(base, "npusch_ack_nack_numRepetitions_NB", "4"), "solo escucha una repetición del ACK");
   RECHAZA(pon(base, "nprach_Periodicity", "300"), "nprach_Periodicity = 300 no existe");
   RECHAZA(pon(base, "npdcch_StartSF_CSS_RA", "128"), "npdcch_StartSF_CSS_RA = 128 no existe");
+  RECHAZA(pon(pon(base, "npdcch_NumRepetitions_RA", "1"), "npdcch_StartSF_CSS_RA", "2"), "debe ser 4 o más");
+  RECHAZA(pon(pon(base, "npdcch_NumRepetitions_RA", "2"), "npdcch_StartSF_CSS_RA", "1"), "debe ser 4 o más");
+  VALE(leer(pon(pon(base, "npdcch_NumRepetitions_RA", "4"), "npdcch_StartSF_CSS_RA", "1")));
+  VALE(leer(pon(pon(base, "npdcch_NumRepetitions_RA", "1"), "npdcch_StartSF_CSS_RA", "4")));
   RECHAZA(pon(base, "npusch_alpha", "AL2"), "npusch_alpha = \"AL2\" no existe");
   RECHAZA(pon(base, "frame_type", "TDD"), "frame_type = \"TDD\" no existe: use FDD");
   RECHAZA(pon(base, "prefix_type", "EXTENDED"), "prefix_type = \"EXTENDED\" no existe");

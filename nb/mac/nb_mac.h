@@ -23,10 +23,10 @@ typedef struct {
   int si_ventana, si_cada, si_desfase, si_repeticion;   /* subtramas (si_cada, ventanas): resto de los SIB */
   int si_bits;
   const uint8_t *si;
-  int css_rmax[3], css_g;                   /* espacio de búsqueda del acceso, por nivel de cobertura */
+  int css_rmax[3];                          /* espacio de búsqueda del acceso: repeticiones, por nivel de cobertura */
+  int css_periodo;                          /* subtramas entre dos comienzos */
   int rar_ventana, contencion;              /* subtramas que el módem espera el RAR y, tras el Msg3, el Msg4 */
   int uss_rmax, uss_g;                      /* el de cada módem */
-  int ack_rep;                              /* repeticiones del ACK al Msg4 */
   int nprach_periodo, nprach_ocupa;         /* subtramas */
   int msg3_mcs;
   int tono_apartado;                        /* tono de los datos fuera del NPRACH, o -1 */

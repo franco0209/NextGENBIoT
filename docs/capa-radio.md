@@ -26,7 +26,7 @@ Todo sin radio, el 23-12-2026, con la construcción desde cero:
 | `nb/radio/nb_radio.cpp` | El bucle: leer, buscar preámbulos, atender el NPUSCH, dar el turno al MAC, armar la subtrama y emitirla |
 | `nb/radio/ordenes.hpp` | De las órdenes del MAC al transmisor (`nb/phy/dl`): DCI, repeticiones y bloques |
 | `nb/radio/escucha.hpp` | Qué NPUSCH se escucha y con qué receptor |
-| `nb/radio/ofdm.hpp` | Modulador OFDM |
+| `nb/radio/ofdm.hpp`, `idft.hpp` | Modulador OFDM y su transformada, de 512 puntos (25 PRB) o 128 (6 PRB) |
 | `nb/radio/nprach.h` | Detector de preámbulos, el mismo de antes bit a bit |
 | `enb/targets/RT/USER/radio_nb.c` | Lo que depende del sistema: controlador, prioridad de tiempo real y registro |
 | `enb/targets/RT/USER/lte-softmodem.c` | Programa principal |
@@ -43,13 +43,29 @@ Un solo hilo. En la subtrama n se lee n, el MAC decide n+4 y se entrega n+4 (n+3
 
 ## Qué queda de OAI en la capa física
 
-- La transformada (`lte_dfts.c`).
 - El receptor NPUSCH heredado, hasta la prueba de campo.
 - El controlador del USRP ([radio](radio.md)).
 
+## Información de sistema y transformada (25-12-2026)
+
+Eran las dos últimas piezas de OAI en el camino de la bajada, aparte del controlador. **No mejoran** velocidad ni conexión: emiten lo mismo.
+
+| | Antes | Ahora |
+|---|---|---|
+| MIB, SIB1 y SIB2/3 | `asn1_msg_NB_IoT.c`, con una copia intermedia de la configuración en estructuras de OAI | `enb/openair2/RRC/NB/codec_si_nb.c`, directo desde la configuración. `si_nb.c` guarda lo que se emite y vuelve a codificar el MIB cada 640 ms y el SIB1 cada 41 s |
+| Memoria | El hilo de radio reservaba memoria en cada SIB1 y no la soltaba | No reserva |
+| Transformada | `lte_dfts.c`, 15 577 líneas y sus tablas para todos los tamaños de LTE | `idft.hpp`, 150 líneas |
+| Los 14 símbolos de una subtrama, en este PC | 11,2 µs (512 puntos), 1,9 µs (128) | 7,5 µs y 1,3 µs |
+| CPU media por subtrama en reposo, a 25 PRB (seis pares de pasadas) | 64 µs | 59 µs |
+
+**Comprobado.** El codificador, contra el de OAI con 100 000 configuraciones al azar: los tres mensajes iguales byte a byte. La transformada, contra la de OAI con dos millones de símbolos, también a fondo de escala: iguales bit a bit. Las dos comparaciones se hicieron antes de borrar lo viejo. En el repositorio quedan los bytes de la configuración de campo y las huellas de la transformada, que se comprueban en cada construcción.
+
+El MAC toma ahora de `codec_si_nb.h` dónde anuncian el MIB y el SIB1 los demás mensajes. Antes esos números estaban repetidos en dos archivos.
+
 ## Cómo se prueba
 
-- `nb/pruebas/radio.cpp`: modulador, campos de la DCI, huecos en las muestras, fallos del equipo, vuelta de la hipertrama y trato con el receptor heredado, con un equipo simulado.
+- `nb/pruebas/radio.cpp`: transformada, modulador, campos de la DCI, huecos en las muestras, fallos del equipo, vuelta de la hipertrama y trato con el receptor heredado, con un equipo simulado.
 - `enb/tests/narrowcast/planificador.py`: las órdenes, en 1152 celdas, contra las huellas grabadas con OAI.
 - `enb/tests/narrowcast/exactitud.py`: el detector de preámbulos contra la versión de campo.
+- `enb/tests/narrowcast/sib1.c`: el MIB, el SIB1 y el SIB2/3 de 20 000 configuraciones, descodificados y comparados campo a campo.
 - `tools/candidata.sh` y `tools/ue-bateria.sh`: el eNB entero.

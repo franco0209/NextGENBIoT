@@ -1,6 +1,10 @@
 # Pruebas del eNB NB-IoT
 
-Ejecutar `python3 tests/narrowcast/run.py` con GCC y G++. El banco verifica los accesos RRC, la inicialización de la petición MAC a PHY y la lectura de bloques UHD con dobles. La prueba ASN.1 de SIB1 requiere el ejecutable narrowcast_sib1 de la compilación de OAI.
+Se lanzan con `nb/pruebas/todas.sh sib1 lector exactitud bajada planificador x300` desde la carpeta donde está compilado el eNB. `lector` (`x300.cpp`) prueba la lectura del X300 con un flujo UHD simulado y solo necesita G++.
+
+## Información de sistema
+
+`sib1.c` (objetivo `narrowcast_sib1`) codifica el MIB, el SIB1 y el SIB2/3 de 20 000 configuraciones, los descodifica y compara cada campo. La configuración de campo tiene que dar los mismos bytes que daba el codificador de OAI.
 
 ## Exactitud de las rutas aceleradas
 
